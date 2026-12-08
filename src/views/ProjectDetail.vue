@@ -55,8 +55,10 @@
 
           <n-card v-if="project.longDescription" title="Overview">
             <n-space vertical :size="16">
-              <!-- eslint-disable-next-line vue/no-v-html -- Content sanitized via DOMPurify -->
+              <!-- eslint-disable vue/no-v-html -- Content sanitized via DOMPurify -->
+              <!-- nosemgrep: javascript.vue.security.audit.xss.templates.avoid-v-html.avoid-v-html -->
               <div class="markdown-content" v-html="renderedDescription"></div>
+              <!-- eslint-enable vue/no-v-html -->
 
               <n-divider v-if="project.startDate" />
 

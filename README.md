@@ -30,8 +30,8 @@ Public-facing portfolio website built with Vue.js.
 
 ## Prerequisites
 
-- Node.js 22+ (LTS)
-- npm 11+
+- Node.js 24.18+
+- npm 12+
 
 ## Project Structure
 
@@ -62,7 +62,8 @@ public-web/
 ### Using Docker Compose
 
 ```bash
-docker-compose up -d
+# From infrastructure directory
+docker compose up -d public-web
 ```
 
 ### Local Development
@@ -73,17 +74,10 @@ docker-compose up -d
 npm install
 ```
 
-1. Create `.env` file:
+1. Create `.env` file (copy from example):
 
-```env
-# API Configuration
-VITE_API_URL=http://localhost:8082/api/v1
-VITE_USE_MOCK_DATA=true
-
-# HTTPS Configuration (optional)
-VITE_CERT_DIR=../infrastructure/docker/traefik/certs
-VITE_CERT_FILE=localhost.crt
-VITE_KEY_FILE=localhost.key
+```bash
+cp .env.example .env
 ```
 
 1. Run development server:
@@ -118,7 +112,7 @@ task format:check        # Check code formatting
 task sitemap:generate    # Generate sitemap.xml (requires VITE_API_URL)
 
 # Security
-task security:audit      # Run npm security audit (high/critical only)
+task security:audit      # Run npm security audit (prod deps, high/critical only)
 
 # Docker
 task docker:build        # Build Docker image
@@ -139,13 +133,7 @@ Unit tests use Vitest with Vue Test Utils. See [TESTING.md](TESTING.md) for deta
 
 ## Environment Variables
 
-| Variable             | Description | Default       |
-| -------------------- | ----------- | ------------- |
-| `VITE_API_URL`       | API URL     | localhost     |
-| `VITE_USE_MOCK_DATA` | Mock data   | true          |
-| `VITE_CERT_DIR`      | Cert dir    | certs/        |
-| `VITE_CERT_FILE`     | Cert file   | localhost.crt |
-| `VITE_KEY_FILE`      | Key file    | localhost.key |
+See [.env.example](.env.example) for all available configuration options.
 
 ## Development Server
 
@@ -162,21 +150,8 @@ Output is in the `dist/` directory.
 
 ## Deployment
 
-The app is containerized with nginx:
-
-```dockerfile
-# Build stage
-FROM node:22-alpine as build
-WORKDIR /app
-COPY package*.json ./
-RUN npm install
-COPY . .
-RUN npm run build
-
-# Production stage
-FROM nginx:alpine
-COPY --from=build /app/dist /usr/share/nginx/html
-```
+The `Dockerfile` builds the app and serves it with nginx as the non-root
+`nginx` user on port 8080.
 
 ## API Integration
 
@@ -227,23 +202,17 @@ Each page uses `useSeoMeta` composable to set:
 
 ### Sitemap Generation
 
-Sitemap is generated from the API during Docker build:
+The Docker build regenerates `public/sitemap.xml` from the API and keeps the
+existing file when the API is unreachable, as it is in CI and Compose builds.
+After adding content via admin portal, generate it against a running API, then
+rebuild the image:
 
 ```bash
-# Local generation (requires API running)
-VITE_API_URL=http://localhost:8082 task sitemap:generate
+VITE_API_URL=http://localhost:8082/api/v1 task sitemap:generate
 ```
 
 The sitemap includes all static routes plus dynamic routes for projects, miniature
 themes, and individual miniatures.
-
-### Regenerating Sitemap
-
-After adding content via admin portal:
-
-1. **Manual**: Go to GitHub Actions → "Regenerate Sitemap" → Run workflow
-2. **Automatic**: Runs weekly on Sundays at 2 AM UTC
-3. **On deploy**: Sitemap regenerates with each deployment
 
 ## Theme System
 

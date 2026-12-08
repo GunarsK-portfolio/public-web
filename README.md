@@ -202,10 +202,11 @@ Each page uses `useSeoMeta` composable to set:
 
 ### Sitemap Generation
 
-The Docker build regenerates `public/sitemap.xml` from the API and keeps the
-existing file when the API is unreachable, as it is in CI and Compose builds.
-After adding content via admin portal, generate it against a running API, then
-rebuild the image:
+The Docker build regenerates `public/sitemap.xml` from the API. When the API is
+unreachable, as in CI and Compose builds, the image ships whatever
+`public/sitemap.xml` the working copy holds. The file is gitignored, so a clean
+checkout, CI included, ships no sitemap. Generate it against a running API
+before building an image that needs one:
 
 ```bash
 VITE_API_URL=http://localhost:8082/api/v1 task sitemap:generate

@@ -117,6 +117,6 @@ ${allRoutes
 
 main().catch((error) => {
   console.warn('Warning: Failed to generate sitemap:', error.message)
-  console.warn('Sitemap can be regenerated via the sitemap workflow')
+  console.warn('Run task sitemap:generate against a running API to regenerate it')
   process.exit(0)
 })

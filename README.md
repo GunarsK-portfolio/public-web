@@ -30,7 +30,7 @@ Public-facing portfolio website built with Vue.js.
 
 ## Prerequisites
 
-- Node.js 26.13+
+- Node.js 26.14+
 - npm 12.2+
 
 ## Project Structure

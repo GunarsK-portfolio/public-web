@@ -3,11 +3,11 @@ import path from 'path'
 
 const BASE_URL = 'https://gunarsk.com'
 
-// API URL from environment variable
-const API_URL = process.env.VITE_API_URL
+// Absolute public API URL; the app's same-origin VITE_API_URL is unusable at build time
+const API_URL = process.env.SITEMAP_API_URL
 
 if (!API_URL) {
-  console.warn('Warning: VITE_API_URL not set, skipping sitemap generation')
+  console.warn('Warning: SITEMAP_API_URL not set, skipping sitemap generation')
   process.exit(0)
 }
 

@@ -15,7 +15,7 @@ tasks:
       - npm run build
 
   sitemap:generate:
-    desc: Generate sitemap.xml from API (requires VITE_API_URL env var)
+    desc: Generate sitemap.xml from API (requires SITEMAP_API_URL env var)
     cmds:
       - node scripts/generate-sitemap.js
 

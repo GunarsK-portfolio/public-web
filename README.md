@@ -109,7 +109,7 @@ task format              # Format code with Prettier
 task format:check        # Check code formatting
 
 # SEO
-task sitemap:generate    # Generate sitemap.xml (requires VITE_API_URL)
+task sitemap:generate    # Generate sitemap.xml (requires SITEMAP_API_URL)
 
 # Security
 task security:audit      # Run npm security audit (prod deps, high/critical only)
@@ -202,14 +202,16 @@ Each page uses `useSeoMeta` composable to set:
 
 ### Sitemap Generation
 
-The Docker build regenerates `public/sitemap.xml` from the API. When the API is
-unreachable, as in CI and Compose builds, the image ships whatever
-`public/sitemap.xml` the working copy holds. The file is gitignored, so a clean
-checkout, CI included, ships no sitemap. Generate it against a running API
-before building an image that needs one:
+The Docker build regenerates `public/sitemap.xml` from the public API at the
+absolute `SITEMAP_API_URL` build arg. The release build fetches from the prod
+API. CI and Compose builds leave it unset and skip, as does any build whose API
+is unreachable, so the image ships whatever `public/sitemap.xml` the working
+copy holds. The file is gitignored, so a clean checkout, CI included, ships no
+sitemap. Generate it against a running API before building an image that needs
+one:
 
 ```bash
-VITE_API_URL=http://localhost:8082/api/v1 task sitemap:generate
+SITEMAP_API_URL=http://localhost:8082/api/v1 task sitemap:generate
 ```
 
 The sitemap includes all static routes plus dynamic routes for projects, miniature

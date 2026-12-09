@@ -19,6 +19,7 @@ COPY . .
 ARG VITE_API_URL
 ARG VITE_MESSAGE_API_URL
 ARG VITE_USE_MOCK_DATA
+ARG SITEMAP_API_URL
 
 # Generate sitemap from API data
 RUN node scripts/generate-sitemap.js

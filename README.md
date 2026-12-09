@@ -139,6 +139,8 @@ See [.env.example](.env.example) for all available configuration options.
 
 The development server runs on port 8080 and supports HTTPS if
 certificates are available in `../infrastructure/docker/traefik/certs/`.
+It forwards the API paths to the local stack at `https://localhost`, so
+the infrastructure stack must be running unless mock data is on.
 
 ## Building for Production
 

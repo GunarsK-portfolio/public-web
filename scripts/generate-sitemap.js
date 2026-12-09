@@ -1,8 +1,6 @@
 import fs from 'fs'
 import path from 'path'
-import { fileURLToPath } from 'url'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const BASE_URL = 'https://gunarsk.com'
 
 // API URL from environment variable
@@ -105,7 +103,7 @@ ${allRoutes
 </urlset>
 `
 
-  const outputPath = path.resolve(__dirname, '../public/sitemap.xml')
+  const outputPath = path.resolve(import.meta.dirname, '../public/sitemap.xml')
   fs.writeFileSync(outputPath, sitemap)
 
   console.log(`Sitemap generated with ${allRoutes.length} URLs at ${outputPath}`)

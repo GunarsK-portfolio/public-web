@@ -182,9 +182,9 @@ Set `VITE_USE_MOCK_DATA=false` to connect to the public-api service.
 - `GET /skills` - Skills list
 - `GET /projects` - All projects
 - `GET /projects/:id` - Project details
-- `GET /miniatures` - All miniatures
-- `GET /miniatures/:id` - Miniature details
 - `GET /miniatures/themes` - Miniature themes with grouped items
+- `GET /miniatures/themes/:id` - Theme details with its miniature projects
+- `GET /miniatures/projects/:id` - Miniature project details
 
 API service configuration is in `src/services/api.js`.
 

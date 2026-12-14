@@ -1,0 +1,23 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    uses: GunarsK-portfolio/workflows/.github/workflows/release.yml@d4ae426460490b67569a054b364c495af076734a # main
+    with:
+      # Same-origin API paths and live data; the sitemap is built from the prod public API
+      build-args: |
+        VITE_API_URL=/api/v1
+        VITE_MESSAGE_API_URL=/message/v1
+        VITE_USE_MOCK_DATA=false
+        SITEMAP_API_URL=https://gunarsk.com/api/v1
+    permissions:
+      contents: read
+      packages: write
+      actions: read

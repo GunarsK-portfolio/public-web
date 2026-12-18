@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { AxiosError, type AxiosResponse } from 'axios'
+import { AxiosError } from 'axios'
+import { httpError } from '../__tests__/http'
 import { createApiData, useApiData, useApiItem } from './useApiData'
 
 const replace = vi.fn().mockResolvedValue(undefined)
@@ -14,14 +15,6 @@ vi.mock('vue-router', () => ({
   }),
 }))
 
-const networkError = () => new AxiosError('Network Error', AxiosError.ERR_NETWORK)
-
-const httpError = (status: number, data: unknown = { error: 'project not found' }) =>
-  new AxiosError('Request failed', AxiosError.ERR_BAD_REQUEST, undefined, undefined, {
-    status,
-    data,
-  } as AxiosResponse)
-
 describe('createApiData', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -32,7 +25,9 @@ describe('createApiData', () => {
   })
 
   it('tries an unreachable API four times over about 7 seconds, then shows one failure', async () => {
-    const fetcher = vi.fn().mockRejectedValue(networkError())
+    const fetcher = vi
+      .fn()
+      .mockRejectedValue(new AxiosError('Network Error', AxiosError.ERR_NETWORK))
     const state = createApiData(fetcher)
 
     const done = state.load()
@@ -101,7 +96,6 @@ describe('useApiItem', () => {
     const state = useApiItem(fetchById)
     await state.load()
 
-    expect(state.id).toBe('a b')
     expect(fetchById).toHaveBeenCalledWith('a b')
     expect(replace).toHaveBeenCalledWith(expect.objectContaining({ name: 'NotFound' }))
   })
@@ -128,7 +122,9 @@ describe('useApiData', () => {
   })
 
   it('shows a 404 on a list in place, since the API is gone or empty', async () => {
-    const state = useApiData(vi.fn().mockRejectedValue(httpError(404)))
+    const state = useApiData(
+      vi.fn().mockRejectedValue(httpError(404, { error: 'project not found' }))
+    )
     await state.load()
     expect(replace).not.toHaveBeenCalled()
     expect(state.error.value).toBe('project not found')
@@ -145,9 +141,9 @@ describe('useApiData', () => {
 
   it('shows the failure in place when the other page cannot open', async () => {
     replace.mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'))
-    const state = useApiData(vi.fn().mockRejectedValue(httpError(403)))
+    const state = useApiData(vi.fn().mockRejectedValue(httpError(403, { error: 'forbidden' })))
     await state.load()
     expect(state.loading.value).toBe(false)
-    expect(state.error.value).toBe('project not found')
+    expect(state.error.value).toBe('forbidden')
   })
 })

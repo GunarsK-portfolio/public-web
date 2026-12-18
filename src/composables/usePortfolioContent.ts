@@ -13,7 +13,7 @@ const content = {
 type Content = typeof content
 
 // Loads the parts asked for that are not loaded yet; a failed one loads again on the next use
-export function usePortfolioContent<K extends keyof Content>(...parts: K[]) {
+export const usePortfolioContent = <K extends keyof Content>(...parts: K[]) => {
   const routed = useFailureRoute()
   return Object.fromEntries(
     parts.map((part) => {

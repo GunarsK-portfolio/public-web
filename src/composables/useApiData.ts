@@ -50,7 +50,7 @@ const decodeSegment = (segment: string) => {
 type FailureRoute = (failure: unknown) => false | Promise<boolean>
 
 // A 403 opens the forbidden page; for the one item a page shows, a 400 or 404 opens the 404 page at the same URL
-export function useFailureRoute({ item = false } = {}): FailureRoute {
+export const useFailureRoute = ({ item = false } = {}): FailureRoute => {
   const router = useRouter()
   const route = useRoute()
   let left = false
@@ -82,7 +82,7 @@ export function useFailureRoute({ item = false } = {}): FailureRoute {
 }
 
 // One API read: data, loading, and the failure to show in place; a load's `route` takes the failures that open another page
-export function createApiData<T>(fetcher: () => Promise<T>) {
+export const createApiData = <T>(fetcher: () => Promise<T>) => {
   const data = shallowRef<T>()
   const loading = ref(true)
   const error = ref('')
@@ -124,7 +124,7 @@ export function createApiData<T>(fetcher: () => Promise<T>) {
   return { data, loading, error, load }
 }
 
-export function useApiData<T>(fetcher: () => Promise<T>, options: { item?: boolean } = {}) {
+export const useApiData = <T>(fetcher: () => Promise<T>, options: { item?: boolean } = {}) => {
   const state = createApiData(fetcher)
   const routed = useFailureRoute(options)
   const load = () => state.load(routed)
@@ -133,7 +133,7 @@ export function useApiData<T>(fetcher: () => Promise<T>, options: { item?: boole
 }
 
 // The one item the route's id names; the id is read once, so a retry still running after the visitor leaves never fetches the next page's
-export function useApiItem<T>(fetchById: (id: string) => Promise<T>) {
+export const useApiItem = <T>(fetchById: (id: string) => Promise<T>) => {
   const id = String(useRoute().params.id)
-  return { id, ...useApiData(() => fetchById(id), { item: true }) }
+  return useApiData(() => fetchById(id), { item: true })
 }

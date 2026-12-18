@@ -50,7 +50,7 @@
       "labels": ["dependencies", "major-update"]
     },
     {
-      "matchPackageNames": ["vue", "naive-ui", "vite"],
+      "matchPackageNames": ["vue", "vite"],
       "minimumReleaseAge": "7 days",
       "groupName": "core framework",
       "dependencyDashboardApproval": true,

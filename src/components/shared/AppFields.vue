@@ -9,12 +9,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { hasValue } from '../../utils/fields'
 
 // Short label and value pairs, each in its own box
 const props = defineProps<{ fields: { label: string; value?: string | number | undefined }[] }>()
 
-// A field without a value leaves no label behind
-const shown = computed(() => props.fields.filter((field) => field.value))
+const shown = computed(() => props.fields.filter(hasValue))
 </script>
 
 <style scoped>
@@ -22,14 +22,12 @@ const shown = computed(() => props.fields.filter((field) => field.value))
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-  margin: 0;
 }
 
 .app-fields > div {
   flex: 1 1 auto;
   padding: var(--space-2) var(--space-3);
-  border: var(--border);
-  border-color: var(--line);
+  border: var(--border-line);
   border-radius: var(--radius);
 }
 
@@ -39,7 +37,6 @@ const shown = computed(() => props.fields.filter((field) => field.value))
 }
 
 .app-fields dd {
-  margin: 0;
   font-weight: 700;
 }
 </style>

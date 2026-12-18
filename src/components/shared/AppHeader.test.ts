@@ -1,12 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import type { RouteRecordRaw } from 'vue-router'
 import { routerAt } from '../../__tests__/router'
 import AppHeader from './AppHeader.vue'
 
-const render = async (path: string, routes: RouteRecordRaw[] = []) =>
+const render = async (path: string) =>
   mount(AppHeader, {
-    global: { plugins: [await routerAt(path, routes)] },
+    global: { plugins: [await routerAt(path)] },
     attachTo: document.body,
   })
 
@@ -26,8 +25,7 @@ describe('AppHeader', () => {
   })
 
   it('marks Resume, not the name, on / where the resume shows', async () => {
-    const resume = { path: '/resume', alias: '/', component: { template: '<div />' } }
-    const wrapper = await render('/', [resume])
+    const wrapper = await render('/')
     const current = wrapper.findAll('a[aria-current="page"]').map((link) => link.text())
     expect(current).toEqual(['Resume', 'Resume'])
     wrapper.unmount()

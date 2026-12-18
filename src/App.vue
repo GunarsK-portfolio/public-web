@@ -3,12 +3,7 @@
     <a class="skip-link screen-only" href="#main" @click.prevent="focusMain()">Skip to content</a>
     <AppHeader />
     <main id="main" class="app__main content-column">
-      <n-config-provider
-        :theme="theme === 'dark' ? darkTheme : null"
-        :theme-overrides="theme === 'dark' ? darkOverrides : lightOverrides"
-      >
-        <router-view />
-      </n-config-provider>
+      <RouterView />
     </main>
     <BackToTop />
     <AppToasts />
@@ -16,16 +11,11 @@
 </template>
 
 <script setup lang="ts">
-import { START_LOCATION, useRouter } from 'vue-router'
-import { NConfigProvider, darkTheme } from 'naive-ui'
+import { RouterView, START_LOCATION, useRouter } from 'vue-router'
 import AppHeader from './components/shared/AppHeader.vue'
 import AppToasts from './components/shared/AppToasts.vue'
 import BackToTop from './components/shared/BackToTop.vue'
-import { useTheme } from './composables/useTheme'
-import { lightOverrides, darkOverrides } from './themes/portfolio'
 import { focusMain } from './utils/focus'
-
-const { theme } = useTheme()
 
 // A new page starts reading at its content, not at the header
 useRouter().afterEach((to, from, failure) => {

@@ -28,15 +28,21 @@ watch([html, theme], draw, { flush: 'post' })
 <style scoped>
 .markdown-content :deep(:is(h1, h2, h3, h4)) {
   margin: var(--space-5) 0 var(--space-2);
+}
+
+/* The page has its own h1; markdown's heads a section */
+.markdown-content :deep(h1) {
   font-size: var(--text-lg);
 }
 
-.markdown-content :deep(:is(h3, h4)) {
-  font-size: var(--text-md);
+/* app.css zeroes block margins; markdown's blocks keep a line's room between them */
+.markdown-content :deep(:is(p, ul, ol, pre, blockquote)) {
+  margin: var(--space-4) 0;
 }
 
-.markdown-content :deep(:is(ul, ol)) {
-  padding-left: var(--space-5);
+/* A nested list sits tight, as the browser draws it */
+.markdown-content :deep(:is(ul, ol) :is(ul, ol)) {
+  margin: 0;
 }
 
 .markdown-content :deep(code) {
@@ -49,8 +55,7 @@ watch([html, theme], draw, { flush: 'post' })
 .markdown-content :deep(pre) {
   overflow-x: auto;
   padding: var(--space-3) var(--space-4);
-  border: var(--border);
-  border-color: var(--line);
+  border: var(--border-line);
   border-radius: var(--radius);
 }
 
@@ -60,10 +65,8 @@ watch([html, theme], draw, { flush: 'post' })
 }
 
 .markdown-content :deep(blockquote) {
-  margin: var(--space-4) 0;
   padding-left: var(--space-4);
-  border-left: var(--border);
-  border-color: var(--line);
+  border-left: var(--border-line);
   color: var(--dim);
 }
 
@@ -84,12 +87,14 @@ watch([html, theme], draw, { flush: 'post' })
   margin-inline: auto;
 }
 
-/* Last, so they beat the block margins above */
-.markdown-content > :deep(:first-child) {
+/* The content's, a quote's and a list item's own first and last blocks sit flush; last, so they beat the block margins above */
+.markdown-content > :deep(:first-child),
+.markdown-content :deep(:is(blockquote, li) > :first-child) {
   margin-top: 0;
 }
 
-.markdown-content > :deep(:last-child) {
+.markdown-content > :deep(:last-child),
+.markdown-content :deep(:is(blockquote, li) > :last-child) {
   margin-bottom: 0;
 }
 </style>

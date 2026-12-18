@@ -41,6 +41,13 @@
   --space-7: 3rem;
   --content-width: 75rem;
   --card-width: 20rem;
+  --dialog-width: 45rem;
+  --dialog-height: 86vh;
+  --enlarged-photo-height: 70vh;
+  --toast-width: 35rem;
+  --tooltip-width: 16rem;
+  --thumb-width: 6rem;
+  --textarea-height: 9rem;
   --text-width: 68ch;
   /* Side padding of the page and of a frame's content; app.css narrows both on a phone */
   --gutter: var(--space-5);
@@ -48,10 +55,12 @@
 
   /* Shapes: controls (buttons, fields, tags) and frames (panels, cards, dialogs) */
   --radius: 3px;
-  --border: 2px solid var(--control);
+  --border-width: 2px;
+  --border: var(--border-width) solid var(--control);
+  --border-line: var(--border-width) solid var(--line);
   --border-frame: 3px solid var(--control);
   --shadow-press: inset 0 -3px 0 rgb(0 0 0 / 0.25);
-  --shadow-frame: inset 0 0 0 2px var(--line);
+  --shadow-frame: inset 0 0 0 var(--border-width) var(--line);
   --control-size: 44px;
   --focus-ring: 3px solid var(--accent);
   --focus-offset: 3px;

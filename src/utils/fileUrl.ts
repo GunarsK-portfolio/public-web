@@ -1,5 +1,7 @@
+const SOURCE = 'public-web'
+
 // Adds the source tracking parameter to a file URL for audit logging
-export function addSourceToFileUrl(url: string | undefined, source = 'public-web') {
+export const addSourceToFileUrl = (url: string | undefined) => {
   if (!url) {
     return url
   }
@@ -12,11 +14,11 @@ export function addSourceToFileUrl(url: string | undefined, source = 'public-web
   try {
     // Only process absolute URLs with URL constructor
     const urlObj = new URL(url)
-    urlObj.searchParams.set('source', source)
+    urlObj.searchParams.set('source', SOURCE)
     return urlObj.toString()
   } catch {
-    // Fallback for relative URLs - use URL encoding for source parameter
+    // A relative URL gets the parameter appended
     const separator = url.includes('?') ? '&' : '?'
-    return `${url}${separator}source=${encodeURIComponent(source)}`
+    return `${url}${separator}source=${SOURCE}`
   }
 }

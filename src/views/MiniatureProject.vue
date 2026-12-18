@@ -11,12 +11,14 @@
               :name="miniature.name"
             />
             <AppPanel v-if="miniature.description" title="About">
-              <p class="miniature__text">{{ miniature.description }}</p>
+              <p class="prose">{{ miniature.description }}</p>
             </AppPanel>
           </div>
 
           <div class="stack">
-            <AppFields :fields="facts" />
+            <AppPanel v-if="facts.some(hasValue)">
+              <AppFields :fields="facts" />
+            </AppPanel>
 
             <AppPanel v-if="techniques.length" title="Techniques">
               <ul class="inline-list">
@@ -65,22 +67,22 @@ import { useApiItem } from '../composables/useApiData'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { sortByHue } from '../utils/color'
 import { formatDate } from '../utils/date'
+import { hasValue } from '../utils/fields'
 import { addSourceToFileUrl } from '../utils/fileUrl'
 
-const { id, data: miniature, loading, error, load } = useApiItem(api.getMiniatureById)
+const { data: miniature, loading, error, load } = useApiItem(api.getMiniatureById)
 
 useSeoMeta({
-  title: () => miniature.value?.name || 'Miniature Project',
+  title: () => miniature.value?.name,
   description: () => miniature.value?.description,
   image: () => addSourceToFileUrl(miniature.value?.images?.[0]?.url),
-  path: `/miniatures/projects/${id}`,
 })
 
 const back = computed(() => {
   const theme = miniature.value?.theme
   return theme
     ? { to: { name: 'MiniatureTheme', params: { id: theme.id } }, label: theme.name }
-    : { to: { name: 'Miniatures' }, label: 'Miniatures' }
+    : { to: { name: 'Miniatures' } }
 })
 
 // The theme is left out: the back link names it
@@ -109,11 +111,6 @@ const paints = computed(() =>
 </script>
 
 <style scoped>
-.miniature__text {
-  margin: 0;
-  white-space: pre-line;
-}
-
 .miniature__swatch {
   width: var(--control-size);
   height: var(--control-size);

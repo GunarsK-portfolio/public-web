@@ -9,7 +9,7 @@ interface FormOptions<K extends string> {
 }
 
 // Errors show once the form is submitted, then clear as each field is fixed; never on blur
-export function useForm<K extends string>(options: FormOptions<K>) {
+export const useForm = <K extends string>(options: FormOptions<K>) => {
   const values = reactive({ ...options.fields }) as Record<K, string>
   const submitted = ref(false)
   const sending = ref(false)

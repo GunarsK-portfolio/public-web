@@ -1,0 +1,68 @@
+import type { RouteRecordSingleView } from 'vue-router'
+import Resume from '../views/Resume.vue'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    // The page's name in its header, the nav, back links and the tab; a page about one item shows the item's own
+    title: string
+  }
+}
+
+export const routes: RouteRecordSingleView[] = [
+  {
+    // `/` shows the resume until the game takes it; /resume is its canonical URL
+    path: '/resume',
+    alias: '/',
+    name: 'Resume',
+    component: Resume,
+    meta: { title: 'Resume' },
+  },
+  {
+    path: '/miniatures',
+    name: 'Miniatures',
+    component: () => import('../views/Miniatures.vue'),
+    meta: { title: 'Miniatures' },
+  },
+  {
+    path: '/miniatures/themes/:id',
+    name: 'MiniatureTheme',
+    component: () => import('../views/MiniatureTheme.vue'),
+    meta: { title: 'Miniature theme' },
+  },
+  {
+    path: '/miniatures/projects/:id',
+    name: 'MiniatureProject',
+    component: () => import('../views/MiniatureProject.vue'),
+    meta: { title: 'Miniature' },
+  },
+  {
+    path: '/contact',
+    name: 'Contact',
+    component: () => import('../views/Contact.vue'),
+    meta: { title: 'Contact' },
+  },
+  {
+    path: '/projects',
+    name: 'Projects',
+    component: () => import('../views/Projects.vue'),
+    meta: { title: 'Projects' },
+  },
+  {
+    path: '/projects/:id',
+    name: 'ProjectDetail',
+    component: () => import('../views/ProjectDetail.vue'),
+    meta: { title: 'Project' },
+  },
+  {
+    path: '/forbidden',
+    name: 'Forbidden',
+    component: () => import('../views/ErrorPage.vue'),
+    meta: { title: 'Access forbidden' },
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'NotFound',
+    component: () => import('../views/ErrorPage.vue'),
+    meta: { title: 'Page not found' },
+  },
+]

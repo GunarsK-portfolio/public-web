@@ -1,4 +1,4 @@
-/* Global element styles and the classes components share; every media query lives here */
+/* Global element styles and the classes components share; every media query but print's lives here */
 
 *,
 *::before,
@@ -17,25 +17,51 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* .heading gives text that heads something without being a heading the same look */
 h1,
 h2,
-h3 {
+h3,
+h4,
+.heading {
   font-family: var(--font-ui);
   font-weight: 700;
   line-height: var(--leading-tight);
   color: var(--heading);
 }
 
+/* Blocks space themselves with .stack or their own margins, never the browser's */
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+
 h1 {
   font-size: var(--text-2xl);
 }
 
-h2 {
-  font-size: var(--text-xl);
+/* A page has one big title; its sections, panels, cards and dialogs head at one size below it */
+h2,
+.heading {
+  font-size: var(--text-lg);
 }
 
 h3 {
-  font-size: var(--text-lg);
+  font-size: var(--text-md);
+}
+
+/* A list without a layout class: indented, its items spaced */
+:is(ul, ol):not([class]) {
+  padding-left: var(--space-5);
+}
+
+:is(ul, ol):not([class]) > li + li {
+  margin-top: var(--space-2);
 }
 
 button,
@@ -84,12 +110,17 @@ a {
   gap: var(--space-5);
 }
 
+/* Free text from the API: its line breaks kept, its lines short enough to read */
+.prose {
+  max-width: var(--text-width);
+  white-space: pre-line;
+}
+
 /* Cards as many to a row as fit, each at least --card-width wide */
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-width)), 1fr));
   gap: var(--space-5);
-  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -99,9 +130,20 @@ a {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* A panel's, card's or dialog's box, and the room inside it */
+.frame {
+  border: var(--border-frame);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow-frame);
+}
+
+.frame-body {
+  padding: var(--space-5) var(--frame-pad);
 }
 
 /* A photo in its 4:3 frame */
@@ -125,7 +167,7 @@ a {
   display: inline-block;
   width: 1em;
   height: 1em;
-  border: 2px solid currentColor;
+  border: var(--border-width) solid currentColor;
   border-top-color: transparent;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -137,12 +179,20 @@ a {
   }
 }
 
-/* Shown only on a phone or only on a wider screen; !important beats a component's own display */
-@media (width < 40rem) {
+/* Shown only below or only from the width the header's links fit in; !important beats a component's own display */
+@media (width < 45rem) {
   .wide-only {
     display: none !important;
   }
+}
 
+@media (width >= 45rem) {
+  .narrow-only {
+    display: none !important;
+  }
+}
+
+@media (width < 40rem) {
   /* A phone keeps its width for the content, enlarged text included */
   :root {
     --gutter: var(--space-3);
@@ -151,10 +201,6 @@ a {
 }
 
 @media (width >= 40rem) {
-  .narrow-only {
-    display: none !important;
-  }
-
   /* Two columns side by side, the first the wider; stacked on a phone */
   .columns {
     display: grid;

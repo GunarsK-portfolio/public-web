@@ -13,7 +13,7 @@
       ref="tip"
       role="tooltip"
       class="app-tooltip__tip"
-      :style="{ '--shift': `${shift}px` }"
+      :style="{ '--shift': `${shift}px`, '--edge': `${EDGE_PX}px` }"
     >
       <span class="app-tooltip__text">{{ text }}</span>
     </span>
@@ -79,7 +79,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   z-index: var(--layer-tooltip);
   width: max-content;
   /* Never wider than the window less the edge gap on each side */
-  max-width: min(16rem, calc(100vw - 16px));
+  max-width: min(var(--tooltip-width), calc(100vw - 2 * var(--edge)));
   padding-bottom: var(--space-2);
   transform: translateX(calc(-50% + var(--shift)));
 }

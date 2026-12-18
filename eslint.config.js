@@ -5,7 +5,7 @@ import prettierConfig from '@vue/eslint-config-prettier'
 import { withVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
 
 export default withVueTs(
-  { rootDir: import.meta.dirname, scriptLangs: ['ts', 'js'] },
+  { rootDir: import.meta.dirname },
   {
     ignores: ['**/dist/**', '**/coverage/**'],
   },
@@ -28,11 +28,6 @@ export default withVueTs(
       // A typed optional prop is undefined when not passed
       'vue/require-default-prop': 'off',
     },
-  },
-  {
-    // The TypeScript preset leaves these checks to vue-tsc, which skips JavaScript SFCs
-    files: ['src/errors/*.vue', 'src/views/Contact.vue'],
-    rules: js.configs.recommended.rules,
   },
   {
     // Tests hand mocked methods to expect() and vi.mocked()

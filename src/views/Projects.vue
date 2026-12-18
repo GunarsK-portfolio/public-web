@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <PageHeader title="Projects" />
+    <PageHeader />
     <LoadState :loading="loading" :error="error" label="projects" @retry="load">
       <ul class="card-grid">
         <li v-for="project in projects" :key="project.id">
@@ -8,7 +8,7 @@
             :to="{ name: 'ProjectDetail', params: { id: project.id } }"
             :title="project.title"
           >
-            <p>{{ project.description }}</p>
+            <p class="prose">{{ project.description }}</p>
             <ul v-if="project.technologies?.length" class="inline-list">
               <li v-for="tech in project.technologies" :key="tech.id">
                 <AppTag>{{ tech.skill }}</AppTag>
@@ -30,10 +30,8 @@ import { usePortfolioContent } from '../composables/usePortfolioContent'
 import { useSeoMeta } from '../composables/useSeoMeta'
 
 useSeoMeta({
-  title: 'Projects',
   description:
     'Browse my portfolio of full-stack development projects including microservices, e-commerce, and SaaS applications.',
-  path: '/projects',
 })
 
 // public-api orders them: featured first, then the admin's display order, then newest

@@ -1,42 +1,39 @@
 import { useHead } from '@unhead/vue'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
-
-const BASE_URL = 'https://gunarsk.com'
-export const SITE_NAME = 'Gunārs Kunakovs'
-const DEFAULT_DESCRIPTION =
-  'Full-stack developer specializing in Go, Vue.js, and cloud technologies.'
-const DEFAULT_IMAGE = `${BASE_URL}/og-image.png`
+import { useRoute, useRouter } from 'vue-router'
+import { SITE } from '../site'
 
 type SeoValue = MaybeRefOrGetter<string | null | undefined>
 
 interface SeoOptions {
-  title: SeoValue
+  // Each falls back to the route's title or the site's own
+  title?: SeoValue
   description?: SeoValue
   image?: SeoValue
-  // Current path, for the canonical URL
-  path?: SeoValue
   noindex?: boolean
 }
 
 // Sets the page title and its SEO meta tags
-export function useSeoMeta({ title, description, image, path, noindex = false }: SeoOptions) {
-  const pathUrl = computed(() => {
-    const p = toValue(path)
-    return p ? `${BASE_URL}${p}` : ''
-  })
+export const useSeoMeta = ({ title, description, image, noindex = false }: SeoOptions = {}) => {
+  const route = useRoute()
+  const router = useRouter()
+
+  // The route's own path, so the / alias names /resume
+  const path = route.name
+    ? router.resolve({ name: route.name, params: route.params }).path
+    : route.path
+  const url = noindex ? undefined : `${SITE.url}${path}`
+  const pageTitle = computed(() => toValue(title) || route.meta.title)
 
   useHead({
-    title: computed(() => {
-      const t = toValue(title)
-      return t ? `${t} | ${SITE_NAME}` : `${SITE_NAME} - Full-Stack Developer`
-    }),
+    title: computed(() => `${pageTitle.value} | ${SITE.name}`),
     meta: computed(() => {
-      const t = toValue(title) || SITE_NAME
-      const d = toValue(description) || DEFAULT_DESCRIPTION
-      const img = toValue(image) || DEFAULT_IMAGE
-      const absoluteImg = img.startsWith('http') ? img : `${BASE_URL}${img}`
+      const t = pageTitle.value
+      const d = toValue(description) || SITE.description
+      const img = toValue(image) || SITE.image
+      const absoluteImg = img.startsWith('http') ? img : `${SITE.url}${img}`
 
-      const tags = [
+      return [
         { name: 'description', content: d },
         // Robots
         ...(noindex ? [{ name: 'robots', content: 'noindex, nofollow' }] : []),
@@ -44,9 +41,9 @@ export function useSeoMeta({ title, description, image, path, noindex = false }:
         { property: 'og:title', content: t },
         { property: 'og:description', content: d },
         { property: 'og:image', content: absoluteImg },
-        { property: 'og:url', content: pathUrl.value || BASE_URL },
+        { property: 'og:url', content: url ?? SITE.url },
         { property: 'og:type', content: 'website' },
-        { property: 'og:site_name', content: SITE_NAME },
+        { property: 'og:site_name', content: SITE.name },
         { property: 'og:locale', content: 'en_US' },
         // Twitter Card
         { name: 'twitter:card', content: 'summary_large_image' },
@@ -54,9 +51,7 @@ export function useSeoMeta({ title, description, image, path, noindex = false }:
         { name: 'twitter:description', content: d },
         { name: 'twitter:image', content: absoluteImg },
       ]
-
-      return tags
     }),
-    link: computed(() => (pathUrl.value ? [{ rel: 'canonical', href: pathUrl.value }] : [])),
+    link: url ? [{ rel: 'canonical', href: url }] : [],
   })
 }

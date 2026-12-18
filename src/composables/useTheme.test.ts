@@ -8,6 +8,7 @@ const html = document.documentElement
 const runThemeScript = async (stored: string | null) => {
   vi.mocked(localStorage.getItem).mockReturnValue(stored)
   vi.resetModules()
+  // @ts-expect-error public/ holds the plain script the page loads, which has no types
   await import('../../public/theme.js')
 }
 

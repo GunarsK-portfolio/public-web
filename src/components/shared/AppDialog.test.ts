@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { addMain } from '../../__tests__/dom'
 import AppDialog from './AppDialog.vue'
 
 const render = (open: boolean) =>
@@ -59,10 +60,9 @@ describe('AppDialog', () => {
   })
 
   it('hands focus back to its opener, else to the content', async () => {
-    const main = document.createElement('main')
-    main.id = 'main'
+    const main = addMain()
     const opener = document.createElement('button')
-    document.body.append(main, opener)
+    document.body.append(opener)
     const wrapper = render(false)
     const close = wrapper.get('button[aria-label="Close"]').element as HTMLButtonElement
 

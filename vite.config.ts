@@ -1,7 +1,18 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import fs from 'fs'
 import path from 'path'
+import { SITE } from './src/site.ts'
+
+// Fills index.html's %site.<field>% placeholders
+const siteHtml: Plugin = {
+  name: 'site-html',
+  transformIndexHtml: (html) =>
+    html.replace(/%site\.(\w+)%/g, (_, field: string) => {
+      if (!(field in SITE)) throw new Error(`index.html names an unknown site field: ${field}`)
+      return SITE[field as keyof typeof SITE]
+    }),
+}
 
 // Certificate configuration from environment variables
 const certDir =
@@ -24,7 +35,7 @@ const apiProxy = Object.fromEntries(
 )
 
 export default defineConfig(({ mode }) => ({
-  plugins: [vue()],
+  plugins: [vue(), siteHtml],
   build: {
     // Disable source maps in production to prevent source code exposure
     // Enable for development and staging for debugging

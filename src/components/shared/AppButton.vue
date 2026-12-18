@@ -2,23 +2,18 @@
   <RouterLink v-if="to" :to="to" :class="classes" :aria-label="label">
     <slot />
   </RouterLink>
-  <a
-    v-else-if="href"
-    :href="href"
-    target="_blank"
-    rel="noopener noreferrer"
-    :class="classes"
-    :aria-label="label"
-  >
+  <ExternalLink v-else-if="href" :href="href" :class="classes" :aria-label="label">
     <slot />
-  </a>
+  </ExternalLink>
   <button
     v-else
     :type="type"
     :class="classes"
-    :disabled="disabled || loading"
+    :disabled="disabled"
+    :aria-disabled="loading || undefined"
     :aria-busy="loading || undefined"
     :aria-label="label"
+    @click="ignoreWhileBusy"
   >
     <span v-if="loading" class="spinner" aria-hidden="true" />
     <slot />
@@ -28,6 +23,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import ExternalLink from './ExternalLink.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -46,6 +42,13 @@ const props = withDefaults(
 )
 
 const classes = computed(() => ['app-button', `app-button--${props.variant}`])
+
+// A busy button keeps focus, unlike a disabled one, but neither submits nor runs its click
+const ignoreWhileBusy = (event: MouseEvent) => {
+  if (!props.loading) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
 </script>
 
 <style scoped>
@@ -56,7 +59,8 @@ const classes = computed(() => ['app-button', `app-button--${props.variant}`])
   gap: var(--space-2);
   min-width: var(--control-size);
   min-height: var(--control-size);
-  padding: 0 var(--space-4);
+  /* The top and bottom padding grows with the text, so enlarged text keeps room inside */
+  padding: var(--space-1) var(--space-4);
   border: var(--border);
   border-radius: var(--radius);
   background: var(--panel);
@@ -80,7 +84,7 @@ const classes = computed(() => ['app-button', `app-button--${props.variant}`])
 }
 
 .app-button--text {
-  padding: 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border-color: transparent;
   background: none;
   box-shadow: none;

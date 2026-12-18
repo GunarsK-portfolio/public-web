@@ -4,7 +4,7 @@
     <span class="visually-hidden">Loading {{ label }}</span>
   </div>
   <div v-else-if="error" class="load-state" role="alert">
-    <p class="load-state__title">Couldn't load {{ label }}</p>
+    <p class="heading">Could not load {{ label }}</p>
     <p class="load-state__reason">{{ error }}</p>
     <AppButton @click="$emit('retry')">Try again</AppButton>
   </div>
@@ -40,15 +40,7 @@ defineEmits<{ retry: [] }>()
   font-size: var(--text-xl);
 }
 
-.load-state__title {
-  margin: 0;
-  font-family: var(--font-ui);
-  font-size: var(--text-lg);
-  color: var(--heading);
-}
-
 .load-state__reason {
-  margin: 0;
   color: var(--dim);
 }
 </style>

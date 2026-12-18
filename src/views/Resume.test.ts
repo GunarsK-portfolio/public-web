@@ -82,12 +82,7 @@ vi.mock('../services', () => ({
   },
 }))
 
-const mountResume = async () => {
-  const router = await routerAt('/resume', [
-    { path: '/projects/:id', name: 'ProjectDetail', component: { template: '<div />' } },
-  ])
-  return mount(Resume, { global: { plugins: [router] } })
-}
+const mountResume = async () => mount(Resume, { global: { plugins: [await routerAt('/resume')] } })
 
 const render = async () => {
   const wrapper = await mountResume()

@@ -3,12 +3,14 @@
     <div class="app-header__bar content-column">
       <!-- Never marked current: / shows the resume, which the Resume link marks -->
       <RouterLink v-slot="{ href, navigate }" to="/" custom>
-        <a :href="href" class="app-header__name" @click="navigate">{{ SITE_NAME }}</a>
+        <a :href="href" class="heading app-header__name" @click="navigate">{{ SITE.name }}</a>
       </RouterLink>
       <nav class="wide-only" aria-label="Main">
-        <ul class="app-header__links">
-          <li v-for="link in LINKS" :key="link.to">
-            <RouterLink :to="link.to" class="app-header__link">{{ link.label }}</RouterLink>
+        <ul class="inline-list">
+          <li v-for="link in links" :key="link.name">
+            <RouterLink :to="{ name: link.name }" class="app-header__link">
+              {{ link.title }}
+            </RouterLink>
           </li>
         </ul>
       </nav>
@@ -33,10 +35,14 @@
 
     <AppDialog v-model:open="menuOpen" title="Menu">
       <nav aria-label="Main">
-        <ul class="app-header__links app-header__links--stacked">
-          <li v-for="link in LINKS" :key="link.to">
-            <RouterLink :to="link.to" class="app-header__link" @click="menuOpen = false">
-              {{ link.label }}
+        <ul class="inline-list app-header__menu">
+          <li v-for="link in links" :key="link.name">
+            <RouterLink
+              :to="{ name: link.name }"
+              class="app-header__link"
+              @click="menuOpen = false"
+            >
+              {{ link.title }}
             </RouterLink>
           </li>
         </ul>
@@ -47,19 +53,18 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { MenuOutline, MoonOutline, SunnyOutline } from '@vicons/ionicons5'
 import AppButton from './AppButton.vue'
 import AppDialog from './AppDialog.vue'
-import { SITE_NAME } from '../../composables/useSeoMeta'
 import { useTheme } from '../../composables/useTheme'
+import { SITE } from '../../site'
 
-const LINKS = [
-  { to: '/resume', label: 'Resume' },
-  { to: '/projects', label: 'Projects' },
-  { to: '/miniatures', label: 'Miniatures' },
-  { to: '/contact', label: 'Contact' },
-]
+const router = useRouter()
+const links = ['Resume', 'Projects', 'Miniatures', 'Contact'].map((name) => ({
+  name,
+  title: router.resolve({ name }).meta.title,
+}))
 
 const { theme, toggleTheme } = useTheme()
 const menuOpen = ref(false)
@@ -80,23 +85,10 @@ const menuOpen = ref(false)
 
 .app-header__name {
   margin-right: auto;
-  color: var(--heading);
-  font-family: var(--font-ui);
-  font-size: var(--text-lg);
-  font-weight: 700;
-  line-height: var(--leading-tight);
   text-decoration: none;
 }
 
-.app-header__links {
-  display: flex;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.app-header__links--stacked {
+.app-header__menu {
   flex-direction: column;
 }
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { AxiosError, type AxiosResponse } from 'axios'
+import { httpError } from '../__tests__/http'
 import { api } from '../services'
 import { usePortfolioContent } from './usePortfolioContent'
 
@@ -49,17 +49,7 @@ describe('usePortfolioContent', () => {
   })
 
   it('opens the forbidden page on a 403, as every other read does', async () => {
-    const forbidden = new AxiosError(
-      'Forbidden',
-      AxiosError.ERR_BAD_REQUEST,
-      undefined,
-      undefined,
-      {
-        status: 403,
-        data: '',
-      } as AxiosResponse
-    )
-    vi.mocked(api.getProfile).mockRejectedValue(forbidden)
+    vi.mocked(api.getProfile).mockRejectedValue(httpError(403))
 
     const { profile } = usePortfolioContent('profile')
     await flushPromises()

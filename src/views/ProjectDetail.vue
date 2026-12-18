@@ -2,7 +2,7 @@
   <div class="page">
     <LoadState :loading="loading" :error="error" label="project" @retry="load">
       <template v-if="project">
-        <PageHeader :title="project.title" :back="{ to: { name: 'Projects' }, label: 'Projects' }">
+        <PageHeader :title="project.title" :back="{ to: { name: 'Projects' } }">
           <template v-if="project.githubUrl || project.liveUrl" #actions>
             <AppButton v-if="project.githubUrl" :href="project.githubUrl">
               <LogoGithub class="icon" aria-hidden="true" />
@@ -15,10 +15,11 @@
         </PageHeader>
 
         <div class="stack">
+          <!-- The title names the photo -->
           <img
             v-if="imageUrl"
             :src="imageUrl"
-            :alt="project.title"
+            alt=""
             width="1200"
             height="400"
             class="photo project__image"
@@ -33,16 +34,15 @@
             </li>
           </ul>
 
-          <AppPanel
-            v-if="project.longDescription || facts.some((fact) => fact.value)"
-            title="Overview"
-          >
-            <MarkdownContent v-if="project.longDescription" :source="project.longDescription" />
-            <AppFields :fields="facts" class="project__facts" />
+          <AppPanel v-if="project.longDescription || facts.some(hasValue)" title="Overview">
+            <div class="stack">
+              <MarkdownContent v-if="project.longDescription" :source="project.longDescription" />
+              <AppFields :fields="facts" />
+            </div>
           </AppPanel>
 
           <AppPanel v-for="list in lists" :key="list.title" :title="list.title">
-            <ul class="project__list">
+            <ul>
               <li v-for="(item, index) in list.items" :key="index">{{ item }}</li>
             </ul>
           </AppPanel>
@@ -75,23 +75,23 @@ import { useApiItem } from '../composables/useApiData'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { addSourceToFileUrl } from '../utils/fileUrl'
 import { formatDateRange } from '../utils/date'
+import { hasValue } from '../utils/fields'
 
-const { id, data: project, loading, error, load } = useApiItem(api.getProjectById)
+const { data: project, loading, error, load } = useApiItem(api.getProjectById)
 
 const imageUrl = computed(() => addSourceToFileUrl(project.value?.imageFile?.url))
 
 useSeoMeta({
-  title: () => project.value?.title || 'Project Details',
+  title: () => project.value?.title,
   description: () => project.value?.description,
   image: imageUrl,
-  path: `/projects/${id}`,
 })
 
 const facts = computed(() => {
   const p = project.value
   if (!p) return []
   return [
-    { label: 'Dates', value: p.startDate && formatDateRange(p.startDate, p.endDate, p.isOngoing) },
+    { label: 'Dates', value: formatDateRange(p.startDate, p.endDate, p.isOngoing) },
     { label: 'Team size', value: p.teamSize },
     { label: 'Role', value: p.role },
   ]
@@ -111,18 +111,5 @@ const lists = computed(() =>
   aspect-ratio: 3 / 1;
   border: var(--border-frame);
   border-radius: var(--radius);
-}
-
-.project__facts {
-  margin-top: var(--space-5);
-}
-
-.project__list {
-  margin: 0;
-  padding-left: var(--space-5);
-}
-
-.project__list li + li {
-  margin-top: var(--space-2);
 }
 </style>

@@ -59,7 +59,7 @@ const errorId = `${id}-error`
 }
 
 textarea.app-field__control {
-  min-height: 9rem;
+  min-height: var(--textarea-height);
   resize: vertical;
 }
 
@@ -68,7 +68,6 @@ textarea.app-field__control {
 }
 
 .app-field__error {
-  margin: 0;
   color: var(--bad);
   font-size: var(--text-sm);
 }

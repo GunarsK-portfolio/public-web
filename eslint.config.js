@@ -31,10 +31,7 @@ export default withVueTs(
   },
   {
     // The TypeScript preset leaves these checks to vue-tsc, which skips JavaScript SFCs
-    files: [
-      'src/errors/*.vue',
-      'src/views/{Contact,MiniatureProject,MiniatureTheme,Miniatures,ProjectDetail,Projects}.vue',
-    ],
+    files: ['src/errors/*.vue', 'src/views/Contact.vue'],
     rules: js.configs.recommended.rules,
   },
   {

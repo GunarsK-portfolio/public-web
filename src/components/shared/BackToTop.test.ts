@@ -57,6 +57,15 @@ describe('BackToTop', () => {
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
   })
 
+  it('takes focus to the content, since it hides at the top', async () => {
+    const main = document.createElement('main')
+    main.id = 'main'
+    document.body.append(main)
+    await wrapper.get('button').trigger('click')
+    expect(document.activeElement).toBe(main)
+    main.remove()
+  })
+
   it('jumps to the top when the user prefers reduced motion', async () => {
     reducedMotion(true)
     await wrapper.get('button').trigger('click')

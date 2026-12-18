@@ -1,5 +1,5 @@
 <template>
-  <div class="app-toasts screen-only">
+  <div ref="root" class="app-toasts screen-only" @focusin="onFocusIn">
     <div v-for="region in REGIONS" :key="region.kind" :role="region.role">
       <div
         v-for="toast in toasts.filter((item) => item.kind === region.kind)"
@@ -17,8 +17,10 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUpdate, onUpdated, useTemplateRef } from 'vue'
 import { CloseOutline } from '@vicons/ionicons5'
 import { useToast } from '../../composables/useToast'
+import { focusMain } from '../../utils/focus'
 import AppButton from './AppButton.vue'
 
 // Live regions stay mounted, so screen readers announce what is added to them
@@ -28,6 +30,26 @@ const REGIONS = [
 ] as const
 
 const { toasts, dismiss } = useToast()
+
+const root = useTemplateRef<HTMLElement>('root')
+// Where focus came from, so a toast that leaves with focus inside hands it back instead of dropping it on the page body
+let returnTo: HTMLElement | null = null
+let hadFocus = false
+
+const onFocusIn = (event: FocusEvent) => {
+  const from = event.relatedTarget
+  if (from instanceof HTMLElement && !root.value?.contains(from)) returnTo = from
+}
+
+onBeforeUpdate(() => {
+  hadFocus = root.value?.contains(document.activeElement) ?? false
+})
+
+onUpdated(() => {
+  if (!hadFocus || root.value?.contains(document.activeElement)) return
+  if (returnTo?.isConnected) returnTo.focus()
+  else focusMain()
+})
 </script>
 
 <style scoped>

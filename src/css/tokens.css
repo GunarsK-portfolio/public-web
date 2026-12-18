@@ -40,6 +40,11 @@
   --space-6: 2rem;
   --space-7: 3rem;
   --content-width: 75rem;
+  --card-width: 20rem;
+  --text-width: 68ch;
+  /* Side padding of the page and of a frame's content; app.css narrows both on a phone */
+  --gutter: var(--space-5);
+  --frame-pad: var(--space-6);
 
   /* Shapes: controls (buttons, fields, tags) and frames (panels, cards, dialogs) */
   --radius: 3px;

@@ -1,7 +1,7 @@
 <template>
   <article class="link-card">
-    <!-- The image slot takes an <img class="photo"> -->
-    <slot name="image" />
+    <!-- The title names the photo -->
+    <img v-if="image" class="photo" :src="image" alt="" width="400" height="300" loading="lazy" />
     <div class="link-card__body">
       <h2 class="link-card__title">
         <RouterLink :to="to" class="link-card__link">{{ title }}</RouterLink>
@@ -14,7 +14,7 @@
 <script setup lang="ts">
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
-defineProps<{ to: RouteLocationRaw; title: string }>()
+defineProps<{ to: RouteLocationRaw; title: string; image?: string | undefined }>()
 </script>
 
 <style scoped>
@@ -22,6 +22,7 @@ defineProps<{ to: RouteLocationRaw; title: string }>()
   position: relative;
   display: flex;
   flex-direction: column;
+  height: 100%;
   overflow: hidden;
   border: var(--border-frame);
   border-radius: var(--radius);
@@ -33,12 +34,19 @@ defineProps<{ to: RouteLocationRaw; title: string }>()
 }
 
 .link-card__body {
-  padding: var(--space-4) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--frame-pad);
 }
 
 .link-card__title {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   font-size: var(--text-lg);
+}
+
+.link-card__body > :slotted(p) {
+  margin: 0;
 }
 
 .link-card__link {

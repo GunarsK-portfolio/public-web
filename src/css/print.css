@@ -42,4 +42,10 @@
   .keep-together {
     break-inside: avoid;
   }
+
+  /* A heading stays on the page of what follows it */
+  h2,
+  h3 {
+    break-after: avoid;
+  }
 }

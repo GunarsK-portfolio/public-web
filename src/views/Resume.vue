@@ -1,6 +1,6 @@
 <template>
-  <div class="resume-page">
-    <div class="resume-page__bar screen-only">
+  <div class="page">
+    <div class="resume__bar screen-only">
       <AppButton variant="main" :disabled="!complete" @click="print">Save as PDF</AppButton>
     </div>
 
@@ -13,7 +13,7 @@
       >
         <template v-if="profile">
           <h1 id="resume-name" class="resume__name">{{ profile.name }}</h1>
-          <ul class="resume__contact">
+          <ul class="inline-list resume__contact">
             <li v-if="profile.email">
               <a :href="`mailto:${profile.email}`">{{ profile.email }}</a>
             </li>
@@ -30,20 +30,14 @@
               <RouterLink to="/contact" :data-print="contactFormUrl">Contact form</RouterLink>
             </li>
           </ul>
-          <dl class="resume__fields">
-            <div>
-              <dt>Title</dt>
-              <dd>{{ profile.title }}</dd>
-            </div>
-            <div v-if="years">
-              <dt>Years of experience</dt>
-              <dd>{{ years }}</dd>
-            </div>
-            <div v-if="profile.location">
-              <dt>Location</dt>
-              <dd>{{ profile.location }}</dd>
-            </div>
-          </dl>
+          <AppFields
+            class="resume__fields"
+            :fields="[
+              { label: 'Title', value: profile.title },
+              { label: 'Years of experience', value: years },
+              { label: 'Location', value: profile.location },
+            ]"
+          />
           <p class="resume__bio">{{ profile.tagline }}</p>
         </template>
       </LoadState>
@@ -155,6 +149,7 @@
 import { computed, reactive } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppButton from '../components/shared/AppButton.vue'
+import AppFields from '../components/shared/AppFields.vue'
 import AppPanel from '../components/shared/AppPanel.vue'
 import LoadState from '../components/shared/LoadState.vue'
 import { usePortfolioContent } from '../composables/usePortfolioContent'
@@ -202,11 +197,7 @@ const print = () => window.print()
 </script>
 
 <style scoped>
-.resume-page {
-  padding: var(--space-6) var(--space-5);
-}
-
-.resume-page__bar {
+.resume__bar {
   display: flex;
   justify-content: flex-end;
   margin-bottom: var(--space-4);
@@ -217,37 +208,17 @@ const print = () => window.print()
 }
 
 .resume__contact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  list-style: none;
+  column-gap: var(--space-5);
+  margin-top: var(--space-3);
   font-weight: 700;
 }
 
 .resume__fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin: var(--space-5) 0 0;
-}
-
-.resume__fields div {
-  flex: 1 1 auto;
-  padding: var(--space-2) var(--space-3);
-  border: var(--border);
-  border-color: var(--line);
-  border-radius: var(--radius);
-}
-
-.resume__fields dd {
-  margin: 0;
-  font-weight: 700;
+  margin-top: var(--space-5);
 }
 
 .resume__bio {
-  max-width: 68ch;
+  max-width: var(--text-width);
   margin: var(--space-5) 0 0;
 }
 
@@ -273,7 +244,6 @@ const print = () => window.print()
   font-size: var(--text-md);
 }
 
-.resume__fields dt,
 .resume__meta {
   color: var(--dim);
   font-size: var(--text-sm);

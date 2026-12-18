@@ -93,7 +93,7 @@ onMounted(() => sync(open.value))
 }
 
 .app-dialog__panel {
-  padding: var(--space-5) var(--space-6);
+  padding: var(--space-5) var(--frame-pad);
 }
 
 .app-dialog__head {

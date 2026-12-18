@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => ({
           key: fs.readFileSync(keyPath),
           cert: fs.readFileSync(certPath),
         }
-      : false,
+      : undefined,
     proxy: apiProxy,
   },
 }))

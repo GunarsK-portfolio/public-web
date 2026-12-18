@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   THEMES,
   getStoredTheme,
@@ -7,7 +7,7 @@ import {
   createThemeConfig,
 } from './useTheme'
 
-// Uses shared mocks from src/__tests__/setup.js (localStorage, matchMedia)
+// Uses shared mocks from src/__tests__/setup.ts (localStorage, matchMedia)
 describe('useTheme composable', () => {
   // ========================================
   // THEMES constant
@@ -26,32 +26,32 @@ describe('useTheme composable', () => {
 
   describe('getStoredTheme', () => {
     it('should return stored theme if valid', () => {
-      window.localStorage.getItem.mockReturnValue('dark')
+      vi.mocked(window.localStorage.getItem).mockReturnValue('dark')
       expect(getStoredTheme()).toBe('dark')
       expect(window.localStorage.getItem).toHaveBeenCalledWith('theme')
     })
 
     it('should return stored light theme if valid', () => {
-      window.localStorage.getItem.mockReturnValue('light')
+      vi.mocked(window.localStorage.getItem).mockReturnValue('light')
       expect(getStoredTheme()).toBe('light')
     })
 
     it('should ignore invalid stored theme and check system preference', () => {
-      window.localStorage.getItem.mockReturnValue('invalid-theme')
-      window.matchMedia.mockReturnValue({ matches: true })
+      vi.mocked(window.localStorage.getItem).mockReturnValue('invalid-theme')
+      vi.mocked(window.matchMedia).mockReturnValue({ matches: true } as MediaQueryList)
       expect(getStoredTheme()).toBe('dark')
     })
 
     it('should return dark if system prefers dark and no stored theme', () => {
-      window.localStorage.getItem.mockReturnValue(null)
-      window.matchMedia.mockReturnValue({ matches: true })
+      vi.mocked(window.localStorage.getItem).mockReturnValue(null)
+      vi.mocked(window.matchMedia).mockReturnValue({ matches: true } as MediaQueryList)
       expect(getStoredTheme()).toBe('dark')
       expect(window.matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)')
     })
 
     it('should return light as default when no preference', () => {
-      window.localStorage.getItem.mockReturnValue(null)
-      window.matchMedia.mockReturnValue({ matches: false })
+      vi.mocked(window.localStorage.getItem).mockReturnValue(null)
+      vi.mocked(window.matchMedia).mockReturnValue({ matches: false } as MediaQueryList)
       expect(getStoredTheme()).toBe('light')
     })
   })

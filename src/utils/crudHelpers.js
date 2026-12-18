@@ -38,8 +38,7 @@ export function createDataLoader(options) {
   const loader = async () => {
     loading.value = true
     try {
-      const response = await service()
-      const result = response.data
+      const result = await service()
 
       // Apply transform with error handling
       if (transform) {
@@ -109,8 +108,7 @@ export function createItemLoader(options) {
     loading.value = true
     try {
       const id = getId()
-      const response = await service(id)
-      const result = response.data
+      const result = await service(id)
 
       // Apply transform with error handling
       if (transform) {
@@ -162,7 +160,7 @@ export function createItemLoader(options) {
  *   formRef,
  *   submitting: sending,
  *   form: formData,
- *   service: contactApi.sendContactMessage,
+ *   service: api.sendContactMessage,
  *   entityName: 'contact message',
  *   message,
  *   resetForm: handleReset,

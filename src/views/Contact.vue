@@ -166,8 +166,7 @@ import {
   LogoGithub,
   LogoLinkedin,
 } from '@vicons/ionicons5'
-import api from '../services/api'
-import contactApi from '../services/contactApi'
+import { api } from '../services'
 import { useViewServices } from '../composables/useViewServices'
 import { useErrorHandler } from '../composables/useErrorHandler'
 import { useSeoMeta } from '../composables/useSeoMeta'
@@ -230,7 +229,7 @@ const handleSubmit = createSubmitHandler({
   formRef,
   submitting: sending,
   form: formData,
-  service: contactApi.sendContactMessage,
+  service: api.sendContactMessage,
   entityName: 'contact message',
   message,
   resetForm,

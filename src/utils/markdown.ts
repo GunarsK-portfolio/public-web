@@ -1,5 +1,6 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import type { Mermaid } from 'mermaid'
 import { getStoredTheme, THEMES } from '../composables/useTheme'
 
 // Custom renderer for mermaid code blocks
@@ -8,16 +9,12 @@ const originalCodeRenderer = renderer.code.bind(renderer)
 
 let mermaidCounter = 0
 
-renderer.code = function (code, ...rest) {
-  // Handle both old and new marked API (code can be string or object)
-  const text = typeof code === 'object' ? code.text : code
-  const lang = typeof code === 'object' ? code.lang : rest[0]
-
-  if (lang === 'mermaid') {
+renderer.code = function (token) {
+  if (token.lang === 'mermaid') {
     const id = `mermaid-${mermaidCounter++}`
-    return `<div class="mermaid-container"><pre class="mermaid" id="${id}">${text}</pre></div>`
+    return `<div class="mermaid-container"><pre class="mermaid" id="${id}">${token.text}</pre></div>`
   }
-  return originalCodeRenderer(code, ...rest)
+  return originalCodeRenderer(token)
 }
 
 // Configure marked for safe rendering
@@ -27,44 +24,31 @@ marked.setOptions({
   renderer,
 })
 
-/**
- * Renders markdown to sanitized HTML
- * @param {string} markdown - Markdown content to render
- * @returns {string} Sanitized HTML string
- */
-export function renderMarkdown(markdown) {
+// Renders markdown to sanitized HTML
+export function renderMarkdown(markdown: string | null | undefined) {
   if (!markdown) return ''
   mermaidCounter = 0 // Reset counter for each render
-  const rawHtml = marked(markdown)
-  // Allow mermaid-specific attributes
-  return DOMPurify.sanitize(rawHtml, {
-    ADD_TAGS: ['pre'],
-    ADD_ATTR: ['class', 'id'],
-  })
+  return DOMPurify.sanitize(marked.parse(markdown, { async: false }))
 }
 
 // Lazy-loaded mermaid instance
-let mermaidInstance = null
+let mermaidInstance: Mermaid | null = null
 let iconsRegistered = false
 // Store original diagram sources for re-rendering
-const diagramSources = new Map()
+const diagramSources = new Map<string, string>()
 
-/**
- * Get mermaid theme based on current app theme
- */
+// Mermaid theme for the current app theme
 function getMermaidTheme() {
   return getStoredTheme() === THEMES.DARK ? 'dark' : 'default'
 }
 
-/**
- * Register icon packs for mermaid diagrams
- */
-async function registerIcons() {
-  if (iconsRegistered || !mermaidInstance) return
+// Registers icon packs for mermaid diagrams
+async function registerIcons(mermaid: Mermaid) {
+  if (iconsRegistered) return
 
   try {
     const logos = await import('@iconify-json/logos')
-    mermaidInstance.registerIconPacks([
+    mermaid.registerIconPacks([
       {
         name: logos.icons.prefix,
         icons: logos.icons,
@@ -76,57 +60,46 @@ async function registerIcons() {
   }
 }
 
-/**
- * Shared rendering logic for mermaid diagrams
- */
-async function renderDiagrams() {
-  await registerIcons()
+// Shared rendering logic for mermaid diagrams
+async function renderDiagrams(mermaid: Mermaid) {
+  await registerIcons(mermaid)
 
-  mermaidInstance.initialize({
+  mermaid.initialize({
     startOnLoad: false,
     theme: getMermaidTheme(),
     securityLevel: 'strict',
     fontFamily: 'inherit',
   })
 
-  await mermaidInstance.run({
+  await mermaid.run({
     querySelector: '.mermaid',
   })
 }
 
-/**
- * Initialize mermaid diagrams in the DOM
- * Lazy-loads mermaid library for better initial page load
- * Call this after the markdown content is mounted
- */
+// Lazy-loads mermaid and renders the diagrams in the DOM; call after the markdown is mounted
 export async function initMermaidDiagrams() {
   const diagrams = document.querySelectorAll('.mermaid')
   if (!diagrams.length) return
 
   try {
     // Lazy load mermaid only when needed
-    if (!mermaidInstance) {
-      const mermaidModule = await import('mermaid')
-      mermaidInstance = mermaidModule.default
-    }
+    mermaidInstance ??= (await import('mermaid')).default
 
     // Store original sources before first render
     diagrams.forEach((el) => {
-      if (!diagramSources.has(el.id) && el.textContent.trim()) {
-        diagramSources.set(el.id, el.textContent.trim())
+      const source = el.textContent?.trim()
+      if (!diagramSources.has(el.id) && source) {
+        diagramSources.set(el.id, source)
       }
     })
 
-    await renderDiagrams()
+    await renderDiagrams(mermaidInstance)
   } catch (error) {
     console.error('Mermaid rendering error:', error)
   }
 }
 
-/**
- * Re-render mermaid diagrams with current theme
- * Call this when theme changes
- */
+// Re-renders the mermaid diagrams with the current theme; call when the theme changes
 export async function refreshMermaidTheme() {
   const diagrams = document.querySelectorAll('.mermaid')
   if (!diagrams.length || !mermaidInstance) return
@@ -137,11 +110,11 @@ export async function refreshMermaidTheme() {
       const source = diagramSources.get(el.id)
       if (source) {
         el.removeAttribute('data-processed')
-        el.innerHTML = source
+        el.textContent = source
       }
     })
 
-    await renderDiagrams()
+    await renderDiagrams(mermaidInstance)
   } catch (error) {
     console.error('Mermaid theme refresh error:', error)
   }

@@ -76,7 +76,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { NSpace, NDivider, NGrid, NGridItem, NCard, NText, NTag, NButton, NSpin } from 'naive-ui'
-import api from '../services/api'
+import { api } from '../services'
 import { useErrorHandler } from '../composables/useErrorHandler'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { createDataLoader } from '../utils/crudHelpers'

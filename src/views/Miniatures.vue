@@ -66,7 +66,7 @@ import {
   NGridItem,
 } from 'naive-ui'
 import { ArrowBackOutline } from '@vicons/ionicons5'
-import api from '../services/api'
+import { api } from '../services'
 import { useErrorHandler } from '../composables/useErrorHandler'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { createDataLoader } from '../utils/crudHelpers'

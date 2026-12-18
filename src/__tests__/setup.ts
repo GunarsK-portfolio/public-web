@@ -12,7 +12,7 @@ Object.defineProperty(window, 'localStorage', { value: localStorageMock })
 
 // Mock matchMedia for theme tests
 Object.defineProperty(window, 'matchMedia', {
-  value: vi.fn().mockImplementation((query) => ({
+  value: vi.fn().mockImplementation((query: string) => ({
     matches: false,
     media: query,
     onchange: null,

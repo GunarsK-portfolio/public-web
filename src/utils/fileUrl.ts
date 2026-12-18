@@ -1,11 +1,6 @@
-/**
- * Adds source tracking parameter to file URLs for audit logging
- * @param {string} url - The file URL
- * @param {string} source - The source identifier (e.g., 'admin-web', 'public-web')
- * @returns {string} URL with source parameter appended
- */
-export function addSourceToFileUrl(url, source = 'public-web') {
-  if (!url || typeof url !== 'string') {
+// Adds the source tracking parameter to a file URL for audit logging
+export function addSourceToFileUrl(url: string | undefined, source = 'public-web') {
+  if (!url) {
     return url
   }
 

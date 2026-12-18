@@ -1,15 +1,15 @@
 <template>
   <dialog
     ref="dialog"
-    class="app-dialog"
+    class="app-dialog frame"
     :aria-labelledby="titleId"
     @close="onClose"
     @pointerdown="onPointerDown"
     @click="onBackdropClick"
   >
-    <div class="app-dialog__panel">
+    <div class="frame-body">
       <div class="app-dialog__head">
-        <h2 :id="titleId" class="app-dialog__title">{{ title }}</h2>
+        <h2 :id="titleId">{{ title }}</h2>
         <AppButton variant="text" label="Close" @click="close">
           <CloseOutline class="icon" aria-hidden="true" />
         </AppButton>
@@ -80,22 +80,14 @@ onMounted(() => sync(open.value))
 
 <style scoped>
 .app-dialog {
-  width: min(720px, 94vw);
-  max-height: 86vh;
+  width: min(var(--dialog-width), 100vw - 2 * var(--gutter));
+  max-height: var(--dialog-height);
   padding: 0;
-  border: var(--border-frame);
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow-frame);
   color: var(--ink);
 }
 
 .app-dialog::backdrop {
   background: var(--backdrop);
-}
-
-.app-dialog__panel {
-  padding: var(--space-5) var(--frame-pad);
 }
 
 .app-dialog__head {
@@ -104,10 +96,5 @@ onMounted(() => sync(open.value))
   justify-content: space-between;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
-}
-
-.app-dialog__title {
-  margin: 0;
-  font-size: var(--text-lg);
 }
 </style>

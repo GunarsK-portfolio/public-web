@@ -20,12 +20,15 @@
     display: none !important;
   }
 
-  /* A panel prints flat; !important beats the component's scoped style */
-  .app-panel {
-    padding: 0 !important;
-    border: none !important;
-    background: none !important;
-    box-shadow: none !important;
+  /* A frame prints flat */
+  .frame {
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+
+  .frame-body {
+    padding: 0;
   }
 
   a {

@@ -2,18 +2,15 @@
   <div class="page">
     <LoadState :loading="loading" :error="error" label="theme" @retry="load">
       <template v-if="theme">
-        <PageHeader
-          :title="theme.name"
-          :back="{ to: { name: 'Miniatures' }, label: 'Miniatures' }"
-        />
+        <PageHeader :title="theme.name" :back="{ to: { name: 'Miniatures' } }" />
         <div class="stack">
-          <p v-if="theme.description" class="theme__text">{{ theme.description }}</p>
+          <p v-if="theme.description" class="prose">{{ theme.description }}</p>
           <ul v-if="theme.miniatures?.length" class="card-grid">
             <li v-for="mini in theme.miniatures" :key="mini.id">
               <LinkCard
                 :to="{ name: 'MiniatureProject', params: { id: mini.id } }"
                 :title="mini.name"
-                :image="addSourceToFileUrl(mini.images?.[0]?.url)"
+                :image="mini.images?.[0]?.url"
               >
                 <ul v-if="mini.scale || mini.manufacturer" class="inline-list">
                   <li v-if="mini.scale">
@@ -26,7 +23,7 @@
               </LinkCard>
             </li>
           </ul>
-          <p v-else class="theme__text">No miniatures in this theme yet.</p>
+          <p v-else>No miniatures in this theme yet.</p>
         </div>
       </template>
     </LoadState>
@@ -43,19 +40,11 @@ import { useApiItem } from '../composables/useApiData'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { addSourceToFileUrl } from '../utils/fileUrl'
 
-const { id, data: theme, loading, error, load } = useApiItem(api.getMiniatureThemeById)
+const { data: theme, loading, error, load } = useApiItem(api.getMiniatureThemeById)
 
 useSeoMeta({
-  title: () => theme.value?.name || 'Miniature Theme',
+  title: () => theme.value?.name,
   description: () => theme.value?.description,
   image: () => addSourceToFileUrl(theme.value?.coverImageFile?.url),
-  path: `/miniatures/themes/${id}`,
 })
 </script>
-
-<style scoped>
-.theme__text {
-  max-width: var(--text-width);
-  margin: 0;
-}
-</style>

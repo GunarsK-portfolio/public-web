@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { addMain } from '../../__tests__/dom'
 import { useToast } from '../../composables/useToast'
 import AppToasts from './AppToasts.vue'
 
@@ -25,10 +26,9 @@ describe('AppToasts', () => {
   })
 
   it('takes focus to the content when where it came from was disabled', async () => {
-    const main = document.createElement('main')
-    main.id = 'main'
+    const main = addMain()
     const send = document.createElement('button')
-    document.body.append(main, send)
+    document.body.append(send)
     const wrapper = mount(AppToasts, { attachTo: document.body })
     send.focus()
 

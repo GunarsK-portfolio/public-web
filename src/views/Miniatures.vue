@@ -1,15 +1,15 @@
 <template>
   <div class="page">
-    <PageHeader title="Miniatures" />
+    <PageHeader />
     <LoadState :loading="loading" :error="error" label="miniature themes" @retry="load">
       <ul class="card-grid">
         <li v-for="theme in themes" :key="theme.id">
           <LinkCard
             :to="{ name: 'MiniatureTheme', params: { id: theme.id } }"
             :title="theme.name"
-            :image="addSourceToFileUrl(theme.coverImageFile?.url)"
+            :image="theme.coverImageFile?.url"
           >
-            <p v-if="theme.description">{{ theme.description }}</p>
+            <p v-if="theme.description" class="prose">{{ theme.description }}</p>
           </LinkCard>
         </li>
       </ul>
@@ -24,13 +24,10 @@ import PageHeader from '../components/shared/PageHeader.vue'
 import { api } from '../services'
 import { useApiData } from '../composables/useApiData'
 import { useSeoMeta } from '../composables/useSeoMeta'
-import { addSourceToFileUrl } from '../utils/fileUrl'
 
 useSeoMeta({
-  title: 'Miniatures',
   description:
     'Explore my miniature painting projects organized by theme, featuring fantasy, sci-fi, and historical miniatures.',
-  path: '/miniatures',
 })
 
 const { data: themes, loading, error, load } = useApiData(api.getMiniatureThemes)

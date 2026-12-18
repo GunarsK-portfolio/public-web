@@ -1,10 +1,21 @@
 import axios from 'axios'
-import { env } from '../config/env'
 import type { PortfolioApi } from '../types/api'
 
+// Without mock data the app needs both API paths
+if (import.meta.env.VITE_USE_MOCK_DATA !== 'true') {
+  const missing = (['VITE_API_URL', 'VITE_MESSAGE_API_URL'] as const).filter(
+    (key) => !import.meta.env[key]
+  )
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing environment variables: ${missing.join(', ')}. Set VITE_USE_MOCK_DATA=true to use mock data instead.`
+    )
+  }
+}
+
 const createClient = (baseURL = '') => axios.create({ baseURL, timeout: 30_000 })
-const client = createClient(env.apiUrl)
-const messageClient = createClient(env.messageApiUrl)
+const client = createClient(import.meta.env.VITE_API_URL)
+const messageClient = createClient(import.meta.env.VITE_MESSAGE_API_URL)
 
 const get = async <T>(path: string) => (await client.get<T>(path)).data
 

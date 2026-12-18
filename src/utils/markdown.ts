@@ -12,14 +12,14 @@ const escapeHtml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 // Every block scrolls sideways when wider than the page, so each takes keyboard focus
-renderer.code = function (token) {
+renderer.code = (token) => {
   if (token.lang === 'mermaid') {
     return `<pre class="mermaid" tabindex="0">${escapeHtml(token.text)}</pre>`
   }
   return originalCodeRenderer(token).replace('<pre>', '<pre tabindex="0">')
 }
 
-// Configure marked for safe rendering
+// A single line break stays a break, GitHub's syntax is on, and code goes through the renderer above
 marked.setOptions({
   breaks: true,
   gfm: true,
@@ -27,9 +27,8 @@ marked.setOptions({
 })
 
 // Renders markdown to sanitized HTML
-export function renderMarkdown(markdown: string) {
-  return DOMPurify.sanitize(marked.parse(markdown, { async: false }))
-}
+export const renderMarkdown = (markdown: string) =>
+  DOMPurify.sanitize(marked.parse(markdown, { async: false }))
 
 // Lazy-loaded mermaid instance
 let mermaidInstance: Mermaid | null = null
@@ -39,7 +38,7 @@ const diagramSources = new WeakMap<Element, string>()
 let drawing = Promise.resolve()
 
 // Loads mermaid once; the icon pack downloads only when a diagram uses one of its icons
-async function loadMermaid() {
+const loadMermaid = async () => {
   if (!mermaidInstance) {
     mermaidInstance = (await import('mermaid')).default
     mermaidInstance.registerIconPacks([
@@ -49,7 +48,7 @@ async function loadMermaid() {
   return mermaidInstance
 }
 
-async function draw(root: HTMLElement) {
+const draw = async (root: HTMLElement) => {
   const diagrams = [...root.querySelectorAll<HTMLElement>('.mermaid')]
   if (!diagrams.length) return
 

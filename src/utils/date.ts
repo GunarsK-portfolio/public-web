@@ -2,10 +2,7 @@
 export const formatDate = (dateString: string | null | undefined) => {
   if (!dateString) return ''
   const date = new Date(dateString)
-  if (isNaN(date.getTime())) {
-    console.error(`Invalid date string: ${dateString}`)
-    return ''
-  }
+  if (isNaN(date.getTime())) return ''
   return date.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
@@ -19,10 +16,6 @@ export const formatDateRange = (
   endDate: string | null | undefined,
   isOngoing = false
 ) => {
-  if (!startDate) {
-    console.error('formatDateRange: startDate is required')
-    return ''
-  }
   const start = formatDate(startDate)
   if (!start) return ''
   const end = isOngoing ? 'Present' : formatDate(endDate)

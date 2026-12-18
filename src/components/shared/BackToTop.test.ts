@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { addMain } from '../../__tests__/dom'
 import BackToTop from './BackToTop.vue'
 
 describe('BackToTop', () => {
@@ -17,7 +18,7 @@ describe('BackToTop', () => {
   }
 
   const reducedMotion = (matches: boolean) =>
-    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches }))
+    vi.mocked(window.matchMedia).mockReturnValue({ matches } as MediaQueryList)
 
   beforeEach(() => {
     scrollY = 0
@@ -29,7 +30,6 @@ describe('BackToTop', () => {
 
   afterEach(() => {
     wrapper.unmount()
-    vi.unstubAllGlobals()
     window.scrollTo = originalScrollTo
     if (originalScrollY) Object.defineProperty(window, 'scrollY', originalScrollY)
   })
@@ -58,9 +58,7 @@ describe('BackToTop', () => {
   })
 
   it('takes focus to the content, since it hides at the top', async () => {
-    const main = document.createElement('main')
-    main.id = 'main'
-    document.body.append(main)
+    const main = addMain()
     await wrapper.get('button').trigger('click')
     expect(document.activeElement).toBe(main)
     main.remove()

@@ -5,22 +5,14 @@ import { config } from '@vue/test-utils'
 const localStorageMock = {
   getItem: vi.fn(),
   setItem: vi.fn(),
-  removeItem: vi.fn(),
-  clear: vi.fn(),
 }
 Object.defineProperty(window, 'localStorage', { value: localStorageMock })
 
-// Mock matchMedia for theme tests
+// jsdom has no matchMedia
 Object.defineProperty(window, 'matchMedia', {
-  value: vi.fn().mockImplementation((query: string) => ({
+  value: vi.fn().mockImplementation(() => ({
     matches: false,
-    media: query,
-    onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
     addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
   })),
 })
 
@@ -37,6 +29,9 @@ HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
 vi.mock('@unhead/vue', () => ({
   useHead: vi.fn(),
 }))
+
+// No test reaches an API; one that reads data mocks ../services with its own
+vi.mock('../services', () => ({ api: {} }))
 
 // No default stubs, so <Transition> runs for real; a test stubs what it needs
 config.global.stubs = {}

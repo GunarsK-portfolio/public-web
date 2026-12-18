@@ -12,24 +12,12 @@
         @retry="resume.profile.load"
       >
         <template v-if="profile">
-          <h1 id="resume-name" class="resume__name">{{ profile.name }}</h1>
-          <ul class="inline-list resume__contact">
-            <li v-if="profile.email">
-              <a :href="`mailto:${profile.email}`">{{ profile.email }}</a>
-            </li>
-            <li v-for="link in profileLinks" :key="link.label">
-              <a
-                :href="link.href"
-                :data-print="link.href"
-                target="_blank"
-                rel="noopener noreferrer"
-                >{{ link.label }}</a
-              >
-            </li>
+          <h1 id="resume-name">{{ profile.name }}</h1>
+          <ProfileLinks :profile="profile" class="resume__contact">
             <li>
-              <RouterLink to="/contact" :data-print="contactFormUrl">Contact form</RouterLink>
+              <RouterLink :to="contactForm" :data-print="contactFormUrl">Contact form</RouterLink>
             </li>
-          </ul>
+          </ProfileLinks>
           <AppFields
             class="resume__fields"
             :fields="[
@@ -38,7 +26,7 @@
               { label: 'Location', value: profile.location },
             ]"
           />
-          <p class="resume__bio">{{ profile.tagline }}</p>
+          <p class="prose resume__bio">{{ profile.tagline }}</p>
         </template>
       </LoadState>
 
@@ -57,12 +45,12 @@
                 :key="job.id"
                 class="resume__entry keep-together"
               >
-                <h3 class="resume__title">{{ job.position }}</h3>
+                <h3>{{ job.position }}</h3>
                 <p class="resume__meta">
                   {{ job.company }},
                   {{ formatDateRange(job.startDate, job.endDate, job.isCurrent) }}
                 </p>
-                <p class="resume__text">{{ job.description }}</p>
+                <p class="prose">{{ job.description }}</p>
               </div>
             </LoadState>
           </section>
@@ -80,12 +68,12 @@
                 :key="project.id"
                 class="resume__entry keep-together"
               >
-                <h3 class="resume__title">
+                <h3>
                   <RouterLink :to="{ name: 'ProjectDetail', params: { id: project.id } }">
                     {{ project.title }}
                   </RouterLink>
                 </h3>
-                <p>{{ project.description }}</p>
+                <p class="prose">{{ project.description }}</p>
                 <p v-if="project.technologies?.length" class="resume__meta">
                   {{ project.technologies.map((tech) => tech.skill).join(', ') }}
                 </p>
@@ -125,14 +113,10 @@
                 :key="cert.id"
                 class="resume__entry keep-together"
               >
-                <h3 class="resume__title">
-                  <a
-                    v-if="cert.credentialUrl"
-                    :href="cert.credentialUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ cert.name }}</a
-                  >
+                <h3>
+                  <ExternalLink v-if="cert.credentialUrl" :href="cert.credentialUrl">{{
+                    cert.name
+                  }}</ExternalLink>
                   <template v-else>{{ cert.name }}</template>
                 </h3>
                 <p class="resume__meta">{{ cert.issuer }}, {{ formatDate(cert.issueDate) }}</p>
@@ -147,28 +131,25 @@
 
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import AppButton from '../components/shared/AppButton.vue'
 import AppFields from '../components/shared/AppFields.vue'
 import AppPanel from '../components/shared/AppPanel.vue'
+import ExternalLink from '../components/shared/ExternalLink.vue'
 import LoadState from '../components/shared/LoadState.vue'
+import ProfileLinks from '../components/shared/ProfileLinks.vue'
 import { usePortfolioContent } from '../composables/usePortfolioContent'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { formatDate, formatDateRange, yearsOfExperience } from '../utils/date'
+import { SITE } from '../site'
 
-useSeoMeta({ title: 'Resume', path: '/resume' })
+useSeoMeta()
 
 const resume = reactive(
   usePortfolioContent('profile', 'experience', 'projects', 'skills', 'certifications')
 )
 
 const profile = computed(() => resume.profile.data)
-const profileLinks = computed(() =>
-  [
-    { label: 'LinkedIn', href: profile.value?.linkedin },
-    { label: 'GitHub', href: profile.value?.github },
-  ].filter((link) => link.href)
-)
 const years = computed(() => yearsOfExperience(resume.experience.data ?? []))
 
 // The API orders skills by type id; the page orders the types by their own displayOrder
@@ -187,8 +168,9 @@ const skillGroups = computed(() => {
   return [...groups.values()].sort((a, b) => a.order - b.order)
 })
 
+const contactForm = useRouter().resolve({ name: 'Contact' })
 // A printed page needs the form's full address
-const contactFormUrl = `${window.location.origin}/contact`
+const contactFormUrl = `${SITE.url}${contactForm.href}`
 
 // A PDF is saved only with every section in it, never mid-load or with a failed one
 const complete = computed(() => Object.values(resume).every((part) => !part.loading && !part.error))
@@ -203,14 +185,8 @@ const print = () => window.print()
   margin-bottom: var(--space-4);
 }
 
-.resume__name {
-  margin: 0;
-}
-
 .resume__contact {
-  column-gap: var(--space-5);
   margin-top: var(--space-3);
-  font-weight: 700;
 }
 
 .resume__fields {
@@ -218,16 +194,13 @@ const print = () => window.print()
 }
 
 .resume__bio {
-  max-width: var(--text-width);
-  margin: var(--space-5) 0 0;
+  margin-top: var(--space-5);
 }
 
 .resume__heading {
   margin: var(--space-6) 0 var(--space-1);
   padding-bottom: var(--space-2);
-  border-bottom: var(--border);
-  border-color: var(--accent);
-  font-size: var(--text-lg);
+  border-bottom: var(--border-width) solid var(--accent);
   color: var(--accent);
 }
 
@@ -236,25 +209,12 @@ const print = () => window.print()
 }
 
 .resume__entry p {
-  margin: var(--space-1) 0 0;
-}
-
-.resume__title {
-  margin: 0;
-  font-size: var(--text-md);
+  margin-top: var(--space-1);
 }
 
 .resume__meta {
   color: var(--dim);
   font-size: var(--text-sm);
-}
-
-.resume__text {
-  white-space: pre-line;
-}
-
-.resume__skills {
-  margin: 0;
 }
 
 .resume__skills div {
@@ -266,6 +226,6 @@ const print = () => window.print()
 }
 
 .resume__skills dd {
-  margin: var(--space-1) 0 0;
+  margin-top: var(--space-1);
 }
 </style>

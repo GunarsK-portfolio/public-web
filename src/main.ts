@@ -10,7 +10,6 @@ import '@fontsource/atkinson-hyperlegible-next/400.css'
 import '@fontsource/atkinson-hyperlegible-next/700.css'
 import './css/tokens.css'
 import './css/app.css'
-import './assets/styles.css'
 import './css/print.css'
 
 const app = createApp(App)

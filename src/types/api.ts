@@ -7,7 +7,7 @@ export interface Row {
   updatedAt: string
 }
 
-export interface StorageFile {
+interface StorageFile {
   id: number
   fileName: string
   fileSize: number
@@ -156,7 +156,7 @@ export interface Miniature extends Row {
   images?: MiniatureImage[]
 }
 
-export interface ContactMessage {
+interface ContactMessage {
   name: string
   email: string
   subject: string

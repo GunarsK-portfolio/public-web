@@ -12,7 +12,7 @@ describe('validation rules', () => {
       expect(email(valid)).toBe('')
     }
     for (const invalid of ['invalid', 'missing@domain', '@nodomain.com']) {
-      expect(email(invalid)).toBe('Please enter a valid email address')
+      expect(email(invalid)).toBe('Enter a valid email address')
     }
   })
 
@@ -21,6 +21,11 @@ describe('validation rules', () => {
     expect(minLength(5)('abcde')).toBe('')
     expect(maxLength(3)('abcd')).toBe('Must be at most 3 characters')
     expect(maxLength(3)('abc')).toBe('')
+  })
+
+  it('counts an emoji as one character, as the APIs do', () => {
+    expect(maxLength(3)('ab\u{1F600}')).toBe('')
+    expect(minLength(3)('ab\u{1F600}')).toBe('')
   })
 
   it('leaves an empty value to required', () => {

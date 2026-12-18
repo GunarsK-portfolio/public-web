@@ -1,7 +1,6 @@
 import fs from 'fs'
 import path from 'path'
-
-const BASE_URL = 'https://gunarsk.com'
+import { SITE } from '../src/site.ts'
 
 // Absolute public API URL; the app's same-origin VITE_API_URL is unusable at build time
 const API_URL = process.env.SITEMAP_API_URL
@@ -11,7 +10,7 @@ if (!API_URL) {
   process.exit(0)
 }
 
-async function fetchFromApi(endpoint, timeoutMs = 30000) {
+const fetchFromApi = async (endpoint, timeoutMs = 30000) => {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
 
@@ -28,7 +27,7 @@ async function fetchFromApi(endpoint, timeoutMs = 30000) {
   }
 }
 
-async function fetchData() {
+const fetchData = async () => {
   console.log(`Fetching data from API: ${API_URL}`)
 
   const [projects, themes] = await Promise.all([
@@ -55,7 +54,7 @@ async function fetchData() {
   return { projects, miniatures, themes }
 }
 
-async function main() {
+const main = async () => {
   const { projects, miniatures, themes } = await fetchData()
 
   // Static routes with their priorities
@@ -93,7 +92,7 @@ async function main() {
 ${allRoutes
   .map(
     (route) => `  <url>
-    <loc>${BASE_URL}${route.path}</loc>
+    <loc>${SITE.url}${route.path}</loc>
     <lastmod>${today}</lastmod>
     <changefreq>${route.changefreq}</changefreq>
     <priority>${route.priority}</priority>

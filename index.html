@@ -4,27 +4,27 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gunārs Kunakovs - Full-Stack Developer</title>
+    <title>%site.name% - %site.role%</title>
     <!-- Blocking on purpose: a stored theme must apply before the first paint -->
     <script src="/theme.js"></script>
-    <meta name="description" content="Full-stack developer specializing in Go, Vue.js, and cloud technologies." />
+    <meta name="description" content="%site.description%" />
 
     <!-- Open Graph (LinkedIn, Facebook, Slack) -->
-    <meta property="og:title" content="Gunārs Kunakovs - Full-Stack Developer" />
-    <meta property="og:description" content="Full-stack developer specializing in Go, Vue.js, and cloud technologies." />
+    <meta property="og:title" content="%site.name% - %site.role%" />
+    <meta property="og:description" content="%site.description%" />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://gunarsk.com/og-image.png" />
+    <meta property="og:image" content="%site.url%%site.image%" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Gunārs Kunakovs - Full-Stack Developer" />
-    <meta name="twitter:description" content="Full-stack developer specializing in Go, Vue.js, and cloud technologies." />
-    <meta name="twitter:image" content="https://gunarsk.com/og-image.png" />
+    <meta name="twitter:title" content="%site.name% - %site.role%" />
+    <meta name="twitter:description" content="%site.description%" />
+    <meta name="twitter:image" content="%site.url%%site.image%" />
 
     <!-- Additional SEO -->
-    <meta name="author" content="Gunārs Kunakovs" />
+    <meta name="author" content="%site.name%" />
     <meta name="robots" content="index, follow" />
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
 
@@ -35,18 +35,18 @@
         "@graph": [
           {
             "@type": "WebSite",
-            "@id": "https://gunarsk.com/#website",
-            "url": "https://gunarsk.com/",
-            "name": "Gunārs Kunakovs",
-            "description": "Full-stack developer specializing in Go, Vue.js, and cloud technologies.",
-            "publisher": { "@id": "https://gunarsk.com/#person" }
+            "@id": "%site.url%/#website",
+            "url": "%site.url%/",
+            "name": "%site.name%",
+            "description": "%site.description%",
+            "publisher": { "@id": "%site.url%/#person" }
           },
           {
             "@type": "Person",
-            "@id": "https://gunarsk.com/#person",
-            "name": "Gunārs Kunakovs",
-            "url": "https://gunarsk.com/",
-            "jobTitle": "Full-Stack Developer",
+            "@id": "%site.url%/#person",
+            "name": "%site.name%",
+            "url": "%site.url%/",
+            "jobTitle": "%site.role%",
             "knowsAbout": ["Go", "Vue.js", "Cloud Technologies", "Docker", "PostgreSQL"],
             "sameAs": [
               "https://github.com/GunarsK",

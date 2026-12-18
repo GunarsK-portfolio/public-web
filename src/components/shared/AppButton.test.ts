@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import AppButton from './AppButton.vue'
 
@@ -24,10 +24,36 @@ describe('AppButton', () => {
     })
   })
 
-  it('renders a button, disabled and busy while loading', () => {
-    const button = render({ loading: true, type: 'submit' }).get('button')
-    expect(button.attributes()).toMatchObject({ type: 'submit', 'aria-busy': 'true' })
-    expect(button.element.disabled).toBe(true)
+  it('stays focusable while loading, but neither submits nor runs its click', async () => {
+    const onClick = vi.fn()
+    const onSubmit = vi.fn((event: Event) => event.preventDefault())
+    const form = document.createElement('form')
+    form.addEventListener('submit', onSubmit)
+    document.body.append(form)
+    const wrapper = mount(AppButton, {
+      props: { loading: true, type: 'submit' },
+      attrs: { onClick },
+      slots: { default: 'Send' },
+      attachTo: form,
+    })
+    const button = wrapper.get('button')
+    expect(button.attributes()).toMatchObject({
+      type: 'submit',
+      'aria-busy': 'true',
+      'aria-disabled': 'true',
+    })
+    expect(button.element.disabled).toBe(false)
+
+    await button.trigger('click')
+    expect(onClick).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    await wrapper.setProps({ loading: false })
+    await button.trigger('click')
+    expect(onClick).toHaveBeenCalledOnce()
+    expect(onSubmit).toHaveBeenCalledOnce()
+    wrapper.unmount()
+    form.remove()
   })
 
   it('names an icon-only button', () => {

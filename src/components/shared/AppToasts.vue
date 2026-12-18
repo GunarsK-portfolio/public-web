@@ -57,7 +57,7 @@ onUpdated(() => {
   bottom: var(--space-5);
   left: 50%;
   z-index: var(--layer-toasts);
-  width: min(560px, 92vw);
+  width: min(var(--toast-width), 100vw - 2 * var(--gutter));
   transform: translateX(-50%);
 }
 

@@ -7,23 +7,22 @@ Public-facing portfolio website built with Vue.js.
 
 ## Features
 
-- Browse projects portfolio with detailed project pages
-- View skills, experience, and certifications
+- Resume at `/resume`, with a print layout for the PDF
+- Projects with detail pages, markdown and Mermaid diagrams
 - Miniatures gallery organized by themes
 - Contact page with form
 - Light/Dark theme toggle
-- Responsive design with Naive UI
+- Responsive design on its own small component set
 - Mock data support for development
 - Error pages (404, 403)
-- Smooth scroll navigation
 - SEO with dynamic meta tags
 - Automatic sitemap generation
 
 ## Tech Stack
 
-- **Framework**: Vue 3 (Composition API)
+- **Framework**: Vue 3 (Composition API) with TypeScript
 - **Build Tool**: Vite
-- **UI Library**: Naive UI
+- **UI**: own components in `src/components/shared/`, styled from design tokens
 - **HTTP Client**: Axios
 - **Routing**: Vue Router
 - **Theme Management**: Custom composable
@@ -38,23 +37,22 @@ Public-facing portfolio website built with Vue.js.
 ```text
 public-web/
 ├── src/
-│   ├── assets/           # Global styles
-│   ├── components/       # Vue components
-│   │   ├── home/         # Home page sections
+│   ├── components/
 │   │   └── shared/       # Reusable components
-│   ├── composables/      # Reusable logic (theme, SEO, error handling)
-│   ├── constants/        # Shared constants
-│   ├── views/            # Page components
-│   ├── errors/           # Error pages (404, 403)
-│   ├── router/           # Route definitions
+│   ├── composables/      # Reusable logic (data loading, forms, theme, SEO, toasts)
+│   ├── css/              # Design tokens, global styles, print layout
+│   ├── views/            # Page components, the error pages included
+│   ├── router/           # Route definitions, each page's title included
 │   ├── services/         # API service layer
-│   ├── mock/             # Mock data (JSON files)
-│   ├── config/           # Configuration
+│   ├── types/            # API types
+│   ├── utils/            # Dates, colours, URLs, markdown, validation, focus, fields
+│   ├── mock/             # Mock data
 │   ├── App.vue           # Root component
-│   └── main.js           # Application entry
+│   ├── main.ts           # Application entry
+│   └── site.ts           # Site URL, name, role and description
 ├── scripts/              # Build scripts (sitemap generation)
 ├── public/               # Public static files
-└── index.html            # HTML template
+└── index.html            # HTML template, its head filled from site.ts
 ```
 
 ## Quick Start
@@ -105,6 +103,8 @@ task clean               # Clean build artifacts
 # Code quality
 task lint                # Run ESLint
 task lint:fix            # Run ESLint and auto-fix issues
+task lint:markdown       # Lint Markdown files
+task typecheck           # Run TypeScript type checking
 task format              # Format code with Prettier
 task format:check        # Check code formatting
 
@@ -125,6 +125,7 @@ task test:coverage       # Run tests with coverage
 
 # CI/CD
 task ci:all              # Run all CI checks
+task ci:fix              # Auto-fix formatting and lint issues
 ```
 
 ## Testing
@@ -161,7 +162,8 @@ The app supports both mock data (for development) and real API integration.
 
 ### Mock Data Mode (Development)
 
-Set `VITE_USE_MOCK_DATA=true` to use local JSON files from `src/mock/`:
+Set `VITE_USE_MOCK_DATA=true` to use the typed sample data in `src/mock/data.ts`;
+a build with it off leaves the mock out:
 
 - Profile information
 - Experience & certifications
@@ -186,7 +188,9 @@ Set `VITE_USE_MOCK_DATA=false` to connect to the public-api service.
 - `GET /miniatures/themes/:id` - Theme details with its miniature projects
 - `GET /miniatures/projects/:id` - Miniature project details
 
-API service configuration is in `src/services/api.js`.
+The contact form posts to messaging-api's `POST /contact`.
+
+API service configuration is in `src/services/api.ts`.
 
 ## SEO
 
@@ -196,11 +200,15 @@ The application includes SEO optimizations:
 
 Each page uses `useSeoMeta` composable to set:
 
-- Page title with site name suffix
+- Page title with site name suffix: the item's name, else the route's title
 - Meta description
 - Open Graph tags (title, description, image, URL)
 - Twitter Card tags
-- Canonical URLs
+- Canonical URLs, from the route's own path
+
+`src/site.ts` holds the site's URL, name, role and description. A Vite plugin
+fills `index.html`'s `%site.<field>%` placeholders from it, and the sitemap
+script reads its URL.
 
 ### Sitemap Generation
 
@@ -227,42 +235,38 @@ The application supports light and dark themes with automatic persistence:
 - **Persistence**: Theme preference saved to localStorage
 - **System Default**: Respects OS dark mode preference
 - **No Flash**: Theme applied before page render
-- **Composable**: `useTheme.js` for theme management
+- **Composable**: `useTheme.ts` for theme management
 
-Themes are managed using Naive UI's built-in theme system with custom CSS variables.
+Each colour is a CSS custom property in `src/css/tokens.css` that picks its
+light or dark value with `light-dark()`.
 
 ## Styling
 
 The application uses:
 
-- **Naive UI components** for the user interface
-- **Global styles** in `src/assets/styles.css` for layout and theming
+- **Design tokens** in `src/css/tokens.css`: colours, fonts, sizes, borders, layers
+- **Global styles** in `src/css/app.css`: element styles, shared classes and
+  every media query but print
+- **Print layout** in `src/css/print.css`
 - **Scoped styles** in components for component-specific styling
-- **CSS variables** for consistent theming
 
 ## Component Architecture
 
-### Home Page Sections
-
-All home page sections are in `src/components/home/`:
-
-- Load data using composables and API service
-- Use `useErrorHandler` for error handling with retry
-- Display loading states with spinners
-- Use fade-up transitions for smooth appearance
-
 ### Shared Components
 
-Reusable components in `src/components/shared/`:
+Reusable components in `src/components/shared/`: the header, page header,
+buttons, external links, panels, fields, field lists, tags, cards, dialogs,
+tooltips, toasts, profile links, the photo gallery, markdown, the loading state
+and the back-to-top button.
 
-- BackToTop button with scroll detection
+### Data Loading and Errors
 
-### Error Handling
-
-- Custom error handler composable (`useErrorHandler`)
-- Retry functionality for failed API calls
-- User-friendly error messages
-- Dedicated error pages (404, 403)
+- `useApiData` loads one API read, retries an unreachable API, and shows a
+  failure in place with a retry
+- A missing item opens the 404 page at the same URL; a 403 opens the
+  forbidden page
+- `usePortfolioContent` fetches each part of the profile content once for
+  every page
 
 ## License
 

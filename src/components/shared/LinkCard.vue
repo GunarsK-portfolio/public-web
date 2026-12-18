@@ -1,9 +1,17 @@
 <template>
-  <article class="link-card">
+  <article class="link-card frame">
     <!-- The title names the photo -->
-    <img v-if="image" class="photo" :src="image" alt="" width="400" height="300" loading="lazy" />
-    <div class="link-card__body">
-      <h2 class="link-card__title">
+    <img
+      v-if="image"
+      class="photo"
+      :src="addSourceToFileUrl(image)"
+      alt=""
+      width="400"
+      height="300"
+      loading="lazy"
+    />
+    <div class="link-card__body frame-body">
+      <h2>
         <RouterLink :to="to" class="link-card__link">{{ title }}</RouterLink>
       </h2>
       <slot />
@@ -13,6 +21,7 @@
 
 <script setup lang="ts">
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import { addSourceToFileUrl } from '../../utils/fileUrl'
 
 defineProps<{ to: RouteLocationRaw; title: string; image?: string | undefined }>()
 </script>
@@ -24,29 +33,22 @@ defineProps<{ to: RouteLocationRaw; title: string; image?: string | undefined }>
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  border: var(--border-frame);
-  border-radius: var(--radius);
-  background: var(--panel);
 }
 
 .link-card:hover {
   border-color: var(--accent);
 }
 
+/* Inside the frame's inner line, which the photo would otherwise cover */
+.link-card > .photo {
+  width: calc(100% - 2 * var(--border-width));
+  margin: var(--border-width) var(--border-width) 0;
+}
+
 .link-card__body {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-5) var(--frame-pad);
-}
-
-.link-card__title {
-  margin: 0;
-  font-size: var(--text-lg);
-}
-
-.link-card__body > :slotted(p) {
-  margin: 0;
 }
 
 .link-card__link {

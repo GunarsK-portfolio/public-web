@@ -2,22 +2,12 @@
 
 ## Overview
 
-The public-web uses Vitest with Vue Test Utils for unit testing Vue 3 components,
-composables, and utility functions.
+The public-web uses Vitest with Vue Test Utils and jsdom for unit testing its
+components, composables, utilities and views.
 
 ## Quick Commands
 
 ```bash
-# Run all tests
-npm test
-
-# Run tests in watch mode
-npm run test:watch
-
-# Run with coverage
-npm run test:coverage
-
-# Using task runner
 task test
 task test:watch
 task test:coverage
@@ -25,121 +15,64 @@ task test:coverage
 
 ## Test Files
 
-8 test files, 104 tests
+21 test files, 99 tests
 
-| File                      | Tests | Coverage                                          |
-| ------------------------- | ----- | ------------------------------------------------- |
-| `useErrorHandler.test.js` | 26    | handleError, handle404/403/500, retry mechanism   |
-| `validation.test.js`      | 23    | required, email, url, minLength, validateForm     |
-| `useTheme.test.js`        | 16    | getStoredTheme, setStoredTheme, getThemeLabel     |
-| `date.test.js`            | 10    | formatDate, formatDateRange                       |
-| `HeroSection.test.js`     | 8     | loading state, profile data, scroll behavior      |
-| `BackToTop.test.js`       | 8     | scroll behavior, scrollToTop, lifecycle hooks     |
-| `useViewServices.test.js` | 7     | router, message, dialog services                  |
-| `Home.test.js`            | 6     | section structure, order, alternating backgrounds |
+| File                                        | Tests | Covers                                                      |
+| ------------------------------------------- | ----- | ----------------------------------------------------------- |
+| `components/shared/AppButton.test.ts`       | 4     | router link, external link, loading, icon-only name         |
+| `components/shared/AppDialog.test.ts`       | 6     | modal open and close, name, click outside, focus return     |
+| `components/shared/AppField.test.ts`        | 5     | label, error wiring, textarea, input                        |
+| `components/shared/AppFields.test.ts`       | 2     | fields without a value left out                             |
+| `components/shared/AppHeader.test.ts`       | 5     | link order, current link, menu, theme button                |
+| `components/shared/AppToasts.test.ts`       | 2     | focus return when a toast goes                              |
+| `components/shared/AppTooltip.test.ts`      | 5     | description, focus and Esc, window edges, pointer           |
+| `components/shared/BackToTop.test.ts`       | 6     | visibility, scrolling, focus, reduced motion, cleanup       |
+| `components/shared/MarkdownContent.test.ts` | 3     | sanitising, keyboard scrolling, diagrams per theme          |
+| `components/shared/PhotoGallery.test.ts`    | 3     | thumbnails, captions, dialog                                |
+| `composables/useApiData.test.ts`            | 12    | retries, joined loads, 404 and 403 pages, failures in place |
+| `composables/useForm.test.ts`               | 5     | errors on submit, focus, sending, clearing                  |
+| `composables/usePortfolioContent.test.ts`   | 3     | one fetch per part, refetch after a failure, 403            |
+| `composables/useTheme.test.ts`              | 5     | stored choice, system theme, toggle                         |
+| `composables/useToast.test.ts`              | 2     | repeated texts, success timeout                             |
+| `mock/index.test.ts`                        | 6     | 404 and 400 like public-api, themes and miniatures linked   |
+| `utils/color.test.ts`                       | 3     | hue order, ties, invalid colours                            |
+| `utils/date.test.ts`                        | 12    | formatDate, formatDateRange, yearsOfExperience              |
+| `utils/validation.test.ts`                  | 5     | required, email, minLength, maxLength, emoji length         |
+| `views/Contact.test.ts`                     | 2     | field errors, sending with the honeypot empty               |
+| `views/Resume.test.ts`                      | 3     | PDF button, contact links and fields, section order         |
 
 ## Key Testing Patterns
 
-### Mock Setup
+### Global Setup
 
-Global test setup in `src/__tests__/setup.js`
+`src/__tests__/setup.ts` mocks `localStorage`, `matchMedia`, the dialog's
+`showModal` and `close`, `@unhead/vue`, and `../services` with no calls. It sets
+no default stubs, so `<Transition>` runs for real; a test stubs what it needs.
 
-```javascript
-// localStorage mock
-const localStorageMock = {
-  getItem: vi.fn(),
-  setItem: vi.fn(),
-  removeItem: vi.fn(),
-}
-Object.defineProperty(window, 'localStorage', { value: localStorageMock })
+### Components That Use the Router
 
-// matchMedia mock for theme tests
-Object.defineProperty(window, 'matchMedia', {
-  value: vi.fn().mockImplementation((query) => ({
-    matches: false,
-    media: query,
-    // ...
-  })),
-})
+`routerAt` in `src/__tests__/router.ts` gives a router with the app's routes,
+each rendering nothing, already at a path:
 
-// Naive UI component stubs
-config.global.stubs = {
-  NInput: true,
-  NButton: true,
-  // ...
-}
+```typescript
+const router = await routerAt('/contact')
+const wrapper = mount(Contact, { global: { plugins: [router] } })
+await flushPromises()
 ```
 
-### Vue Component Testing
+### API Calls
 
-Mount with stubs
+A test mocks `../services` with `vi.mock` and resolves or rejects each call it
+reads. `httpError` in `src/__tests__/http.ts` builds a failed call with a status.
 
-```javascript
-const wrapper = mount(MyComponent, {
-  props: { modelValue: 'test' },
-  global: {
-    stubs: { NInput: true, NIcon: true },
-  },
-})
-```
+### Focus
 
-### Composable Testing
-
-Direct function calls with mocked dependencies
-
-```javascript
-localStorageMock.getItem.mockReturnValue('dark')
-expect(getStoredTheme()).toBe('dark')
-```
-
-## Test Categories
-
-### Utility Functions (`src/utils/`)
-
-- Validation rules (required, email, url, minLength, validateForm, normalizeString)
-- Date formatting and parsing
-
-### Composables (`src/composables/`)
-
-- `useTheme` - Theme detection, storage, and configuration
-- `useErrorHandler` - Error handling, HTTP status codes, retry mechanism
-- `useViewServices` - Router, message, and dialog service access
-
-### Views (`src/views/`)
-
-- `Home` - Main landing page with all sections
-
-### Components (`src/components/`)
-
-- `BackToTop` - Scroll-to-top button with visibility toggle
-- `HeroSection` - Profile display with loading state and scroll navigation
-
-## Test Structure
-
-```text
-src/
-├── __tests__/
-│   └── setup.js                  # Global test setup
-├── utils/
-│   ├── validation.test.js
-│   └── date.test.js
-├── composables/
-│   ├── useTheme.test.js
-│   ├── useErrorHandler.test.js
-│   └── useViewServices.test.js
-├── views/
-│   └── Home.test.js
-└── components/
-    ├── home/
-    │   └── HeroSection.test.js
-    └── shared/
-        └── BackToTop.test.js
-```
+`addMain` in `src/__tests__/dom.ts` adds the page's `<main id="main">`, where
+focus goes when it has nowhere else.
 
 ## Contributing Tests
 
-1. Follow naming: `<filename>.test.js` next to source file
+1. Name the file `<filename>.test.ts`, next to the source file
 2. Use descriptive `describe` and `it` blocks
-3. Mock external dependencies (localStorage, matchMedia)
-4. Test both success and error scenarios
-5. Verify with: `npm test`
+3. Test both success and error scenarios
+4. Verify with `task ci:all`

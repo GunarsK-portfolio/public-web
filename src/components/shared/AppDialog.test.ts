@@ -57,4 +57,29 @@ describe('AppDialog', () => {
     expect(wrapper.emitted('update:open')).toEqual([[false]])
     wrapper.unmount()
   })
+
+  it('hands focus back to its opener, else to the content', async () => {
+    const main = document.createElement('main')
+    main.id = 'main'
+    const opener = document.createElement('button')
+    document.body.append(main, opener)
+    const wrapper = render(false)
+    const close = wrapper.get('button[aria-label="Close"]').element as HTMLButtonElement
+
+    opener.focus()
+    await wrapper.setProps({ open: true })
+    close.focus()
+    close.click()
+    expect(document.activeElement).toBe(opener)
+
+    await wrapper.setProps({ open: false })
+    await wrapper.setProps({ open: true })
+    close.focus()
+    opener.disabled = true
+    close.click()
+    expect(document.activeElement).toBe(main)
+    wrapper.unmount()
+    main.remove()
+    opener.remove()
+  })
 })

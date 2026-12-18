@@ -6,3 +6,9 @@ export const focusMain = (options?: FocusOptions) => {
   main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true })
   main.focus(options)
 }
+
+// Hands focus back to the element, else to <main> when it went away, was hidden or was disabled
+export const returnFocus = (element: HTMLElement | null) => {
+  element?.focus()
+  if (document.activeElement !== element) focusMain()
+}

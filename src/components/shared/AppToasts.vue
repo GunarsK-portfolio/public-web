@@ -20,7 +20,7 @@
 import { onBeforeUpdate, onUpdated, useTemplateRef } from 'vue'
 import { CloseOutline } from '@vicons/ionicons5'
 import { useToast } from '../../composables/useToast'
-import { focusMain } from '../../utils/focus'
+import { returnFocus } from '../../utils/focus'
 import AppButton from './AppButton.vue'
 
 // Live regions stay mounted, so screen readers announce what is added to them
@@ -47,8 +47,7 @@ onBeforeUpdate(() => {
 
 onUpdated(() => {
   if (!hadFocus || root.value?.contains(document.activeElement)) return
-  if (returnTo?.isConnected) returnTo.focus()
-  else focusMain()
+  returnFocus(returnTo)
 })
 </script>
 

@@ -22,6 +22,7 @@
 <script setup lang="ts">
 import { onMounted, useId, useTemplateRef, watch } from 'vue'
 import { CloseOutline } from '@vicons/ionicons5'
+import { returnFocus } from '../../utils/focus'
 import AppButton from './AppButton.vue'
 
 defineProps<{ title: string }>()
@@ -33,8 +34,9 @@ const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 let opener: HTMLElement | null = null
 let pressedOutside = false
 
-const returnFocus = () => {
-  opener?.focus()
+// Once per opening, since the native close event also follows close()
+const restoreFocus = () => {
+  if (opener) returnFocus(opener)
   opener = null
 }
 
@@ -43,7 +45,7 @@ const close = () => {
   const element = dialog.value
   if (!element?.open) return
   element.close()
-  returnFocus()
+  restoreFocus()
 }
 
 const sync = (isOpen: boolean) => {
@@ -60,7 +62,7 @@ const sync = (isOpen: boolean) => {
 // Esc closes natively, without close()
 const onClose = () => {
   open.value = false
-  returnFocus()
+  restoreFocus()
 }
 
 // A press inside that ends outside, as when selecting text, is no click outside

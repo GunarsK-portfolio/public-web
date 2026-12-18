@@ -75,12 +75,7 @@
 
         <n-card v-if="project.technologies && project.technologies.length" title="Tech Stack">
           <n-space :size="12">
-            <n-tag
-              v-for="tech in project.technologies"
-              :key="tech.skill"
-              :type="getCategoryTagType(tech.type)"
-              size="large"
-            >
+            <n-tag v-for="tech in project.technologies" :key="tech.skill" size="large">
               {{ tech.skill }}
             </n-tag>
           </n-space>
@@ -151,7 +146,6 @@ import LoadState from '../components/shared/LoadState.vue'
 import { useApiData } from '../composables/useApiData'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { useTheme } from '../composables/useTheme'
-import { getCategoryTagType } from '../constants/skills'
 import { addSourceToFileUrl } from '../utils/fileUrl'
 import { renderMarkdown, initMermaidDiagrams, refreshMermaidTheme } from '../utils/markdown'
 import { formatDate } from '../utils/date'

@@ -1,18 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { routerAt } from '../../__tests__/router'
 import AppHeader from './AppHeader.vue'
 
-const render = async (path: string) => {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }],
-  })
-  await router.push(path)
-  return mount(AppHeader, { global: { plugins: [router] }, attachTo: document.body })
-}
+const render = async (path: string) =>
+  mount(AppHeader, { global: { plugins: [await routerAt(path)] }, attachTo: document.body })
 
 describe('AppHeader', () => {
+  it('lists Resume first after the name', async () => {
+    const wrapper = await render('/')
+    const links = wrapper.findAll('header > div a').map((link) => link.text())
+    expect(links).toEqual(['Gunārs Kunakovs', 'Resume', 'Projects', 'Miniatures', 'Contact'])
+    wrapper.unmount()
+  })
+
   it("marks the current page's link", async () => {
     const wrapper = await render('/projects')
     const current = wrapper.findAll('a[aria-current="page"]').map((link) => link.text())

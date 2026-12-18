@@ -28,3 +28,14 @@ export const formatDateRange = (
   const end = isOngoing ? 'Present' : formatDate(endDate)
   return `${start} - ${end}`
 }
+
+// Whole years since the earliest start date
+export const yearsOfExperience = (experience: { startDate: string }[], today = new Date()) => {
+  const starts = experience.map((item) => Date.parse(item.startDate)).filter((time) => !isNaN(time))
+  if (!starts.length) return 0
+  const start = new Date(Math.min(...starts))
+  const beforeAnniversary =
+    today.getUTCMonth() < start.getUTCMonth() ||
+    (today.getUTCMonth() === start.getUTCMonth() && today.getUTCDate() < start.getUTCDate())
+  return today.getUTCFullYear() - start.getUTCFullYear() - (beforeAnniversary ? 1 : 0)
+}

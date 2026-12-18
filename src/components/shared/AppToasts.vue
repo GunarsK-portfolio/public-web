@@ -1,5 +1,5 @@
 <template>
-  <div class="app-toasts">
+  <div class="app-toasts screen-only">
     <div v-for="region in REGIONS" :key="region.kind" :role="region.role">
       <div
         v-for="toast in toasts.filter((item) => item.kind === region.kind)"

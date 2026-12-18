@@ -62,7 +62,9 @@ const classes = computed(() => ['app-button', `app-button--${props.variant}`])
   background: var(--panel);
   box-shadow: var(--shadow-press);
   color: var(--ink);
-  font: var(--text-md) / var(--leading-tight) var(--font-ui);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: var(--leading-tight);
   text-decoration: none;
   cursor: pointer;
 }

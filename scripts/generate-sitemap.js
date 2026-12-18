@@ -60,7 +60,7 @@ async function main() {
 
   // Static routes with their priorities
   const staticRoutes = [
-    { path: '/', priority: '1.0', changefreq: 'monthly' },
+    { path: '/resume', priority: '1.0', changefreq: 'monthly' },
     { path: '/projects', priority: '0.8', changefreq: 'weekly' },
     { path: '/miniatures', priority: '0.8', changefreq: 'weekly' },
     { path: '/contact', priority: '0.5', changefreq: 'yearly' },

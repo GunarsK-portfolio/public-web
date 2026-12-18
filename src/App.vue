@@ -1,6 +1,6 @@
 <template>
   <div class="app">
-    <a class="skip-link" href="#main" @click.prevent="focusMain()">Skip to content</a>
+    <a class="skip-link screen-only" href="#main" @click.prevent="focusMain()">Skip to content</a>
     <AppHeader />
     <main id="main" ref="main" class="app__main content-column">
       <n-config-provider

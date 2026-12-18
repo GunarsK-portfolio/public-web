@@ -9,10 +9,12 @@ afterEach(() => {
 })
 
 describe('useToast', () => {
-  it('does not repeat a text already showing', () => {
+  it('replaces a text already showing, so it is announced again', () => {
     error('Failed to send')
+    const first = toasts.value[0]?.id
     error('Failed to send')
     expect(toasts.value).toHaveLength(1)
+    expect(toasts.value[0]?.id).not.toBe(first)
   })
 
   it('hides a success after a while and keeps an error', () => {

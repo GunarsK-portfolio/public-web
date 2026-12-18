@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { createApiData, useApiData } from './useApiData'
 
-const replace = vi.fn()
+const replace = vi.fn().mockResolvedValue(undefined)
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ replace }),
@@ -75,6 +75,19 @@ describe('createApiData', () => {
     await Promise.all([state.load(), state.load()])
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
+
+  it('lets a page that joined the load route its failure when the first page has left', async () => {
+    const fetcher = vi.fn().mockRejectedValue(httpError(403))
+    const state = createApiData(fetcher)
+    const left = vi.fn(() => false as const)
+    const open = vi.fn(() => Promise.resolve(true))
+
+    void state.load(left)
+    await state.load(open)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(open).toHaveBeenCalled()
+    expect(state.error.value).toBe('')
+  })
 })
 
 describe('useApiData', () => {
@@ -111,5 +124,13 @@ describe('useApiData', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(replace).toHaveBeenCalledWith({ name: 'Forbidden' })
     expect(state.loading.value).toBe(true)
+  })
+
+  it('shows the failure in place when the other page cannot open', async () => {
+    replace.mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'))
+    const state = useApiData(vi.fn().mockRejectedValue(httpError(403)))
+    await state.load()
+    expect(state.loading.value).toBe(false)
+    expect(state.error.value).toBe('project not found')
   })
 })

@@ -4,7 +4,7 @@ import { AxiosError, type AxiosResponse } from 'axios'
 import { api } from '../services'
 import { usePortfolioContent } from './usePortfolioContent'
 
-const replace = vi.fn()
+const replace = vi.fn().mockResolvedValue(undefined)
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ replace }),

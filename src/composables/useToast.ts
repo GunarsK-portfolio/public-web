@@ -17,11 +17,13 @@ const dismiss = (id: number) => {
   toasts.value = toasts.value.filter((toast) => toast.id !== id)
 }
 
-// A text already showing is not repeated; errors stay until dismissed
+// A text already showing is replaced, not repeated, so its live region announces it again; errors stay until dismissed
 const show = (kind: ToastKind, text: string) => {
-  if (toasts.value.some((toast) => toast.kind === kind && toast.text === text)) return
   const id = nextId++
-  toasts.value.push({ id, kind, text })
+  toasts.value = [
+    ...toasts.value.filter((toast) => toast.kind !== kind || toast.text !== text),
+    { id, kind, text },
+  ]
   if (kind === 'success') setTimeout(() => dismiss(id), SUCCESS_MS)
 }
 

@@ -81,6 +81,11 @@ a {
   outline-offset: var(--focus-offset);
 }
 
+/* A region focusRegion moves the reader to gets no ring round it */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -206,6 +211,7 @@ a {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: 0 var(--space-7);
+    align-items: start;
   }
 }
 

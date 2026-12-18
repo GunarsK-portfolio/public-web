@@ -101,16 +101,29 @@ describe('Resume', () => {
   })
 
   // First: the content is shared module state, so later tests find it loaded
-  it('saves a PDF only once every section has loaded', async () => {
-    vi.mocked(api.getCertifications).mockRejectedValueOnce(new Error('down'))
+  it('shows the resume once every section has answered, and saves a PDF only once all loaded', async () => {
+    let answer = () => {}
+    vi.mocked(api.getCertifications)
+      .mockRejectedValueOnce(new Error('down'))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = () => resolve([])
+        })
+      )
     const wrapper = await mountResume()
     const save = () => wrapper.get('.resume__bar button').element as HTMLButtonElement
     expect(save().disabled).toBe(true)
+    expect(wrapper.find('article').exists()).toBe(false)
 
     await flushPromises()
+    expect(wrapper.get('h1').text()).toBe('Ada Lovelace')
     expect(save().disabled).toBe(true)
 
     await wrapper.get('[role="alert"] button').trigger('click')
+    expect(wrapper.get('article [role="status"]').text()).toBe('Loading certifications')
+    expect(save().disabled).toBe(true)
+
+    answer()
     await flushPromises()
     expect(save().disabled).toBe(false)
   })

@@ -2,11 +2,11 @@
   <div class="app">
     <a class="skip-link screen-only" href="#main" @click.prevent="focusMain()">Skip to content</a>
     <AppHeader />
+    <AppToasts />
     <main id="main" class="app__main content-column">
       <RouterView />
     </main>
     <BackToTop />
-    <AppToasts />
   </div>
 </template>
 
@@ -36,10 +36,6 @@ useRouter().afterEach((to, from, failure) => {
   flex: 1;
   /* Room for the last content to scroll clear of the back-to-top button */
   padding-bottom: calc(var(--control-size) + var(--space-6));
-}
-
-.app__main:focus {
-  outline: none;
 }
 
 .skip-link {

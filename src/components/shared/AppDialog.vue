@@ -92,7 +92,7 @@ onMounted(() => sync(open.value))
 
 .app-dialog__head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
   margin-bottom: var(--space-4);

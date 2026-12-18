@@ -4,133 +4,135 @@
       <AppButton variant="main" :disabled="!complete" @click="print">Save as PDF</AppButton>
     </div>
 
-    <AppPanel as="article" aria-labelledby="resume-name">
-      <LoadState
-        :loading="resume.profile.loading"
-        :error="resume.profile.error"
-        label="profile"
-        @retry="resume.profile.load"
-      >
-        <template v-if="profile">
-          <h1 id="resume-name">{{ profile.name }}</h1>
-          <ProfileLinks :profile="profile" class="resume__contact">
-            <li>
-              <RouterLink :to="contactForm" :data-print="contactFormUrl">Contact form</RouterLink>
-            </li>
-          </ProfileLinks>
-          <AppFields
-            class="resume__fields"
-            :fields="[
-              { label: 'Title', value: profile.title },
-              { label: 'Years of experience', value: years },
-              { label: 'Location', value: profile.location },
-            ]"
-          />
-          <p class="prose resume__bio">{{ profile.tagline }}</p>
-        </template>
-      </LoadState>
+    <LoadState :loading="!settled" error="" label="resume">
+      <AppPanel as="article" aria-labelledby="resume-name">
+        <LoadState
+          :loading="resume.profile.loading"
+          :error="resume.profile.error"
+          label="profile"
+          @retry="resume.profile.load"
+        >
+          <template v-if="profile">
+            <h1 id="resume-name">{{ profile.name }}</h1>
+            <ProfileLinks :profile="profile" class="resume__contact">
+              <li>
+                <RouterLink :to="contactForm" :data-print="contactFormUrl">Contact form</RouterLink>
+              </li>
+            </ProfileLinks>
+            <AppFields
+              class="resume__fields"
+              :fields="[
+                { label: 'Title', value: profile.title },
+                { label: 'Years of experience', value: years },
+                { label: 'Location', value: profile.location },
+              ]"
+            />
+            <p class="prose resume__bio">{{ profile.tagline }}</p>
+          </template>
+        </LoadState>
 
-      <div class="columns">
-        <div>
-          <section>
-            <h2 class="resume__heading">Experience</h2>
-            <LoadState
-              :loading="resume.experience.loading"
-              :error="resume.experience.error"
-              label="experience"
-              @retry="resume.experience.load"
-            >
-              <div
-                v-for="job in resume.experience.data"
-                :key="job.id"
-                class="resume__entry keep-together"
+        <div class="columns">
+          <div>
+            <section>
+              <h2 class="resume__heading">Experience</h2>
+              <LoadState
+                :loading="resume.experience.loading"
+                :error="resume.experience.error"
+                label="experience"
+                @retry="resume.experience.load"
               >
-                <h3>{{ job.position }}</h3>
-                <p class="resume__meta">
-                  {{ job.company }},
-                  {{ formatDateRange(job.startDate, job.endDate, job.isCurrent) }}
-                </p>
-                <p class="prose">{{ job.description }}</p>
-              </div>
-            </LoadState>
-          </section>
-
-          <section>
-            <h2 class="resume__heading">Projects</h2>
-            <LoadState
-              :loading="resume.projects.loading"
-              :error="resume.projects.error"
-              label="projects"
-              @retry="resume.projects.load"
-            >
-              <div
-                v-for="project in resume.projects.data"
-                :key="project.id"
-                class="resume__entry keep-together"
-              >
-                <h3>
-                  <RouterLink :to="{ name: 'ProjectDetail', params: { id: project.id } }">
-                    {{ project.title }}
-                  </RouterLink>
-                </h3>
-                <p class="prose">{{ project.description }}</p>
-                <p v-if="project.technologies?.length" class="resume__meta">
-                  {{ project.technologies.map((tech) => tech.skill).join(', ') }}
-                </p>
-              </div>
-            </LoadState>
-          </section>
-        </div>
-
-        <div>
-          <section>
-            <h2 class="resume__heading">Skills</h2>
-            <LoadState
-              :loading="resume.skills.loading"
-              :error="resume.skills.error"
-              label="skills"
-              @retry="resume.skills.load"
-            >
-              <dl class="resume__skills">
-                <div v-for="group in skillGroups" :key="group.name" class="keep-together">
-                  <dt>{{ group.name }}</dt>
-                  <dd>{{ group.skills.join(', ') }}</dd>
+                <div
+                  v-for="job in resume.experience.data"
+                  :key="job.id"
+                  class="resume__entry keep-together"
+                >
+                  <h3>{{ job.position }}</h3>
+                  <p class="resume__meta">
+                    {{ job.company }},
+                    {{ formatDateRange(job.startDate, job.endDate, job.isCurrent) }}
+                  </p>
+                  <p class="prose">{{ job.description }}</p>
                 </div>
-              </dl>
-            </LoadState>
-          </section>
+              </LoadState>
+            </section>
 
-          <section>
-            <h2 class="resume__heading">Certifications</h2>
-            <LoadState
-              :loading="resume.certifications.loading"
-              :error="resume.certifications.error"
-              label="certifications"
-              @retry="resume.certifications.load"
-            >
-              <div
-                v-for="cert in resume.certifications.data"
-                :key="cert.id"
-                class="resume__entry keep-together"
+            <section>
+              <h2 class="resume__heading">Projects</h2>
+              <LoadState
+                :loading="resume.projects.loading"
+                :error="resume.projects.error"
+                label="projects"
+                @retry="resume.projects.load"
               >
-                <h3>
-                  <ExternalLink v-if="cert.credentialUrl" :href="cert.credentialUrl">{{
-                    cert.name
-                  }}</ExternalLink>
-                  <template v-else>{{ cert.name }}</template>
-                </h3>
-                <p class="resume__meta">{{ cert.issuer }}, {{ formatDate(cert.issueDate) }}</p>
-              </div>
-            </LoadState>
-          </section>
+                <div
+                  v-for="project in resume.projects.data"
+                  :key="project.id"
+                  class="resume__entry keep-together"
+                >
+                  <h3>
+                    <RouterLink :to="{ name: 'ProjectDetail', params: { id: project.id } }">
+                      {{ project.title }}
+                    </RouterLink>
+                  </h3>
+                  <p class="prose">{{ project.description }}</p>
+                  <p v-if="project.technologies?.length" class="resume__meta">
+                    {{ project.technologies.map((tech) => tech.skill).join(', ') }}
+                  </p>
+                </div>
+              </LoadState>
+            </section>
+          </div>
+
+          <div>
+            <section>
+              <h2 class="resume__heading">Skills</h2>
+              <LoadState
+                :loading="resume.skills.loading"
+                :error="resume.skills.error"
+                label="skills"
+                @retry="resume.skills.load"
+              >
+                <dl class="resume__skills">
+                  <div v-for="group in skillGroups" :key="group.name" class="keep-together">
+                    <dt>{{ group.name }}</dt>
+                    <dd>{{ group.skills.join(', ') }}</dd>
+                  </div>
+                </dl>
+              </LoadState>
+            </section>
+
+            <section>
+              <h2 class="resume__heading">Certifications</h2>
+              <LoadState
+                :loading="resume.certifications.loading"
+                :error="resume.certifications.error"
+                label="certifications"
+                @retry="resume.certifications.load"
+              >
+                <div
+                  v-for="cert in resume.certifications.data"
+                  :key="cert.id"
+                  class="resume__entry keep-together"
+                >
+                  <h3>
+                    <ExternalLink v-if="cert.credentialUrl" :href="cert.credentialUrl">{{
+                      cert.name
+                    }}</ExternalLink>
+                    <template v-else>{{ cert.name }}</template>
+                  </h3>
+                  <p class="resume__meta">{{ cert.issuer }}, {{ formatDate(cert.issueDate) }}</p>
+                </div>
+              </LoadState>
+            </section>
+          </div>
         </div>
-      </div>
-    </AppPanel>
+      </AppPanel>
+    </LoadState>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import AppButton from '../components/shared/AppButton.vue'
 import AppFields from '../components/shared/AppFields.vue'
@@ -147,6 +149,18 @@ useSeoMeta()
 
 const resume = reactive(
   usePortfolioContent('profile', 'experience', 'projects', 'skills', 'certifications')
+)
+
+const answered = computed(() => Object.values(resume).every((part) => !part.loading))
+
+// Shown once every part has answered, so nothing moves as they arrive; a later retry reloads its section in place
+const settled = ref(false)
+watch(
+  answered,
+  (done) => {
+    if (done) settled.value = true
+  },
+  { immediate: true }
 )
 
 const profile = computed(() => resume.profile.data)
@@ -173,7 +187,9 @@ const contactForm = useRouter().resolve({ name: 'Contact' })
 const contactFormUrl = `${SITE.url}${contactForm.href}`
 
 // A PDF is saved only with every section in it, never mid-load or with a failed one
-const complete = computed(() => Object.values(resume).every((part) => !part.loading && !part.error))
+const complete = computed(
+  () => answered.value && Object.values(resume).every((part) => !part.error)
+)
 
 const print = () => window.print()
 </script>

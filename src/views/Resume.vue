@@ -1,7 +1,7 @@
 <template>
   <div class="resume-page">
     <div class="resume-page__bar screen-only">
-      <AppButton variant="main" @click="print">Save as PDF</AppButton>
+      <AppButton variant="main" :disabled="!complete" @click="print">Save as PDF</AppButton>
     </div>
 
     <AppPanel as="article" aria-labelledby="resume-name">
@@ -194,6 +194,9 @@ const skillGroups = computed(() => {
 
 // A printed page needs the form's full address
 const contactFormUrl = `${window.location.origin}/contact`
+
+// A PDF is saved only with every section in it, never mid-load or with a failed one
+const complete = computed(() => Object.values(resume).every((part) => !part.loading && !part.error))
 
 const print = () => window.print()
 </script>

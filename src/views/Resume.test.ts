@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { routerAt } from '../__tests__/router'
+import { api } from '../services'
 import Resume from './Resume.vue'
 
 const stamp = { createdAt: '', updatedAt: '' }
@@ -73,18 +74,23 @@ vi.mock('../services', () => ({
           ...stamp,
         },
       ]),
-    getCertifications: () =>
+    getCertifications: vi.fn(() =>
       Promise.resolve([
         { id: 1, name: 'CKA', issuer: 'CNCF', issueDate: '2023-06-01T00:00:00Z', ...stamp },
-      ]),
+      ])
+    ),
   },
 }))
 
-const render = async () => {
+const mountResume = async () => {
   const router = await routerAt('/resume', [
     { path: '/projects/:id', name: 'ProjectDetail', component: { template: '<div />' } },
   ])
-  const wrapper = mount(Resume, { global: { plugins: [router] } })
+  return mount(Resume, { global: { plugins: [router] } })
+}
+
+const render = async () => {
+  const wrapper = await mountResume()
   await flushPromises()
   return wrapper
 }
@@ -97,6 +103,21 @@ describe('Resume', () => {
 
   afterAll(() => {
     vi.useRealTimers()
+  })
+
+  // First: the content is shared module state, so later tests find it loaded
+  it('saves a PDF only once every section has loaded', async () => {
+    vi.mocked(api.getCertifications).mockRejectedValueOnce(new Error('down'))
+    const wrapper = await mountResume()
+    const save = () => wrapper.get('.resume-page__bar button').element as HTMLButtonElement
+    expect(save().disabled).toBe(true)
+
+    await flushPromises()
+    expect(save().disabled).toBe(true)
+
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(save().disabled).toBe(false)
   })
 
   it('shows the name, then contact links, then the fields and the bio', async () => {

@@ -1,7 +1,7 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import type { Mermaid } from 'mermaid'
-import { getStoredTheme, THEMES } from '../composables/useTheme'
+import { useTheme } from '../composables/useTheme'
 
 // Custom renderer for mermaid code blocks
 const renderer = new marked.Renderer()
@@ -33,40 +33,25 @@ export function renderMarkdown(markdown: string | null | undefined) {
 
 // Lazy-loaded mermaid instance
 let mermaidInstance: Mermaid | null = null
-let iconsRegistered = false
 // Store original diagram sources for re-rendering
 const diagramSources = new Map<string, string>()
 
-// Mermaid theme for the current app theme
-function getMermaidTheme() {
-  return getStoredTheme() === THEMES.DARK ? 'dark' : 'default'
-}
-
-// Registers icon packs for mermaid diagrams
-async function registerIcons(mermaid: Mermaid) {
-  if (iconsRegistered) return
-
-  try {
-    const logos = await import('@iconify-json/logos')
-    mermaid.registerIconPacks([
-      {
-        name: logos.icons.prefix,
-        icons: logos.icons,
-      },
+// Loads mermaid once; the icon pack downloads only when a diagram uses one of its icons
+async function loadMermaid() {
+  if (!mermaidInstance) {
+    mermaidInstance = (await import('mermaid')).default
+    mermaidInstance.registerIconPacks([
+      { name: 'logos', loader: () => import('@iconify-json/logos').then((m) => m.icons) },
     ])
-    iconsRegistered = true
-  } catch (error) {
-    console.warn('Failed to register mermaid icons:', error)
   }
+  return mermaidInstance
 }
 
 // Shared rendering logic for mermaid diagrams
 async function renderDiagrams(mermaid: Mermaid) {
-  await registerIcons(mermaid)
-
   mermaid.initialize({
     startOnLoad: false,
-    theme: getMermaidTheme(),
+    theme: useTheme().theme.value === 'dark' ? 'dark' : 'default',
     securityLevel: 'strict',
     fontFamily: 'inherit',
   })
@@ -82,18 +67,17 @@ export async function initMermaidDiagrams() {
   if (!diagrams.length) return
 
   try {
-    // Lazy load mermaid only when needed
-    mermaidInstance ??= (await import('mermaid')).default
+    const mermaid = await loadMermaid()
 
-    // Store original sources before first render
+    // Ids restart at mermaid-0 on every page, so each fresh diagram replaces the stored source
     diagrams.forEach((el) => {
       const source = el.textContent?.trim()
-      if (!diagramSources.has(el.id) && source) {
+      if (source && !el.hasAttribute('data-processed')) {
         diagramSources.set(el.id, source)
       }
     })
 
-    await renderDiagrams(mermaidInstance)
+    await renderDiagrams(mermaid)
   } catch (error) {
     console.error('Mermaid rendering error:', error)
   }

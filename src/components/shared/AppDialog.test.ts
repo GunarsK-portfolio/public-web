@@ -1,0 +1,60 @@
+import { describe, it, expect } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import AppDialog from './AppDialog.vue'
+
+const render = (open: boolean) =>
+  mount(AppDialog, {
+    props: { title: 'Photo', open, 'onUpdate:open': () => {} },
+    slots: { default: '<p>Body</p>' },
+    attachTo: document.body,
+  })
+
+describe('AppDialog', () => {
+  it('opens as a modal when `open` turns true', async () => {
+    const wrapper = render(false)
+    const dialog = wrapper.get('dialog').element
+    expect(dialog.open).toBe(false)
+
+    await wrapper.setProps({ open: true })
+    expect(dialog.open).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('is named by its title', () => {
+    const wrapper = render(true)
+    const titleId = wrapper.get('h2').attributes('id')
+    expect(wrapper.get('dialog').attributes('aria-labelledby')).toBe(titleId)
+    wrapper.unmount()
+  })
+
+  it('reports the native close event through v-model', async () => {
+    const wrapper = render(true)
+    wrapper.get('dialog').element.close()
+    await nextTick()
+    expect(wrapper.emitted('update:open')).toEqual([[false]])
+    wrapper.unmount()
+  })
+
+  it('closes on a click outside, but not after a press that started inside', async () => {
+    const wrapper = render(true)
+    const dialog = wrapper.get('dialog')
+
+    await wrapper.get('p').trigger('pointerdown')
+    await dialog.trigger('click')
+    expect(dialog.element.open).toBe(true)
+
+    await dialog.trigger('pointerdown')
+    await dialog.trigger('click')
+    expect(dialog.element.open).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('closes from its close button', async () => {
+    const wrapper = render(true)
+    await wrapper.get('button[aria-label="Close"]').trigger('click')
+    expect(wrapper.get('dialog').element.open).toBe(false)
+    expect(wrapper.emitted('update:open')).toEqual([[false]])
+    wrapper.unmount()
+  })
+})

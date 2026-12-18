@@ -1,0 +1,38 @@
+import { describe, it, expect } from 'vitest'
+import { mount } from '@vue/test-utils'
+import PhotoGallery from './PhotoGallery.vue'
+
+const photos = [
+  { id: 1, url: '/front.jpg', caption: 'Front' },
+  { id: 2, url: '/back.jpg', caption: '' },
+]
+
+const render = () =>
+  mount(PhotoGallery, { props: { photos, name: 'Kaladin' }, attachTo: document.body })
+
+describe('PhotoGallery', () => {
+  it('shows the first photo and marks its thumbnail pressed', () => {
+    const wrapper = render()
+    expect(wrapper.get('.photo-gallery__main img').attributes('alt')).toBe('Front')
+    const thumbs = wrapper.findAll('.photo-gallery__thumb')
+    expect(thumbs.map((thumb) => thumb.attributes('aria-pressed'))).toEqual(['true', 'false'])
+    wrapper.unmount()
+  })
+
+  it('switches to the thumbnail clicked, naming an uncaptioned photo after the miniature', async () => {
+    const wrapper = render()
+    await wrapper.findAll('.photo-gallery__thumb')[1]?.trigger('click')
+    const main = wrapper.get('.photo-gallery__main img')
+    expect(main.attributes('src')).toBe('/back.jpg?source=public-web')
+    expect(main.attributes('alt')).toBe('Kaladin')
+    expect(wrapper.find('.photo-gallery__caption').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('opens the photo in a dialog', async () => {
+    const wrapper = render()
+    await wrapper.get('.photo-gallery__main').trigger('click')
+    expect(wrapper.get('dialog').element.open).toBe(true)
+    wrapper.unmount()
+  })
+})

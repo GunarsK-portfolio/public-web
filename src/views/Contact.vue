@@ -10,61 +10,41 @@
     <n-page-header title="Contact Me" subtitle="Let's connect and discuss opportunities">
     </n-page-header>
 
-    <n-spin :show="loading">
-      <n-grid :x-gap="24" :y-gap="24" :cols="1" :l="2">
-        <n-grid-item>
-          <n-card title="Send a Message" class="card-hoverable-subtle contacts-card">
-            <n-form ref="formRef" :model="formData" :rules="rules">
-              <n-form-item label="Name" path="name">
-                <n-input
-                  v-model:value="formData.name"
-                  placeholder="Your name"
-                  :disabled="sending"
-                />
-              </n-form-item>
+    <n-grid :x-gap="24" :y-gap="24" :cols="1" :l="2">
+      <n-grid-item>
+        <n-card title="Send a Message" class="card-hoverable-subtle contacts-card">
+          <form ref="form" novalidate @submit.prevent="send">
+            <n-form-item
+              v-for="field in FIELDS"
+              :key="field.name"
+              :label="field.label"
+              :feedback="errors[field.name]"
+              :validation-status="errors[field.name] ? 'error' : undefined"
+            >
+              <n-input
+                v-model:value="values[field.name]"
+                :type="field.type"
+                :placeholder="field.placeholder"
+                :autosize="field.type === 'textarea' ? { minRows: 6, maxRows: 12 } : undefined"
+                :input-props="{ name: field.name }"
+                :disabled="sending"
+              />
+            </n-form-item>
 
-              <n-form-item label="Email" path="email">
-                <n-input
-                  v-model:value="formData.email"
-                  placeholder="your.email@example.com"
-                  :disabled="sending"
-                />
-              </n-form-item>
+            <n-button type="primary" attr-type="submit" :loading="sending">
+              <template #icon>
+                <n-icon><SendOutline /></n-icon>
+              </template>
+              Send Message
+            </n-button>
+          </form>
+        </n-card>
+      </n-grid-item>
 
-              <n-form-item label="Subject" path="subject">
-                <n-input
-                  v-model:value="formData.subject"
-                  placeholder="What is this about?"
-                  :disabled="sending"
-                />
-              </n-form-item>
-
-              <n-form-item label="Message" path="message">
-                <n-input
-                  v-model:value="formData.message"
-                  type="textarea"
-                  placeholder="Your message..."
-                  :autosize="{ minRows: 6, maxRows: 12 }"
-                  :disabled="sending"
-                />
-              </n-form-item>
-
-              <n-space>
-                <n-button type="primary" :loading="sending" @click="handleSubmit">
-                  <template #icon>
-                    <n-icon><SendOutline /></n-icon>
-                  </template>
-                  Send Message
-                </n-button>
-                <n-button :disabled="sending" @click="handleReset">Clear Form</n-button>
-              </n-space>
-            </n-form>
-          </n-card>
-        </n-grid-item>
-
-        <n-grid-item>
-          <n-space vertical size="large">
-            <n-card title="Contact Information">
+      <n-grid-item>
+        <n-space vertical size="large">
+          <n-card title="Contact Information">
+            <LoadState :loading="loading" :error="error" label="contact information" @retry="load">
               <n-space vertical size="large">
                 <n-space v-if="profile.email" align="center">
                   <n-icon size="24" color="#2080f0">
@@ -126,23 +106,23 @@
                   </n-space>
                 </n-space>
               </n-space>
-            </n-card>
+            </LoadState>
+          </n-card>
 
-            <n-card title="Response Time">
-              <n-text>
-                I typically respond to messages within 24-48 hours. For urgent inquiries, please
-                reach out via email directly.
-              </n-text>
-            </n-card>
-          </n-space>
-        </n-grid-item>
-      </n-grid>
-    </n-spin>
+          <n-card title="Response Time">
+            <n-text>
+              I typically respond to messages within 24-48 hours. For urgent inquiries, please reach
+              out via email directly.
+            </n-text>
+          </n-card>
+        </n-space>
+      </n-grid-item>
+    </n-grid>
   </n-space>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   NSpace,
   NPageHeader,
@@ -151,12 +131,10 @@ import {
   NGrid,
   NGridItem,
   NCard,
-  NForm,
   NFormItem,
   NInput,
   NText,
   NDivider,
-  NSpin,
 } from 'naive-ui'
 import {
   ArrowBackOutline,
@@ -167,11 +145,12 @@ import {
   LogoLinkedin,
 } from '@vicons/ionicons5'
 import { api } from '../services'
-import { useViewServices } from '../composables/useViewServices'
-import { useErrorHandler } from '../composables/useErrorHandler'
+import LoadState from '../components/shared/LoadState.vue'
+import { useForm } from '../composables/useForm'
+import { usePortfolioContent } from '../composables/usePortfolioContent'
 import { useSeoMeta } from '../composables/useSeoMeta'
-import { createDataLoader, createSubmitHandler } from '../utils/crudHelpers'
-import { required, email, minLength, validateForm } from '../utils/validation'
+import { useToast } from '../composables/useToast'
+import { required, email, minLength } from '../utils/validation'
 
 useSeoMeta({
   title: 'Contact',
@@ -180,8 +159,7 @@ useSeoMeta({
   path: '/contact',
 })
 
-const { router, message } = useViewServices()
-const { handleError } = useErrorHandler()
+const router = useRouter()
 
 // Safe navigation - go to home if no history
 const goBack = () => {
@@ -192,63 +170,34 @@ const goBack = () => {
   }
 }
 
-const formRef = ref(null)
-const loading = ref(true)
-const sending = ref(false)
-const profile = ref({})
+const FIELDS = [
+  { name: 'name', label: 'Name', type: 'text', placeholder: 'Your name' },
+  { name: 'email', label: 'Email', type: 'text', placeholder: 'your.email@example.com' },
+  { name: 'subject', label: 'Subject', type: 'text', placeholder: 'What is this about?' },
+  { name: 'message', label: 'Message', type: 'textarea', placeholder: 'Your message...' },
+]
 
-const formData = ref({
-  name: '',
-  email: '',
-  subject: '',
-  message: '',
+const { data: profile, loading, error, load } = usePortfolioContent('profile').profile
+const toast = useToast()
+
+const { form, values, errors, sending, submit } = useForm({
+  fields: { name: '', email: '', subject: '', message: '' },
+  rules: {
+    name: [required('Name')],
+    email: [required('Email'), email],
+    subject: [required('Subject')],
+    message: [required('Message'), minLength(10)],
+  },
+  submit: api.sendContactMessage,
 })
 
-const rules = {
-  name: [required('Name')],
-  email: [required('Email'), email()],
-  subject: [required('Subject')],
-  message: [required('Message'), minLength(10)],
-}
-
-function resetForm() {
-  formData.value = {
-    name: '',
-    email: '',
-    subject: '',
-    message: '',
+const send = async () => {
+  try {
+    if (await submit()) toast.success('Message sent successfully! I will get back to you soon.')
+  } catch {
+    toast.error('Failed to send message. Please try again.')
   }
 }
-
-function handleReset() {
-  resetForm()
-  message.info('Form cleared')
-}
-
-const handleSubmit = createSubmitHandler({
-  formRef,
-  submitting: sending,
-  form: formData,
-  service: api.sendContactMessage,
-  entityName: 'contact message',
-  message,
-  resetForm,
-  validateForm,
-  successMessage: 'Message sent successfully! I will get back to you soon.',
-  errorMessage: 'Failed to send message. Please try again.',
-})
-
-const loadProfile = createDataLoader({
-  loading,
-  data: profile,
-  service: api.getProfile,
-  entityName: 'profile',
-  handleError,
-})
-
-onMounted(() => {
-  loadProfile()
-})
 </script>
 
 <style scoped>

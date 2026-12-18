@@ -1,11 +1,7 @@
 <template>
   <div class="profile-wrapper">
-    <n-space v-if="loading" justify="center" role="status" aria-live="polite">
-      <n-spin size="large" aria-label="Loading profile" />
-    </n-space>
-
-    <Transition name="fade-up">
-      <n-space v-if="!loading" vertical align="center" :size="32" class="profile-content">
+    <LoadState :loading="loading" :error="error" label="profile" @retry="load">
+      <n-space vertical align="center" :size="32" class="profile-content">
         <n-avatar
           round
           :size="150"
@@ -43,31 +39,18 @@
           <n-button size="large" @click="scrollTo('miniatures')"> Miniatures </n-button>
         </n-space>
       </n-space>
-    </Transition>
+    </LoadState>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { NSpace, NAvatar, NText, NButton, NIcon, NSpin } from 'naive-ui'
+import { NSpace, NAvatar, NText, NButton, NIcon } from 'naive-ui'
 import { DownloadOutline } from '@vicons/ionicons5'
-import { api } from '../../services'
-import { useErrorHandler } from '../../composables/useErrorHandler'
-import { createDataLoader } from '../../utils/crudHelpers'
+import LoadState from '../shared/LoadState.vue'
+import { usePortfolioContent } from '../../composables/usePortfolioContent'
 import { addSourceToFileUrl } from '../../utils/fileUrl'
 
-const { handleError } = useErrorHandler()
-
-const profile = ref({})
-const loading = ref(true)
-
-const loadProfile = createDataLoader({
-  loading,
-  data: profile,
-  service: api.getProfile,
-  entityName: 'profile',
-  handleError,
-})
+const { data: profile, loading, error, load } = usePortfolioContent('profile').profile
 
 const scrollTo = (sectionId) => {
   const element = document.getElementById(sectionId)
@@ -75,10 +58,6 @@ const scrollTo = (sectionId) => {
     element.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 }
-
-onMounted(() => {
-  loadProfile()
-})
 </script>
 
 <style scoped>

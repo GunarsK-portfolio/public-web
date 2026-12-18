@@ -2,7 +2,7 @@ import { useHead } from '@unhead/vue'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 
 const BASE_URL = 'https://gunarsk.com'
-const SITE_NAME = 'Gunārs Kunakovs'
+export const SITE_NAME = 'Gunārs Kunakovs'
 const DEFAULT_DESCRIPTION =
   'Full-stack developer specializing in Go, Vue.js, and cloud technologies.'
 const DEFAULT_IMAGE = `${BASE_URL}/og-image.png`

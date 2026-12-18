@@ -11,19 +11,21 @@ const respond = async <T>(data: T) => {
   return structuredClone(data)
 }
 
-// Fails as public-api does for an unknown id
-const notFound = async (error: string): Promise<never> => {
+const fail = async (status: number, error: string): Promise<never> => {
   await delay()
   throw new AxiosError(error, AxiosError.ERR_BAD_REQUEST, undefined, undefined, {
-    status: 404,
-    statusText: 'Not Found',
+    status,
+    statusText: '',
     headers: {},
     data: { error },
   } as AxiosResponse)
 }
 
-const findById = <T extends { id: number }>(items: T[], id: string) =>
-  items.find((item) => item.id === Number(id))
+// Fails as public-api does: 400 for an id strconv.ParseInt rejects, 404 for an unknown one
+const findById = async <T extends { id: number }>(items: T[], id: string, missing: string) => {
+  if (!/^[+-]?\d+$/.test(id)) return fail(400, 'invalid id')
+  return items.find((item) => item.id === Number(id)) ?? fail(404, missing)
+}
 
 export const mockApi: PortfolioApi = {
   getProfile: () => respond(profile),
@@ -31,19 +33,14 @@ export const mockApi: PortfolioApi = {
   getCertifications: () => respond(certifications),
   getSkills: () => respond(skills),
   getProjects: () => respond(projects),
-  getProjectById: (id) => {
-    const project = findById(projects, id)
-    return project ? respond(project) : notFound('project not found')
-  },
+  getProjectById: async (id) => respond(await findById(projects, id, 'project not found')),
   getMiniatureThemes: () => respond(themes),
-  getMiniatureThemeById: (id) => {
-    const theme = findById(themes, id)
-    if (!theme) return notFound('miniature theme not found')
+  getMiniatureThemeById: async (id) => {
+    const theme = await findById(themes, id, 'miniature theme not found')
     return respond({ ...theme, miniatures: miniatures.filter((m) => m.themeId === theme.id) })
   },
-  getMiniatureById: (id) => {
-    const miniature = findById(miniatures, id)
-    if (!miniature) return notFound('miniature project not found')
+  getMiniatureById: async (id) => {
+    const miniature = await findById(miniatures, id, 'miniature project not found')
     const theme = themes.find((t) => t.id === miniature.themeId)
     return respond(theme ? { ...miniature, theme } : miniature)
   },

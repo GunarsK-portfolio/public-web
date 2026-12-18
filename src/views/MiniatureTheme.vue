@@ -7,12 +7,8 @@
       Back to Themes
     </n-button>
 
-    <n-space v-if="loading" justify="center" role="status" aria-live="polite">
-      <n-spin size="large" aria-label="Loading theme" />
-    </n-space>
-
-    <transition-group name="fade-up" tag="div">
-      <div v-if="!loading && theme" class="theme-wrapper">
+    <LoadState :loading="loading" :error="error" label="theme" @retry="load">
+      <template v-if="theme">
         <div class="theme-header">
           <h1 class="hero-title theme-title">{{ theme.name }}</h1>
           <p v-if="theme.description" class="theme-description">{{ theme.description }}</p>
@@ -62,17 +58,16 @@
         </n-grid>
 
         <n-empty v-if="!theme.miniatures?.length" description="No miniatures in this theme yet" />
-      </div>
-    </transition-group>
+      </template>
+    </LoadState>
   </n-space>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   NSpace,
-  NSpin,
   NButton,
   NIcon,
   NCard,
@@ -85,15 +80,19 @@ import {
 } from 'naive-ui'
 import { ArrowBackOutline } from '@vicons/ionicons5'
 import { api } from '../services'
-import { useErrorHandler } from '../composables/useErrorHandler'
+import LoadState from '../components/shared/LoadState.vue'
+import { useApiData } from '../composables/useApiData'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { addSourceToFileUrl } from '../utils/fileUrl'
-import { createItemLoader } from '../utils/crudHelpers'
 
-const route = useRoute()
-const { handleError } = useErrorHandler()
-const loading = ref(true)
-const theme = ref(null)
+// Read once: a retry still running after the visitor leaves must not fetch the next page's id
+const { id } = useRoute().params
+const {
+  data: theme,
+  loading,
+  error,
+  load,
+} = useApiData(() => api.getMiniatureThemeById(id), { item: true })
 
 useSeoMeta({
   title: computed(() => theme.value?.name || 'Miniature Theme'),
@@ -102,20 +101,7 @@ useSeoMeta({
     const img = theme.value?.coverImageFile?.url
     return img ? addSourceToFileUrl(img) : null
   }),
-  path: computed(() => `/miniatures/themes/${route.params.id}`),
-})
-
-const loadTheme = createItemLoader({
-  loading,
-  data: theme,
-  service: api.getMiniatureThemeById,
-  entityName: 'miniature theme',
-  handleError,
-  getId: () => route.params.id,
-})
-
-onMounted(() => {
-  loadTheme()
+  path: `/miniatures/themes/${id}`,
 })
 </script>
 

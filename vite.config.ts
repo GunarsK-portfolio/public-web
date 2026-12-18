@@ -29,6 +29,8 @@ export default defineConfig(({ mode }) => ({
     // Disable source maps in production to prevent source code exposure
     // Enable for development and staging for debugging
     sourcemap: mode !== 'production',
+    // A font inlined into the CSS downloads with it even when its unicode-range never matches
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
   },
   server: {
     port: 8080,

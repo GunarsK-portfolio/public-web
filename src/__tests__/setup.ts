@@ -24,37 +24,22 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 })
 
+// jsdom's dialog has no showModal or close
+HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+  this.open = true
+}
+HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+  this.open = false
+  this.dispatchEvent(new Event('close'))
+}
+
 // Mock @unhead/vue for SEO composable
 vi.mock('@unhead/vue', () => ({
   useHead: vi.fn(),
 }))
 
-// Mock naive-ui notification
-vi.mock('naive-ui', async () => {
-  const actual = await vi.importActual('naive-ui')
-  return {
-    ...actual,
-    useNotification: () => ({
-      success: vi.fn(),
-      error: vi.fn(),
-      warning: vi.fn(),
-      info: vi.fn(),
-    }),
-  }
-})
-
-// Global stubs for naive-ui components
-config.global.stubs = {
-  NInput: true,
-  NButton: true,
-  NIcon: true,
-  NForm: true,
-  NFormItem: true,
-  NSpace: true,
-  NCard: true,
-  NGrid: true,
-  NGridItem: true,
-}
+// No default stubs, so <Transition> runs for real; a test stubs what it needs
+config.global.stubs = {}
 
 // Reset mocks after each test
 afterEach(() => {

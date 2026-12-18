@@ -29,6 +29,14 @@ describe('mockApi', () => {
     await failure
   })
 
+  it('fails an id that is not a number with a 400, as public-api does', async () => {
+    const failure = expect(mockApi.getProjectById('abc')).rejects.toMatchObject({
+      response: { status: 400, data: { error: 'invalid id' } },
+    })
+    await vi.runAllTimersAsync()
+    await failure
+  })
+
   it('gives a theme its miniatures', async () => {
     const theme = await settle(mockApi.getMiniatureThemeById('1'))
 

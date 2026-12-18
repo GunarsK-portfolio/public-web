@@ -7,130 +7,124 @@
       Back
     </n-button>
 
-    <n-space v-if="loading" justify="center" role="status" aria-live="polite">
-      <n-spin size="large" aria-label="Loading project details" />
-    </n-space>
-
-    <transition-group name="fade-up" tag="div">
-      <div v-if="!loading" class="project-wrapper">
-        <template v-if="project">
-          <n-page-header :title="project.title" :subtitle="project.category">
-            <template #extra>
-              <n-space>
-                <n-button
-                  v-if="project.githubUrl"
-                  tag="a"
-                  :href="project.githubUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <template #icon>
-                    <n-icon><LogoGithub /></n-icon>
-                  </template>
-                  View on GitHub
-                </n-button>
-                <n-button
-                  v-if="project.liveUrl"
-                  type="primary"
-                  tag="a"
-                  :href="project.liveUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Live Demo
-                </n-button>
-              </n-space>
-            </template>
-          </n-page-header>
-
-          <div v-if="project.imageFile?.url" class="project-image-wrapper">
-            <n-image
-              :src="addSourceToFileUrl(project.imageFile.url)"
-              :alt="project.title"
-              class="image-cover-lg"
-              width="1200"
-              height="400"
-            />
-          </div>
-
-          <n-card v-if="project.longDescription" title="Overview">
-            <n-space vertical :size="16">
-              <!-- eslint-disable vue/no-v-html -- Content sanitized via DOMPurify -->
-              <!-- nosemgrep: javascript.vue.security.audit.xss.templates.avoid-v-html.avoid-v-html -->
-              <div class="markdown-content" v-html="renderedDescription"></div>
-              <!-- eslint-enable vue/no-v-html -->
-
-              <n-divider v-if="project.startDate" />
-
-              <n-space v-if="project.startDate">
-                <n-text depth="3">
-                  <n-text strong>Timeline:</n-text>
-                  {{ formatDate(project.startDate) }} -
-                  {{ project.isOngoing ? 'Present' : formatDate(project.endDate) }}
-                </n-text>
-                <n-text v-if="project.teamSize" depth="3">
-                  <n-text strong>Team Size:</n-text> {{ project.teamSize }}
-                </n-text>
-                <n-text v-if="project.role" depth="3">
-                  <n-text strong>Role:</n-text> {{ project.role }}
-                </n-text>
-              </n-space>
-            </n-space>
-          </n-card>
-
-          <n-card v-if="project.technologies && project.technologies.length" title="Tech Stack">
-            <n-space :size="12">
-              <n-tag
-                v-for="tech in project.technologies"
-                :key="tech.skill"
-                :type="getTagType(tech.type)"
-                size="large"
+    <LoadState :loading="loading" :error="error" label="project details" @retry="load">
+      <template v-if="project">
+        <n-page-header :title="project.title" :subtitle="project.category">
+          <template #extra>
+            <n-space>
+              <n-button
+                v-if="project.githubUrl"
+                tag="a"
+                :href="project.githubUrl"
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                {{ tech.skill }}
-              </n-tag>
+                <template #icon>
+                  <n-icon><LogoGithub /></n-icon>
+                </template>
+                View on GitHub
+              </n-button>
+              <n-button
+                v-if="project.liveUrl"
+                type="primary"
+                tag="a"
+                :href="project.liveUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Live Demo
+              </n-button>
             </n-space>
-          </n-card>
+          </template>
+        </n-page-header>
 
-          <n-card v-if="project.features && project.features.length" title="Key Features">
-            <n-list>
-              <n-list-item v-for="(feature, index) in project.features" :key="index">
-                <template #prefix>
-                  <n-icon color="#18a058"><CheckmarkCircleOutline /></n-icon>
-                </template>
-                {{ feature }}
-              </n-list-item>
-            </n-list>
-          </n-card>
+        <div v-if="project.imageFile?.url" class="project-image-wrapper">
+          <n-image
+            :src="addSourceToFileUrl(project.imageFile.url)"
+            :alt="project.title"
+            class="image-cover-lg"
+            width="1200"
+            height="400"
+          />
+        </div>
 
-          <n-card v-if="project.challenges && project.challenges.length" title="Challenges">
-            <n-list>
-              <n-list-item v-for="(challenge, index) in project.challenges" :key="index">
-                <template #prefix>
-                  <n-icon color="#d03050"><AlertCircleOutline /></n-icon>
-                </template>
-                {{ challenge }}
-              </n-list-item>
-            </n-list>
-          </n-card>
+        <n-card v-if="project.longDescription" title="Overview">
+          <n-space vertical :size="16">
+            <!-- eslint-disable vue/no-v-html -- Content sanitized via DOMPurify -->
+            <!-- nosemgrep: javascript.vue.security.audit.xss.templates.avoid-v-html.avoid-v-html -->
+            <div class="markdown-content" v-html="renderedDescription"></div>
+            <!-- eslint-enable vue/no-v-html -->
 
-          <n-card v-if="project.learnings && project.learnings.length" title="Key Learnings">
-            <n-list>
-              <n-list-item v-for="(learning, index) in project.learnings" :key="index">
-                <template #prefix>
-                  <n-icon color="#2080f0"><BulbOutline /></n-icon>
-                </template>
-                {{ learning }}
-              </n-list-item>
-            </n-list>
-          </n-card>
-        </template>
-      </div>
-    </transition-group>
+            <n-divider v-if="project.startDate" />
+
+            <n-space v-if="project.startDate">
+              <n-text depth="3">
+                <n-text strong>Timeline:</n-text>
+                {{ formatDate(project.startDate) }} -
+                {{ project.isOngoing ? 'Present' : formatDate(project.endDate) }}
+              </n-text>
+              <n-text v-if="project.teamSize" depth="3">
+                <n-text strong>Team Size:</n-text> {{ project.teamSize }}
+              </n-text>
+              <n-text v-if="project.role" depth="3">
+                <n-text strong>Role:</n-text> {{ project.role }}
+              </n-text>
+            </n-space>
+          </n-space>
+        </n-card>
+
+        <n-card v-if="project.technologies && project.technologies.length" title="Tech Stack">
+          <n-space :size="12">
+            <n-tag
+              v-for="tech in project.technologies"
+              :key="tech.skill"
+              :type="getCategoryTagType(tech.type)"
+              size="large"
+            >
+              {{ tech.skill }}
+            </n-tag>
+          </n-space>
+        </n-card>
+
+        <n-card v-if="project.features && project.features.length" title="Key Features">
+          <n-list>
+            <n-list-item v-for="(feature, index) in project.features" :key="index">
+              <template #prefix>
+                <n-icon color="#18a058"><CheckmarkCircleOutline /></n-icon>
+              </template>
+              {{ feature }}
+            </n-list-item>
+          </n-list>
+        </n-card>
+
+        <n-card v-if="project.challenges && project.challenges.length" title="Challenges">
+          <n-list>
+            <n-list-item v-for="(challenge, index) in project.challenges" :key="index">
+              <template #prefix>
+                <n-icon color="#d03050"><AlertCircleOutline /></n-icon>
+              </template>
+              {{ challenge }}
+            </n-list-item>
+          </n-list>
+        </n-card>
+
+        <n-card v-if="project.learnings && project.learnings.length" title="Key Learnings">
+          <n-list>
+            <n-list-item v-for="(learning, index) in project.learnings" :key="index">
+              <template #prefix>
+                <n-icon color="#2080f0"><BulbOutline /></n-icon>
+              </template>
+              {{ learning }}
+            </n-list-item>
+          </n-list>
+        </n-card>
+      </template>
+    </LoadState>
   </n-space>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, nextTick, inject } from 'vue'
+import { computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   NSpace,
@@ -143,7 +137,6 @@ import {
   NTag,
   NList,
   NListItem,
-  NSpin,
   NImage,
 } from 'naive-ui'
 import {
@@ -154,19 +147,24 @@ import {
   BulbOutline,
 } from '@vicons/ionicons5'
 import { api } from '../services'
-import { useErrorHandler } from '../composables/useErrorHandler'
+import LoadState from '../components/shared/LoadState.vue'
+import { useApiData } from '../composables/useApiData'
 import { useSeoMeta } from '../composables/useSeoMeta'
-import { createItemLoader } from '../utils/crudHelpers'
+import { useTheme } from '../composables/useTheme'
 import { getCategoryTagType } from '../constants/skills'
 import { addSourceToFileUrl } from '../utils/fileUrl'
 import { renderMarkdown, initMermaidDiagrams, refreshMermaidTheme } from '../utils/markdown'
 import { formatDate } from '../utils/date'
 
-const route = useRoute()
+// Read once: a retry still running after the visitor leaves must not fetch the next page's id
+const { id } = useRoute().params
 const router = useRouter()
-const { handleError } = useErrorHandler()
-const project = ref(null)
-const loading = ref(true)
+const {
+  data: project,
+  loading,
+  error,
+  load,
+} = useApiData(() => api.getProjectById(id), { item: true })
 
 useSeoMeta({
   title: computed(() => project.value?.title || 'Project Details'),
@@ -175,7 +173,7 @@ useSeoMeta({
     const img = project.value?.imageFile?.url
     return img ? addSourceToFileUrl(img) : null
   }),
-  path: computed(() => `/projects/${route.params.id}`),
+  path: `/projects/${id}`,
 })
 
 // Render markdown long description
@@ -191,8 +189,8 @@ watch(renderedDescription, async () => {
 })
 
 // Watch for theme changes and re-render mermaid diagrams
-const currentThemeCode = inject('currentThemeCode')
-watch(currentThemeCode, () => {
+const { theme } = useTheme()
+watch(theme, () => {
   refreshMermaidTheme()
 })
 
@@ -204,31 +202,9 @@ const goBack = () => {
     router.push('/')
   }
 }
-
-const getTagType = (categoryName) => getCategoryTagType(categoryName)
-
-const loadProject = createItemLoader({
-  loading,
-  data: project,
-  service: api.getProjectById,
-  entityName: 'project',
-  handleError,
-  getId: () => route.params.id,
-})
-
-onMounted(() => {
-  loadProject()
-})
 </script>
 
 <style scoped>
-.loading-space {
-  min-height: 400px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
 .project-image-wrapper {
   aspect-ratio: 3 / 1;
   overflow: hidden;

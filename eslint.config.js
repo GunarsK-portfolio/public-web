@@ -25,14 +25,14 @@ export default withVueTs(
     rules: {
       'vue/multi-word-component-names': 'off',
       'vue/no-v-html': 'error',
+      // A typed optional prop is undefined when not passed
+      'vue/require-default-prop': 'off',
     },
   },
   {
     // The TypeScript preset leaves these checks to vue-tsc, which skips JavaScript SFCs
     files: [
-      'src/App.vue',
       'src/components/home/*.vue',
-      'src/components/shared/BackToTop.vue',
       'src/errors/*.vue',
       'src/views/{Contact,Home,MiniatureProject,MiniatureTheme,Miniatures,ProjectDetail,Projects}.vue',
     ],

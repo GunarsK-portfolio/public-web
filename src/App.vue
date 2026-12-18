@@ -2,11 +2,11 @@
   <div class="app">
     <a class="skip-link screen-only" href="#main" @click.prevent="focusMain()">Skip to content</a>
     <AppHeader />
+    <AppToasts />
     <main id="main" class="app__main content-column">
       <RouterView />
     </main>
     <BackToTop />
-    <AppToasts />
   </div>
 </template>
 
@@ -38,6 +38,7 @@ useRouter().afterEach((to, from, failure) => {
   padding-bottom: calc(var(--control-size) + var(--space-6));
 }
 
+/* Focus lands here on every page change, so a ring would frame the whole page each time */
 .app__main:focus {
   outline: none;
 }

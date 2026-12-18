@@ -8,7 +8,17 @@
     >
       <img class="photo" :src="currentUrl" :alt="altOf(current)" width="400" height="300" />
     </button>
-    <p v-if="current.caption" class="photo-gallery__caption">{{ current.caption }}</p>
+    <!-- Every caption in one cell, so the tallest sets the height and the thumbnails never move -->
+    <div v-if="photos.some((photo) => photo.caption)" class="photo-gallery__captions">
+      <p
+        v-for="(photo, index) in photos"
+        :key="photo.id"
+        class="photo-gallery__caption"
+        :class="{ 'photo-gallery__caption--hidden': index !== selected }"
+      >
+        {{ photo.caption }}
+      </p>
+    </div>
     <div v-if="photos.length > 1" class="photo-gallery__thumbs">
       <button
         v-for="(photo, index) in photos"
@@ -81,9 +91,18 @@ const altOf = (photo: MiniatureImage) => photo.caption || props.name
   border-color: var(--accent);
 }
 
-.photo-gallery__caption {
+.photo-gallery__captions {
+  display: grid;
   margin-top: var(--space-2);
   color: var(--dim);
+}
+
+.photo-gallery__caption {
+  grid-area: 1 / 1;
+}
+
+.photo-gallery__caption--hidden {
+  visibility: hidden;
 }
 
 .photo-gallery__thumbs {

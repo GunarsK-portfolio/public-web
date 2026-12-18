@@ -15,7 +15,7 @@ task test:coverage
 
 ## Test Files
 
-21 test files, 99 tests
+22 test files, 100 tests
 
 | File                                        | Tests | Covers                                                      |
 | ------------------------------------------- | ----- | ----------------------------------------------------------- |
@@ -27,6 +27,7 @@ task test:coverage
 | `components/shared/AppToasts.test.ts`       | 2     | focus return when a toast goes                              |
 | `components/shared/AppTooltip.test.ts`      | 5     | description, focus and Esc, window edges, pointer           |
 | `components/shared/BackToTop.test.ts`       | 6     | visibility, scrolling, focus, reduced motion, cleanup       |
+| `components/shared/LoadState.test.ts`       | 1     | focus kept in place on Try again                            |
 | `components/shared/MarkdownContent.test.ts` | 3     | sanitising, keyboard scrolling, diagrams per theme          |
 | `components/shared/PhotoGallery.test.ts`    | 3     | thumbnails, captions, dialog                                |
 | `composables/useApiData.test.ts`            | 12    | retries, joined loads, 404 and 403 pages, failures in place |
@@ -39,7 +40,7 @@ task test:coverage
 | `utils/date.test.ts`                        | 12    | formatDate, formatDateRange, yearsOfExperience              |
 | `utils/validation.test.ts`                  | 5     | required, email, minLength, maxLength, emoji length         |
 | `views/Contact.test.ts`                     | 2     | field errors, sending with the honeypot empty               |
-| `views/Resume.test.ts`                      | 3     | PDF button, contact links and fields, section order         |
+| `views/Resume.test.ts`                      | 3     | shown once loaded, PDF button, links and fields, order      |
 
 ## Key Testing Patterns
 

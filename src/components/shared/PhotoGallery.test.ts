@@ -25,7 +25,11 @@ describe('PhotoGallery', () => {
     const main = wrapper.get('.photo-gallery__main img')
     expect(main.attributes('src')).toBe('/back.jpg?source=public-web')
     expect(main.attributes('alt')).toBe('Kaladin')
-    expect(wrapper.find('.photo-gallery__caption').exists()).toBe(false)
+    const captions = wrapper.findAll('.photo-gallery__caption')
+    expect(captions.map((caption) => caption.classes('photo-gallery__caption--hidden'))).toEqual([
+      true,
+      false,
+    ])
     wrapper.unmount()
   })
 

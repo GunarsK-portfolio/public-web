@@ -52,13 +52,14 @@ onUpdated(() => {
 </script>
 
 <style scoped>
+/* Under the header, then held at the window's top, so it covers neither the header nor the control that sent it */
 .app-toasts {
-  position: fixed;
-  bottom: var(--space-5);
-  left: 50%;
+  position: sticky;
+  top: var(--space-5);
   z-index: var(--layer-toasts);
   width: min(var(--toast-width), 100vw - 2 * var(--gutter));
-  transform: translateX(-50%);
+  height: 0;
+  margin-inline: auto;
 }
 
 .app-toast {

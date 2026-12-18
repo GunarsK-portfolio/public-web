@@ -83,23 +83,31 @@ const menuOpen = ref(false)
   padding: var(--space-2) var(--gutter);
 }
 
+.app-header__name,
+.app-header__link {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-size);
+  text-decoration: none;
+}
+
 .app-header__name {
   margin-right: auto;
-  text-decoration: none;
 }
 
 .app-header__menu {
   flex-direction: column;
 }
 
+/* Unpadded, so the menu's text lines up with the dialog title */
+.app-header__menu .app-header__link {
+  padding-inline: 0;
+}
+
 .app-header__link {
-  display: flex;
-  align-items: center;
-  min-height: var(--control-size);
   padding: 0 var(--space-2);
   color: var(--ink);
   font-family: var(--font-ui);
-  text-decoration: none;
 }
 
 .app-header__link:hover,

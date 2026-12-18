@@ -1,17 +1,21 @@
 <template>
-  <div v-if="loading" class="load-state" role="status">
-    <span class="spinner load-state__spinner" aria-hidden="true" />
-    <span class="visually-hidden">Loading {{ label }}</span>
+  <div ref="root">
+    <div v-if="loading" class="load-state" role="status">
+      <span class="spinner load-state__spinner" aria-hidden="true" />
+      <span class="visually-hidden">Loading {{ label }}</span>
+    </div>
+    <div v-else-if="error" class="load-state" role="alert">
+      <p class="heading">Could not load {{ label }}</p>
+      <p class="load-state__reason">{{ error }}</p>
+      <AppButton @click="retry">Try again</AppButton>
+    </div>
+    <slot v-else />
   </div>
-  <div v-else-if="error" class="load-state" role="alert">
-    <p class="heading">Could not load {{ label }}</p>
-    <p class="load-state__reason">{{ error }}</p>
-    <AppButton @click="$emit('retry')">Try again</AppButton>
-  </div>
-  <slot v-else />
 </template>
 
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { focusRegion } from '../../utils/focus'
 import AppButton from './AppButton.vue'
 
 defineProps<{
@@ -22,7 +26,15 @@ defineProps<{
   label: string
 }>()
 
-defineEmits<{ retry: [] }>()
+const emit = defineEmits<{ retry: [] }>()
+
+const root = useTemplateRef<HTMLElement>('root')
+
+// The button goes as its content reloads, so focus waits on the content's place instead of falling to the page
+const retry = () => {
+  if (root.value) focusRegion(root.value, { preventScroll: true })
+  emit('retry')
+}
 </script>
 
 <style scoped>

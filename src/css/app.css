@@ -13,6 +13,8 @@ body {
   font: var(--text-md) / var(--leading) var(--font-text);
   /* Pixelify Sans draws its fi ligature like an A; a font shorthand below resets this, so components use longhands */
   font-variant-ligatures: no-common-ligatures;
+  /* A word wider than its box, such as an address or enlarged text on a phone, breaks instead of overflowing */
+  overflow-wrap: anywhere;
 }
 
 h1,
@@ -70,10 +72,44 @@ a {
   margin-inline: auto;
 }
 
+/* A page's room inside the content column */
+.page {
+  padding: var(--space-6) var(--gutter);
+}
+
+/* Blocks one under another, evenly spaced */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Cards as many to a row as fit, each at least --card-width wide */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-width)), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A <ul> laid out as a wrapping row: tags, swatches */
+.inline-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* A photo in its 4:3 frame */
 .photo {
   display: block;
   width: 100%;
+  /* Beats the height attribute, which would otherwise override the aspect ratio */
+  height: auto;
   aspect-ratio: 4 / 3;
   object-fit: cover;
 }
@@ -105,6 +141,12 @@ a {
 @media (width < 40rem) {
   .wide-only {
     display: none !important;
+  }
+
+  /* A phone keeps its width for the content, enlarged text included */
+  :root {
+    --gutter: var(--space-3);
+    --frame-pad: var(--space-4);
   }
 }
 

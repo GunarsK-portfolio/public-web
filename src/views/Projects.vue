@@ -1,70 +1,31 @@
 <template>
-  <n-space vertical :size="32" class="projects-page">
-    <h1 class="page-title">All Projects</h1>
-
-    <n-divider />
-
+  <div class="page">
+    <PageHeader title="Projects" />
     <LoadState :loading="loading" :error="error" label="projects" @retry="load">
-      <n-grid :x-gap="24" :y-gap="24" :cols="1">
-        <n-grid-item v-for="project in projects" :key="project.id">
-          <n-card hoverable class="card-hoverable">
-            <n-space vertical :size="16">
-              <n-space justify="space-between" align="center">
-                <n-space align="center" :size="12">
-                  <h3 class="project-title">{{ project.title }}</h3>
-                  <n-tag v-if="project.featured" type="warning" size="small">Featured</n-tag>
-                </n-space>
-                <n-space :size="8">
-                  <n-button
-                    v-if="project.githubUrl"
-                    text
-                    type="primary"
-                    tag="a"
-                    :href="project.githubUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    GitHub
-                  </n-button>
-                  <n-button
-                    v-if="project.liveUrl"
-                    text
-                    type="success"
-                    tag="a"
-                    :href="project.liveUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Live Demo
-                  </n-button>
-                </n-space>
-              </n-space>
-
-              <n-text class="project-description">{{ project.description }}</n-text>
-
-              <n-space :size="8" class="project-tags">
-                <n-tag v-for="tech in project.technologies" :key="tech.skill" size="small">
-                  {{ tech.skill }}
-                </n-tag>
-              </n-space>
-
-              <n-button
-                type="primary"
-                @click="$router.push({ name: 'ProjectDetail', params: { id: project.id } })"
-              >
-                View Details
-              </n-button>
-            </n-space>
-          </n-card>
-        </n-grid-item>
-      </n-grid>
+      <ul class="card-grid">
+        <li v-for="project in projects" :key="project.id">
+          <LinkCard
+            :to="{ name: 'ProjectDetail', params: { id: project.id } }"
+            :title="project.title"
+          >
+            <p>{{ project.description }}</p>
+            <ul v-if="project.technologies?.length" class="inline-list">
+              <li v-for="tech in project.technologies" :key="tech.id">
+                <AppTag>{{ tech.skill }}</AppTag>
+              </li>
+            </ul>
+          </LinkCard>
+        </li>
+      </ul>
     </LoadState>
-  </n-space>
+  </div>
 </template>
 
-<script setup>
-import { NSpace, NDivider, NGrid, NGridItem, NCard, NText, NTag, NButton } from 'naive-ui'
+<script setup lang="ts">
+import AppTag from '../components/shared/AppTag.vue'
+import LinkCard from '../components/shared/LinkCard.vue'
 import LoadState from '../components/shared/LoadState.vue'
+import PageHeader from '../components/shared/PageHeader.vue'
 import { usePortfolioContent } from '../composables/usePortfolioContent'
 import { useSeoMeta } from '../composables/useSeoMeta'
 
@@ -78,48 +39,3 @@ useSeoMeta({
 // public-api orders them: featured first, then the admin's display order, then newest
 const { data: projects, loading, error, load } = usePortfolioContent('projects').projects
 </script>
-
-<style scoped>
-.projects-page {
-  padding: 48px 24px;
-}
-
-.page-title {
-  font-size: 32px;
-  font-weight: 700;
-  margin: 0;
-}
-
-.project-title {
-  font-size: 24px;
-  font-weight: 600;
-  margin: 0;
-}
-
-.project-description {
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-.project-tags {
-  flex-wrap: wrap;
-}
-
-@media (max-width: 480px) {
-  .projects-page {
-    padding: 32px 16px;
-  }
-
-  .page-title {
-    font-size: 24px;
-  }
-
-  .project-title {
-    font-size: 20px;
-  }
-
-  .project-description {
-    font-size: 14px;
-  }
-}
-</style>

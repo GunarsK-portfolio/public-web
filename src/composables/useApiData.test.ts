@@ -1,12 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { AxiosError, type AxiosResponse } from 'axios'
-import { createApiData, useApiData } from './useApiData'
+import { createApiData, useApiData, useApiItem } from './useApiData'
 
 const replace = vi.fn().mockResolvedValue(undefined)
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ replace }),
-  useRoute: () => ({ path: '/projects/a%20b', query: { a: '1' }, hash: '#top' }),
+  useRoute: () => ({
+    path: '/projects/a%20b',
+    params: { id: 'a b' },
+    query: { a: '1' },
+    hash: '#top',
+  }),
 }))
 
 const networkError = () => new AxiosError('Network Error', AxiosError.ERR_NETWORK)
@@ -87,6 +92,18 @@ describe('createApiData', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(open).toHaveBeenCalled()
     expect(state.error.value).toBe('')
+  })
+})
+
+describe('useApiItem', () => {
+  it("fetches the route's id and opens the 404 page when it is missing", async () => {
+    const fetchById = vi.fn().mockRejectedValue(httpError(404))
+    const state = useApiItem(fetchById)
+    await state.load()
+
+    expect(state.id).toBe('a b')
+    expect(fetchById).toHaveBeenCalledWith('a b')
+    expect(replace).toHaveBeenCalledWith(expect.objectContaining({ name: 'NotFound' }))
   })
 })
 

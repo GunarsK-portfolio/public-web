@@ -15,6 +15,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { ArrowUpOutline } from '@vicons/ionicons5'
 import AppButton from './AppButton.vue'
+import { focusMain } from '../../utils/focus'
 
 const showButton = ref(false)
 
@@ -22,12 +23,14 @@ const handleScroll = () => {
   showButton.value = window.scrollY > 300
 }
 
+// Focus moves with the view, since the button hides at the top and would leave it on the page body
 const scrollToTop = () => {
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   window.scrollTo({
     top: 0,
     behavior: prefersReducedMotion ? 'auto' : 'smooth',
   })
+  focusMain({ preventScroll: true })
 }
 
 onMounted(() => {

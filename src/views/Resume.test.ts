@@ -109,7 +109,7 @@ describe('Resume', () => {
   it('saves a PDF only once every section has loaded', async () => {
     vi.mocked(api.getCertifications).mockRejectedValueOnce(new Error('down'))
     const wrapper = await mountResume()
-    const save = () => wrapper.get('.resume-page__bar button').element as HTMLButtonElement
+    const save = () => wrapper.get('.resume__bar button').element as HTMLButtonElement
     expect(save().disabled).toBe(true)
 
     await flushPromises()

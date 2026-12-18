@@ -3,18 +3,20 @@ import DOMPurify from 'dompurify'
 import type { Mermaid } from 'mermaid'
 import { useTheme } from '../composables/useTheme'
 
-// Custom renderer for mermaid code blocks
+// Custom renderer for code and mermaid blocks
 const renderer = new marked.Renderer()
 const originalCodeRenderer = renderer.code.bind(renderer)
 
-let mermaidCounter = 0
+// Escaped like marked's own code blocks, so the page keeps the diagram source as written
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
+// Every block scrolls sideways when wider than the page, so each takes keyboard focus
 renderer.code = function (token) {
   if (token.lang === 'mermaid') {
-    const id = `mermaid-${mermaidCounter++}`
-    return `<div class="mermaid-container"><pre class="mermaid" id="${id}">${token.text}</pre></div>`
+    return `<pre class="mermaid" tabindex="0">${escapeHtml(token.text)}</pre>`
   }
-  return originalCodeRenderer(token)
+  return originalCodeRenderer(token).replace('<pre>', '<pre tabindex="0">')
 }
 
 // Configure marked for safe rendering
@@ -25,16 +27,16 @@ marked.setOptions({
 })
 
 // Renders markdown to sanitized HTML
-export function renderMarkdown(markdown: string | null | undefined) {
-  if (!markdown) return ''
-  mermaidCounter = 0 // Reset counter for each render
+export function renderMarkdown(markdown: string) {
   return DOMPurify.sanitize(marked.parse(markdown, { async: false }))
 }
 
 // Lazy-loaded mermaid instance
 let mermaidInstance: Mermaid | null = null
-// Store original diagram sources for re-rendering
-const diagramSources = new Map<string, string>()
+// Each diagram's source, kept to draw it again in another theme
+const diagramSources = new WeakMap<Element, string>()
+// Draws run one at a time, since mermaid's settings are global
+let drawing = Promise.resolve()
 
 // Loads mermaid once; the icon pack downloads only when a diagram uses one of its icons
 async function loadMermaid() {
@@ -47,59 +49,45 @@ async function loadMermaid() {
   return mermaidInstance
 }
 
-// Shared rendering logic for mermaid diagrams
-async function renderDiagrams(mermaid: Mermaid) {
-  mermaid.initialize({
-    startOnLoad: false,
-    theme: useTheme().theme.value === 'dark' ? 'dark' : 'default',
-    securityLevel: 'strict',
-    fontFamily: 'inherit',
-  })
-
-  await mermaid.run({
-    querySelector: '.mermaid',
-  })
-}
-
-// Lazy-loads mermaid and renders the diagrams in the DOM; call after the markdown is mounted
-export async function initMermaidDiagrams() {
-  const diagrams = document.querySelectorAll('.mermaid')
+async function draw(root: HTMLElement) {
+  const diagrams = [...root.querySelectorAll<HTMLElement>('.mermaid')]
   if (!diagrams.length) return
 
   try {
     const mermaid = await loadMermaid()
-
-    // Ids restart at mermaid-0 on every page, so each fresh diagram replaces the stored source
-    diagrams.forEach((el) => {
-      const source = el.textContent?.trim()
-      if (source && !el.hasAttribute('data-processed')) {
-        diagramSources.set(el.id, source)
+    // The visitor may have left the page while mermaid loaded
+    if (!root.isConnected) return
+    for (const diagram of diagrams) {
+      const source = diagramSources.get(diagram)
+      if (source === undefined) {
+        diagramSources.set(diagram, diagram.textContent ?? '')
+      } else {
+        // Holds its height while it redraws, so nothing below it jumps
+        diagram.style.minHeight = `${diagram.offsetHeight}px`
+        diagram.removeAttribute('data-processed')
+        diagram.textContent = source
       }
+    }
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: useTheme().theme.value === 'dark' ? 'dark' : 'default',
+      securityLevel: 'strict',
+      fontFamily: 'inherit',
     })
-
-    await renderDiagrams(mermaid)
+    await mermaid.run({
+      nodes: diagrams,
+      // Kept at full size, so a wide diagram scrolls on a phone instead of shrinking past reading
+      postRenderCallback: (id) => {
+        const svg = root.querySelector<SVGElement>(`#${CSS.escape(id)}`)
+        if (svg) svg.style.minWidth = svg.style.maxWidth
+      },
+    })
   } catch (error) {
     console.error('Mermaid rendering error:', error)
+  } finally {
+    for (const diagram of diagrams) diagram.style.removeProperty('min-height')
   }
 }
 
-// Re-renders the mermaid diagrams with the current theme; call when the theme changes
-export async function refreshMermaidTheme() {
-  const diagrams = document.querySelectorAll('.mermaid')
-  if (!diagrams.length || !mermaidInstance) return
-
-  try {
-    // Restore original sources and clear rendered SVGs
-    diagrams.forEach((el) => {
-      const source = diagramSources.get(el.id)
-      if (source) {
-        el.removeAttribute('data-processed')
-        el.textContent = source
-      }
-    })
-
-    await renderDiagrams(mermaidInstance)
-  } catch (error) {
-    console.error('Mermaid theme refresh error:', error)
-  }
-}
+// Draws the diagrams inside root in the current theme; call once the markdown is mounted and when the theme changes
+export const drawDiagrams = (root: HTMLElement) => (drawing = drawing.then(() => draw(root)))

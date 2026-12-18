@@ -1,7 +1,10 @@
 <template>
   <header class="app-header screen-only">
     <div class="app-header__bar content-column">
-      <RouterLink to="/" class="app-header__name">{{ SITE_NAME }}</RouterLink>
+      <!-- Never marked current: / shows the resume, which the Resume link marks -->
+      <RouterLink v-slot="{ href, navigate }" to="/" custom>
+        <a :href="href" class="app-header__name" @click="navigate">{{ SITE_NAME }}</a>
+      </RouterLink>
       <nav class="wide-only" aria-label="Main">
         <ul class="app-header__links">
           <li v-for="link in LINKS" :key="link.to">
@@ -72,7 +75,7 @@ const menuOpen = ref(false)
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--gutter);
 }
 
 .app-header__name {

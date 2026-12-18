@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import AppTooltip from './AppTooltip.vue'
 
@@ -37,6 +37,24 @@ describe('AppTooltip', () => {
     await button.trigger('focusin')
     await button.trigger('focusout')
     expect(tip.isVisible()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['left', { left: -31, right: 200 }, '39px'],
+    ['right', { left: 200, right: 420 }, '-68px'],
+  ])('moves back inside the window at its %s edge', async (_edge, box, shift) => {
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      value: 360,
+      configurable: true,
+    })
+    const wrapper = render()
+    const tip = wrapper.get('[role="tooltip"]')
+    vi.spyOn(tip.element, 'getBoundingClientRect').mockReturnValue(box as DOMRect)
+
+    await wrapper.get('button').trigger('focusin')
+    await flushPromises()
+    expect((tip.element as HTMLElement).style.getPropertyValue('--shift')).toBe(shift)
     wrapper.unmount()
   })
 

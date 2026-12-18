@@ -11,7 +11,7 @@ withDefaults(defineProps<{ title?: string; as?: string }>(), { as: 'section' })
 
 <style scoped>
 .app-panel {
-  padding: var(--space-5) var(--space-6);
+  padding: var(--space-5) var(--frame-pad);
   border: var(--border-frame);
   border-radius: var(--radius);
   background: var(--panel);

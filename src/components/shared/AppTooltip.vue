@@ -7,21 +7,34 @@
     @focusout="focused = false"
   >
     <slot :describedby="tipId" />
-    <span v-show="shown" :id="tipId" role="tooltip" class="app-tooltip__tip">
+    <span
+      v-show="shown"
+      :id="tipId"
+      ref="tip"
+      role="tooltip"
+      class="app-tooltip__tip"
+      :style="{ '--shift': `${shift}px` }"
+    >
       <span class="app-tooltip__text">{{ text }}</span>
     </span>
   </span>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 
 defineProps<{ text: string }>()
 
+// The gap kept between the tip and the window's edge
+const EDGE_PX = 8
+
 const tipId = useId()
+const tip = useTemplateRef<HTMLElement>('tip')
 const hovered = ref(false)
 const focused = ref(false)
 const dismissed = ref(false)
+// How far the tip moves sideways from the trigger's centre to stay inside the window
+const shift = ref(0)
 
 // Hover and focus each keep it open; Esc anywhere hides it until both have left (WCAG 1.4.13)
 const active = computed(() => hovered.value || focused.value)
@@ -35,9 +48,19 @@ const onKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Escape') dismissed.value = true
 }
 
-watch(shown, (isShown) => {
-  if (isShown) document.addEventListener('keydown', onKeydown)
-  else document.removeEventListener('keydown', onKeydown)
+watch(shown, async (isShown) => {
+  if (!isShown) {
+    document.removeEventListener('keydown', onKeydown)
+    return
+  }
+  document.addEventListener('keydown', onKeydown)
+  shift.value = 0
+  await nextTick()
+  const box = tip.value?.getBoundingClientRect()
+  if (!box) return
+  const right = document.documentElement.clientWidth - EDGE_PX
+  if (box.left < EDGE_PX) shift.value = EDGE_PX - box.left
+  else if (box.right > right) shift.value = right - box.right
 })
 onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 </script>
@@ -55,9 +78,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   left: 50%;
   z-index: var(--layer-tooltip);
   width: max-content;
-  max-width: 16rem;
+  /* Never wider than the window less the edge gap on each side */
+  max-width: min(16rem, calc(100vw - 16px));
   padding-bottom: var(--space-2);
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--shift)));
 }
 
 .app-tooltip__text {

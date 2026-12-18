@@ -51,7 +51,7 @@
 import { ref, onMounted } from 'vue'
 import { NSpace, NAvatar, NText, NButton, NIcon, NSpin } from 'naive-ui'
 import { DownloadOutline } from '@vicons/ionicons5'
-import api from '../../services/api'
+import { api } from '../../services'
 import { useErrorHandler } from '../../composables/useErrorHandler'
 import { createDataLoader } from '../../utils/crudHelpers'
 import { addSourceToFileUrl } from '../../utils/fileUrl'

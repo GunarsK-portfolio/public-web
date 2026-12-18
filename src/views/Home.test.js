@@ -6,7 +6,6 @@ vi.mock('../config/env', () => ({
   env: {
     apiUrl: 'http://localhost:8082',
     messageApiUrl: 'http://localhost:8086',
-    useMockData: false,
   },
 }))
 

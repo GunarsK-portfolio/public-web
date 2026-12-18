@@ -56,7 +56,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { NSpace, NDivider, NText, NSpin, NGridItem, NCard, NButton, NGrid } from 'naive-ui'
-import api from '../../services/api'
+import { api } from '../../services'
 import { useErrorHandler } from '../../composables/useErrorHandler'
 import { createDataLoader } from '../../utils/crudHelpers'
 

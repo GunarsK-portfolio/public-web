@@ -153,7 +153,7 @@ import {
   AlertCircleOutline,
   BulbOutline,
 } from '@vicons/ionicons5'
-import api from '../services/api'
+import { api } from '../services'
 import { useErrorHandler } from '../composables/useErrorHandler'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { createItemLoader } from '../utils/crudHelpers'

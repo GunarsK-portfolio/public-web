@@ -76,7 +76,7 @@
 import { ref, onMounted } from 'vue'
 import { NSpace, NDivider, NText, NCard, NButton, NIcon, NSpin } from 'naive-ui'
 import { MailOutline, LogoGithub, LogoLinkedin } from '@vicons/ionicons5'
-import api from '../../services/api'
+import { api } from '../../services'
 import { useErrorHandler } from '../../composables/useErrorHandler'
 import { createDataLoader } from '../../utils/crudHelpers'
 

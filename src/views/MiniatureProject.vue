@@ -162,7 +162,7 @@ import {
   NTooltip,
 } from 'naive-ui'
 import { ArrowBackOutline } from '@vicons/ionicons5'
-import api from '../services/api'
+import { api } from '../services'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { addSourceToFileUrl } from '../utils/fileUrl'
 import { formatDate } from '../utils/date'
@@ -209,9 +209,9 @@ const hexToHsl = (hex) => {
   const m = /^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(normalized)
   if (!m) return { h: 0, s: 0, l: 50 }
 
-  let r = parseInt(m[1], 16) / 255
-  let g = parseInt(m[2], 16) / 255
-  let b = parseInt(m[3], 16) / 255
+  const r = parseInt(m[1], 16) / 255
+  const g = parseInt(m[2], 16) / 255
+  const b = parseInt(m[3], 16) / 255
 
   const max = Math.max(r, g, b)
   const min = Math.min(r, g, b)
@@ -287,8 +287,7 @@ const loadMiniature = async () => {
   error.value = null
   try {
     const id = route.params.id
-    const response = await api.getMiniatureById(id)
-    miniature.value = response.data
+    miniature.value = await api.getMiniatureById(id)
   } catch (err) {
     // Show inline error instead of redirecting
     error.value = err.response?.status === 404 ? 'Miniature not found' : 'Failed to load miniature'

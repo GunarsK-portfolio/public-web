@@ -73,15 +73,20 @@ tasks:
     cmds:
       - npm run lint:fix
 
+  typecheck:
+    desc: Run TypeScript type checking
+    cmds:
+      - npm run typecheck
+
   format:
     desc: Format code with Prettier
     cmds:
-      - npx prettier --write "**/*.{js,vue,json,md}" --ignore-path .gitignore
+      - npx prettier --write "**/*.{js,ts,vue,json,md}" --ignore-path .gitignore
 
   format:check:
     desc: Check code formatting
     cmds:
-      - npx prettier --check "**/*.{js,vue,json,md}" --ignore-path .gitignore
+      - npx prettier --check "**/*.{js,ts,vue,json,md}" --ignore-path .gitignore
 
   # Security
   security:audit:
@@ -97,10 +102,11 @@ tasks:
 
   # CI/CD
   ci:all:
-    desc: Run all CI checks (format:check, lint, test, build, security:audit, lint:markdown)
+    desc: Run all CI checks (format:check, lint, typecheck, test, build, security:audit, lint:markdown)
     cmds:
       - task: format:check
       - task: lint
+      - task: typecheck
       - task: test
       - task: build
       - task: security:audit

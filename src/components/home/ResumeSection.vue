@@ -85,7 +85,7 @@ import {
   NGrid,
   NGridItem,
 } from 'naive-ui'
-import api from '../../services/api'
+import { api } from '../../services'
 import { useErrorHandler } from '../../composables/useErrorHandler'
 import { createDataLoader } from '../../utils/crudHelpers'
 import { formatDate, formatDateRange } from '../../utils/date'

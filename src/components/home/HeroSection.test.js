@@ -11,9 +11,9 @@ const mockProfile = {
   resumeFile: { url: '/files/resume.pdf' },
 }
 
-vi.mock('../../services/api', () => ({
-  default: {
-    getProfile: vi.fn(() => Promise.resolve({ data: mockProfile })),
+vi.mock('../../services', () => ({
+  api: {
+    getProfile: vi.fn(() => Promise.resolve(mockProfile)),
   },
 }))
 
@@ -28,8 +28,7 @@ vi.mock('../../composables/useErrorHandler', () => ({
 vi.mock('../../utils/crudHelpers', () => ({
   createDataLoader: vi.fn(({ loading, data, service }) => {
     return async () => {
-      const response = await service()
-      data.value = response.data
+      data.value = await service()
       loading.value = false
     }
   }),
@@ -43,8 +42,7 @@ vi.mock('../../utils/fileUrl', () => ({
 describe('HeroSection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    // Reset scrollIntoView mock - Element is a global in jsdom
-    // eslint-disable-next-line no-undef
+    // Reset scrollIntoView mock
     Element.prototype.scrollIntoView = vi.fn()
   })
 

@@ -7,13 +7,17 @@ export const THEMES = {
   // Future themes can be added here:
   // HIGH_CONTRAST: 'high-contrast',
   // COLORBLIND: 'colorblind',
-}
+} as const
 
-export const getStoredTheme = () => {
+type Theme = (typeof THEMES)[keyof typeof THEMES]
+
+const isTheme = (value: unknown): value is Theme => Object.values<unknown>(THEMES).includes(value)
+
+export const getStoredTheme = (): Theme => {
   const savedTheme = localStorage.getItem('theme')
 
   // Validate saved theme
-  if (savedTheme && Object.values(THEMES).includes(savedTheme)) {
+  if (isTheme(savedTheme)) {
     return savedTheme
   }
 
@@ -25,26 +29,26 @@ export const getStoredTheme = () => {
   return THEMES.LIGHT
 }
 
-export const setStoredTheme = (themeCode) => {
-  if (Object.values(THEMES).includes(themeCode)) {
+export const setStoredTheme = (themeCode: string) => {
+  if (isTheme(themeCode)) {
     localStorage.setItem('theme', themeCode)
     return true
   }
   return false
 }
 
-export const getThemeLabel = (themeCode) => {
-  const labels = {
+export const getThemeLabel = (themeCode: string | null) => {
+  const labels: Record<string, string> = {
     [THEMES.LIGHT]: 'Light',
     [THEMES.DARK]: 'Dark',
     // Add labels for future themes
   }
-  return labels[themeCode] || 'Unknown'
+  return (themeCode && labels[themeCode]) || 'Unknown'
 }
 
 // Helper to create theme config for UI frameworks
 // Usage: createThemeConfig({ [THEMES.DARK]: darkTheme })
-export const createThemeConfig = (themeMap) => {
+export const createThemeConfig = <T>(themeMap: Partial<Record<Theme, T>>) => {
   return {
     [THEMES.LIGHT]: null, // Default to null for light theme
     ...themeMap,

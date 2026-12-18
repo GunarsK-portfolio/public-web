@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest'
 import { formatDate, formatDateRange } from './date'
 
 describe('date utilities', () => {
-  let consoleErrorSpy
+  let consoleErrorSpy: MockInstance
 
   beforeEach(() => {
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})

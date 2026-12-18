@@ -32,7 +32,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { NSpace, NDivider, NTag, NSpin } from 'naive-ui'
-import api from '../../services/api'
+import { api } from '../../services'
 import { useErrorHandler } from '../../composables/useErrorHandler'
 import { createDataLoader } from '../../utils/crudHelpers'
 import { getCategoryTagType, getCategoryOrder } from '../../constants/skills'

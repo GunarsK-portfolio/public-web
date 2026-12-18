@@ -1,27 +1,15 @@
 <template>
   <Transition name="fade">
-    <n-button
-      v-show="showButton"
-      circle
-      size="large"
-      type="primary"
-      class="back-to-top"
-      aria-label="Back to top"
-      @click="scrollToTop"
-    >
-      <template #icon>
-        <n-icon size="24">
-          <ArrowUpOutline />
-        </n-icon>
-      </template>
-    </n-button>
+    <AppButton v-show="showButton" class="back-to-top" label="Back to top" @click="scrollToTop">
+      <ArrowUpOutline class="icon" aria-hidden="true" />
+    </AppButton>
   </Transition>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
-import { NButton, NIcon } from 'naive-ui'
 import { ArrowUpOutline } from '@vicons/ionicons5'
+import AppButton from './AppButton.vue'
 
 const showButton = ref(false)
 
@@ -49,15 +37,9 @@ onUnmounted(() => {
 <style scoped>
 .back-to-top {
   position: fixed;
-  bottom: 40px;
-  right: 40px;
-  z-index: 999;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  transition: transform 0.2s ease;
-}
-
-.back-to-top:hover {
-  transform: translateY(-2px);
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: var(--layer-float);
 }
 
 /* Fade transition */

@@ -1,56 +1,29 @@
-// Theme management composable
-// Keeps theme logic separate from UI framework specifics
+import { computed, ref } from 'vue'
 
-export const THEMES = {
-  LIGHT: 'light',
-  DARK: 'dark',
-  // Future themes can be added here:
-  // HIGH_CONTRAST: 'high-contrast',
-  // COLORBLIND: 'colorblind',
-} as const
+type Theme = 'light' | 'dark'
 
-type Theme = (typeof THEMES)[keyof typeof THEMES]
+const STORAGE_KEY = 'theme'
 
-const isTheme = (value: unknown): value is Theme => Object.values<unknown>(THEMES).includes(value)
+const isTheme = (value: unknown): value is Theme => value === 'light' || value === 'dark'
 
-export const getStoredTheme = (): Theme => {
-  const savedTheme = localStorage.getItem('theme')
+const systemQuery = window.matchMedia('(prefers-color-scheme: dark)')
+const systemDark = ref(systemQuery.matches)
+systemQuery.addEventListener('change', (event) => {
+  systemDark.value = event.matches
+})
 
-  // Validate saved theme
-  if (isTheme(savedTheme)) {
-    return savedTheme
-  }
+// public/theme.js sets a stored choice before the first paint; without one the CSS follows the system
+const applied = document.documentElement.dataset.theme
+const choice = ref<Theme | null>(isTheme(applied) ? applied : null)
 
-  // Check system preference
-  if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return THEMES.DARK
-  }
+const theme = computed<Theme>(() => choice.value ?? (systemDark.value ? 'dark' : 'light'))
 
-  return THEMES.LIGHT
+const toggleTheme = () => {
+  const next = theme.value === 'dark' ? 'light' : 'dark'
+  choice.value = next
+  document.documentElement.dataset.theme = next
+  // Last: it throws where the browser blocks site data, and the page should switch anyway
+  localStorage.setItem(STORAGE_KEY, next)
 }
 
-export const setStoredTheme = (themeCode: string) => {
-  if (isTheme(themeCode)) {
-    localStorage.setItem('theme', themeCode)
-    return true
-  }
-  return false
-}
-
-export const getThemeLabel = (themeCode: string | null) => {
-  const labels: Record<string, string> = {
-    [THEMES.LIGHT]: 'Light',
-    [THEMES.DARK]: 'Dark',
-    // Add labels for future themes
-  }
-  return (themeCode && labels[themeCode]) || 'Unknown'
-}
-
-// Helper to create theme config for UI frameworks
-// Usage: createThemeConfig({ [THEMES.DARK]: darkTheme })
-export const createThemeConfig = <T>(themeMap: Partial<Record<Theme, T>>) => {
-  return {
-    [THEMES.LIGHT]: null, // Default to null for light theme
-    ...themeMap,
-  }
-}
+export const useTheme = () => ({ theme, toggleTheme })

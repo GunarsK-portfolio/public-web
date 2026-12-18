@@ -9,41 +9,35 @@
       Each project is a study in patience, technique, and bringing tiny characters to life.
     </n-text>
 
-    <n-space v-if="loading" justify="center" role="status" aria-live="polite">
-      <n-spin size="large" aria-label="Loading miniatures" />
-    </n-space>
-
-    <transition-group name="fade-up" tag="div">
-      <div v-if="!loading" class="miniatures-grid-wrapper">
-        <n-grid :x-gap="24" :y-gap="24" cols="1 512:2 768:3">
-          <n-grid-item v-for="(theme, index) in themes" :key="theme.id">
-            <n-card
-              hoverable
-              class="card-hoverable"
-              tabindex="0"
-              role="article"
-              :aria-label="`View ${theme.name} miniatures`"
-              @click="$router.push(`/miniatures/themes/${theme.id}`)"
-              @keydown.enter="$router.push(`/miniatures/themes/${theme.id}`)"
-            >
-              <template #cover>
-                <img
-                  :src="theme.coverImageFile?.url"
-                  :alt="theme.name"
-                  class="image-card-cover"
-                  :loading="index === 0 ? 'eager' : 'lazy'"
-                  width="400"
-                  height="200"
-                />
-              </template>
-              <n-space vertical :size="8" align="center">
-                <n-text strong class="miniature-name">{{ theme.name }}</n-text>
-              </n-space>
-            </n-card>
-          </n-grid-item>
-        </n-grid>
-      </div>
-    </transition-group>
+    <LoadState :loading="loading" :error="error" label="miniatures" @retry="load">
+      <n-grid :x-gap="24" :y-gap="24" cols="1 512:2 768:3">
+        <n-grid-item v-for="(theme, index) in themes" :key="theme.id">
+          <n-card
+            hoverable
+            class="card-hoverable"
+            tabindex="0"
+            role="article"
+            :aria-label="`View ${theme.name} miniatures`"
+            @click="$router.push(`/miniatures/themes/${theme.id}`)"
+            @keydown.enter="$router.push(`/miniatures/themes/${theme.id}`)"
+          >
+            <template #cover>
+              <img
+                :src="theme.coverImageFile?.url"
+                :alt="theme.name"
+                class="image-card-cover"
+                :loading="index === 0 ? 'eager' : 'lazy'"
+                width="400"
+                height="200"
+              />
+            </template>
+            <n-space vertical :size="8" align="center">
+              <n-text strong class="miniature-name">{{ theme.name }}</n-text>
+            </n-space>
+          </n-card>
+        </n-grid-item>
+      </n-grid>
+    </LoadState>
 
     <n-space justify="center" class="miniatures-button">
       <router-link v-slot="{ navigate }" to="/miniatures" custom>
@@ -54,28 +48,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { NSpace, NDivider, NText, NSpin, NGridItem, NCard, NButton, NGrid } from 'naive-ui'
+import { NSpace, NDivider, NText, NGridItem, NCard, NButton, NGrid } from 'naive-ui'
+import LoadState from '../shared/LoadState.vue'
 import { api } from '../../services'
-import { useErrorHandler } from '../../composables/useErrorHandler'
-import { createDataLoader } from '../../utils/crudHelpers'
+import { useApiData } from '../../composables/useApiData'
 
-const { handleError } = useErrorHandler()
-
-const loading = ref(true)
-const themes = ref([])
-
-const loadThemes = createDataLoader({
-  loading,
-  data: themes,
-  service: api.getMiniatureThemes,
-  entityName: 'miniature themes',
-  handleError,
-})
-
-onMounted(() => {
-  loadThemes()
-})
+const { data: themes, loading, error, load } = useApiData(api.getMiniatureThemes)
 </script>
 
 <style scoped>

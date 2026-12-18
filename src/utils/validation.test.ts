@@ -1,97 +1,29 @@
-import { describe, it, expect, vi } from 'vitest'
-import { required, email, minLength, validateForm } from './validation'
+import { describe, it, expect } from 'vitest'
+import { required, email, minLength, maxLength } from './validation'
 
-describe('validation utilities', () => {
-  // ========================================
-  // required
-  // ========================================
-
-  describe('required', () => {
-    it('should return rule with correct field name', () => {
-      const rule = required('Email')
-      expect(rule.required).toBe(true)
-      expect(rule.message).toBe('Email is required')
-      expect(rule.trigger).toBe('blur')
-    })
-
-    it('should use custom trigger', () => {
-      const rule = required('Name', 'change')
-      expect(rule.trigger).toBe('change')
-    })
+describe('validation rules', () => {
+  it('required names the field when it is blank', () => {
+    expect(required('Email')('  ')).toBe('Email is required')
+    expect(required('Email')('a')).toBe('')
   })
 
-  // ========================================
-  // email
-  // ========================================
-
-  describe('email', () => {
-    it('should return rule with email pattern', () => {
-      const rule = email()
-      expect(rule.pattern).toBeInstanceOf(RegExp)
-      expect(rule.message).toBe('Please enter a valid email address')
-      expect(rule.trigger).toBe('blur')
-    })
-
-    it('should use custom trigger', () => {
-      const rule = email('change')
-      expect(rule.trigger).toBe('change')
-    })
-
-    it('should match valid emails', () => {
-      const rule = email()
-      expect(rule.pattern.test('user@example.com')).toBe(true)
-      expect(rule.pattern.test('user.name@domain.org')).toBe(true)
-      expect(rule.pattern.test('user+tag@sub.domain.co')).toBe(true)
-    })
-
-    it('should reject invalid emails', () => {
-      const rule = email()
-      expect(rule.pattern.test('invalid')).toBe(false)
-      expect(rule.pattern.test('missing@domain')).toBe(false)
-      expect(rule.pattern.test('@nodomain.com')).toBe(false)
-    })
+  it('email accepts addresses and rejects the rest', () => {
+    for (const valid of ['user@example.com', 'user.name@domain.org', 'user+tag@sub.domain.co']) {
+      expect(email(valid)).toBe('')
+    }
+    for (const invalid of ['invalid', 'missing@domain', '@nodomain.com']) {
+      expect(email(invalid)).toBe('Please enter a valid email address')
+    }
   })
 
-  // ========================================
-  // minLength
-  // ========================================
-
-  describe('minLength', () => {
-    it('should return rule with minimum length', () => {
-      const rule = minLength(5)
-      expect(rule.min).toBe(5)
-      expect(rule.message).toBe('Must be at least 5 characters')
-      expect(rule.trigger).toBe('blur')
-    })
-
-    it('should use custom trigger', () => {
-      const rule = minLength(3, 'change')
-      expect(rule.trigger).toBe('change')
-    })
+  it('minLength and maxLength bound the length', () => {
+    expect(minLength(5)('abcd')).toBe('Must be at least 5 characters')
+    expect(minLength(5)('abcde')).toBe('')
+    expect(maxLength(3)('abcd')).toBe('Must be at most 3 characters')
+    expect(maxLength(3)('abc')).toBe('')
   })
 
-  // ========================================
-  // validateForm
-  // ========================================
-
-  describe('validateForm', () => {
-    it('should return false if formRef is null', async () => {
-      expect(await validateForm(null)).toBe(false)
-    })
-
-    it('should return false if formRef.value is null', async () => {
-      expect(await validateForm({ value: null })).toBe(false)
-    })
-
-    it('should return true when validation passes', async () => {
-      const validate = vi.fn().mockResolvedValue(undefined)
-      expect(await validateForm({ value: { validate } })).toBe(true)
-      expect(validate).toHaveBeenCalled()
-    })
-
-    it('should return false when validation fails', async () => {
-      const validate = vi.fn().mockRejectedValue(new Error('Validation failed'))
-      expect(await validateForm({ value: { validate } })).toBe(false)
-    })
+  it('leaves an empty value to required', () => {
+    expect([email(''), minLength(5)('')]).toEqual(['', ''])
   })
 })

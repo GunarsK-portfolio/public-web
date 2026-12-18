@@ -1,0 +1,57 @@
+import { describe, it, expect } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import AppTooltip from './AppTooltip.vue'
+
+const render = () =>
+  mount(AppTooltip, {
+    props: { text: 'Stormlight Blue' },
+    slots: {
+      default: `<template #default="{ describedby }">
+        <button type="button" :aria-describedby="describedby">Paint</button>
+      </template>`,
+    },
+    attachTo: document.body,
+  })
+
+describe('AppTooltip', () => {
+  it('describes its trigger', () => {
+    const wrapper = render()
+    const tip = wrapper.get('[role="tooltip"]')
+    expect(wrapper.get('button').attributes('aria-describedby')).toBe(tip.attributes('id'))
+    wrapper.unmount()
+  })
+
+  it('shows on focus, hides on Esc and on blur', async () => {
+    const wrapper = render()
+    const button = wrapper.get('button')
+    const tip = wrapper.get('[role="tooltip"]')
+    expect(tip.isVisible()).toBe(false)
+
+    await button.trigger('focusin')
+    expect(tip.isVisible()).toBe(true)
+
+    await button.trigger('keydown', { key: 'Escape' })
+    expect(tip.isVisible()).toBe(false)
+
+    await button.trigger('focusin')
+    await button.trigger('focusout')
+    expect(tip.isVisible()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('stays while focused after the pointer leaves, and Esc anywhere hides it', async () => {
+    const wrapper = render()
+    const tip = wrapper.get('[role="tooltip"]')
+
+    await wrapper.get('button').trigger('focusin')
+    await wrapper.trigger('mouseenter')
+    await wrapper.trigger('mouseleave')
+    expect(tip.isVisible()).toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(tip.isVisible()).toBe(false)
+    wrapper.unmount()
+  })
+})

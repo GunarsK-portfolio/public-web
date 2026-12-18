@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest'
-import { formatDate, formatDateRange } from './date'
+import { formatDate, formatDateRange, yearsOfExperience } from './date'
 
 describe('date utilities', () => {
   let consoleErrorSpy: MockInstance
@@ -71,6 +71,24 @@ describe('date utilities', () => {
     it('should handle missing endDate without isOngoing', () => {
       // When endDate is null and isOngoing is false, formatDate(null) returns ''
       expect(formatDateRange('2015-08-01', null, false)).toBe('Aug 2015 - ')
+    })
+  })
+
+  describe('yearsOfExperience', () => {
+    const today = new Date('2026-12-18T00:00:00Z')
+    const jobs = (...starts: string[]) => starts.map((startDate) => ({ startDate }))
+
+    it('counts whole years from the earliest start, in any order', () => {
+      expect(yearsOfExperience(jobs('2022-03-01T00:00:00Z', '2019-02-01T00:00:00Z'), today)).toBe(7)
+    })
+
+    it('counts a year only once its anniversary has passed', () => {
+      expect(yearsOfExperience(jobs('2019-12-18T00:00:00Z'), today)).toBe(7)
+      expect(yearsOfExperience(jobs('2019-12-19T00:00:00Z'), today)).toBe(6)
+    })
+
+    it('is 0 without experience', () => {
+      expect(yearsOfExperience([], today)).toBe(0)
     })
   })
 })

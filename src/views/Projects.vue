@@ -6,7 +6,7 @@
 
     <LoadState :loading="loading" :error="error" label="projects" @retry="load">
       <n-grid :x-gap="24" :y-gap="24" :cols="1">
-        <n-grid-item v-for="project in sortedProjects" :key="project.id">
+        <n-grid-item v-for="project in projects" :key="project.id">
           <n-card hoverable class="card-hoverable">
             <n-space vertical :size="16">
               <n-space justify="space-between" align="center">
@@ -43,12 +43,7 @@
               <n-text class="project-description">{{ project.description }}</n-text>
 
               <n-space :size="8" class="project-tags">
-                <n-tag
-                  v-for="tech in project.technologies"
-                  :key="tech.skill"
-                  :type="getCategoryTagType(tech.type)"
-                  size="small"
-                >
+                <n-tag v-for="tech in project.technologies" :key="tech.skill" size="small">
                   {{ tech.skill }}
                 </n-tag>
               </n-space>
@@ -68,12 +63,10 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
 import { NSpace, NDivider, NGrid, NGridItem, NCard, NText, NTag, NButton } from 'naive-ui'
 import LoadState from '../components/shared/LoadState.vue'
 import { usePortfolioContent } from '../composables/usePortfolioContent'
 import { useSeoMeta } from '../composables/useSeoMeta'
-import { getCategoryTagType } from '../constants/skills'
 
 useSeoMeta({
   title: 'Projects',
@@ -82,20 +75,8 @@ useSeoMeta({
   path: '/projects',
 })
 
+// public-api orders them: featured first, then the admin's display order, then newest
 const { data: projects, loading, error, load } = usePortfolioContent('projects').projects
-
-const sortedProjects = computed(() => {
-  const featured = (projects.value ?? []).filter((p) => p.featured)
-  const nonFeatured = (projects.value ?? []).filter((p) => !p.featured)
-
-  const sortByDate = (a, b) => {
-    const dateA = a.startDate || ''
-    const dateB = b.startDate || ''
-    return dateB.localeCompare(dateA)
-  }
-
-  return [...featured.sort(sortByDate), ...nonFeatured.sort(sortByDate)]
-})
 </script>
 
 <style scoped>

@@ -1,0 +1,45 @@
+/* The print layout: an A4 page in the light theme, with the screen's controls left out */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 14mm;
+  }
+
+  /* Every size is in rem, so this scales the type and spacing to print sizes */
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+    font-size: 10pt;
+  }
+
+  body {
+    background: none;
+  }
+
+  .screen-only {
+    display: none !important;
+  }
+
+  /* A panel prints flat; !important beats the component's scoped style */
+  .app-panel {
+    padding: 0 !important;
+    border: none !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* A link whose address the reader of a printed page needs */
+  a[data-print]::after {
+    content: ' (' attr(data-print) ')';
+    font-weight: 400;
+  }
+
+  .keep-together {
+    break-inside: avoid;
+  }
+}

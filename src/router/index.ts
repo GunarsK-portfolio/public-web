@@ -1,11 +1,13 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import Home from '../views/Home.vue'
+import Resume from '../views/Resume.vue'
 
 const routes: RouteRecordRaw[] = [
   {
-    path: '/',
-    name: 'Home',
-    component: Home,
+    // `/` shows the resume until the game takes it; /resume is its canonical URL
+    path: '/resume',
+    alias: '/',
+    name: 'Resume',
+    component: Resume,
   },
   {
     path: '/miniatures',

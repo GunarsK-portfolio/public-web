@@ -11,6 +11,8 @@ body {
   background: var(--page);
   color: var(--ink);
   font: var(--text-md) / var(--leading) var(--font-text);
+  /* Pixelify Sans draws its fi ligature like an A; a font shorthand below resets this, so components use longhands */
+  font-variant-ligatures: no-common-ligatures;
 }
 
 h1,
@@ -109,6 +111,13 @@ a {
 @media (width >= 40rem) {
   .narrow-only {
     display: none !important;
+  }
+
+  /* Two columns side by side, the first the wider; stacked on a phone */
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 0 var(--space-7);
   }
 }
 

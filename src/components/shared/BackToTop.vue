@@ -1,6 +1,11 @@
 <template>
   <Transition name="fade">
-    <AppButton v-show="showButton" class="back-to-top" label="Back to top" @click="scrollToTop">
+    <AppButton
+      v-show="showButton"
+      class="back-to-top screen-only"
+      label="Back to top"
+      @click="scrollToTop"
+    >
       <ArrowUpOutline class="icon" aria-hidden="true" />
     </AppButton>
   </Transition>

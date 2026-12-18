@@ -1,5 +1,5 @@
 <template>
-  <header class="app-header">
+  <header class="app-header screen-only">
     <div class="app-header__bar content-column">
       <RouterLink to="/" class="app-header__name">{{ SITE_NAME }}</RouterLink>
       <nav class="wide-only" aria-label="Main">
@@ -52,6 +52,7 @@ import { SITE_NAME } from '../../composables/useSeoMeta'
 import { useTheme } from '../../composables/useTheme'
 
 const LINKS = [
+  { to: '/resume', label: 'Resume' },
   { to: '/projects', label: 'Projects' },
   { to: '/miniatures', label: 'Miniatures' },
   { to: '/contact', label: 'Contact' },
@@ -77,7 +78,10 @@ const menuOpen = ref(false)
 .app-header__name {
   margin-right: auto;
   color: var(--heading);
-  font: 700 var(--text-lg) / var(--leading-tight) var(--font-ui);
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: var(--leading-tight);
   text-decoration: none;
 }
 
@@ -97,7 +101,7 @@ const menuOpen = ref(false)
   display: flex;
   align-items: center;
   min-height: var(--control-size);
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-2);
   color: var(--ink);
   font-family: var(--font-ui);
   text-decoration: none;

@@ -38,6 +38,11 @@ useRouter().afterEach((to, from, failure) => {
   padding-bottom: calc(var(--control-size) + var(--space-6));
 }
 
+/* Focus lands here on every page change, so a ring would frame the whole page each time */
+.app__main:focus {
+  outline: none;
+}
+
 .skip-link {
   position: absolute;
   top: var(--space-2);

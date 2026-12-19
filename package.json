@@ -25,7 +25,7 @@
     "marked": "^18.4.1",
     "mermaid": "^12.4.1",
     "vue": "^3.5.47",
-    "vue-router": "^5.6.1"
+    "vue-router": "^5.7.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

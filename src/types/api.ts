@@ -20,7 +20,9 @@ interface StorageFile {
 export interface Profile extends Row {
   name: string
   title: string
-  tagline: string
+  bio: string
+  specialty: string
+  interests: string
   email: string
   phone?: string
   location?: string
@@ -28,8 +30,6 @@ export interface Profile extends Row {
   linkedin?: string
   avatarFileId?: number
   avatarFile?: StorageFile
-  resumeFileId?: number
-  resumeFile?: StorageFile
 }
 
 export interface WorkExperience extends Row {
@@ -68,6 +68,7 @@ export interface Skill extends Row {
 
 export interface Project extends Row {
   title: string
+  slug: string
   category?: string
   description: string
   // Markdown
@@ -171,7 +172,7 @@ export interface PortfolioApi {
   getCertifications: () => Promise<Certification[]>
   getSkills: () => Promise<Skill[]>
   getProjects: () => Promise<Project[]>
-  getProjectById: (id: string) => Promise<Project>
+  getProjectBySlug: (slug: string) => Promise<Project>
   getMiniatureThemes: () => Promise<MiniatureTheme[]>
   getMiniatureThemeById: (id: string) => Promise<MiniatureTheme>
   getMiniatureById: (id: string) => Promise<Miniature>

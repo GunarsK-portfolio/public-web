@@ -25,10 +25,10 @@ export const httpApi: PortfolioApi = {
   getCertifications: () => get('/certifications'),
   getSkills: () => get('/skills'),
   getProjects: () => get('/projects'),
-  getProjectById: (id) => get(`/projects/${id}`),
+  getProjectBySlug: (slug) => get(`/projects/${encodeURIComponent(slug)}`),
   getMiniatureThemes: () => get('/miniatures/themes'),
-  getMiniatureThemeById: (id) => get(`/miniatures/themes/${id}`),
-  getMiniatureById: (id) => get(`/miniatures/projects/${id}`),
+  getMiniatureThemeById: (id) => get(`/miniatures/themes/${encodeURIComponent(id)}`),
+  getMiniatureById: (id) => get(`/miniatures/projects/${encodeURIComponent(id)}`),
   sendContactMessage: async (message) => {
     await messageClient.post('/contact', message)
   },

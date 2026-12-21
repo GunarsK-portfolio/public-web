@@ -17,10 +17,10 @@ describe('mockApi', () => {
   })
 
   it.each([
-    ['getProjectById', 'project not found'],
+    ['getProjectBySlug', 'project not found'],
     ['getMiniatureThemeById', 'miniature theme not found'],
     ['getMiniatureById', 'miniature project not found'],
-  ] as const)('%s fails an unknown id with a 404, as public-api does', async (method, error) => {
+  ] as const)('%s fails an unknown key with a 404, as public-api does', async (method, error) => {
     const failure = expect(mockApi[method]('999')).rejects.toMatchObject({
       isAxiosError: true,
       response: { status: 404, data: { error } },
@@ -30,11 +30,17 @@ describe('mockApi', () => {
   })
 
   it('fails an id that is not a number with a 400, as public-api does', async () => {
-    const failure = expect(mockApi.getProjectById('abc')).rejects.toMatchObject({
+    const failure = expect(mockApi.getMiniatureThemeById('abc')).rejects.toMatchObject({
       response: { status: 400, data: { error: 'invalid id' } },
     })
     await vi.runAllTimersAsync()
     await failure
+  })
+
+  it('finds a project by its slug', async () => {
+    const project = await settle(mockApi.getProjectBySlug('portfolio'))
+
+    expect(project.title).toBe('Portfolio Management System')
   })
 
   it('gives a theme its miniatures', async () => {

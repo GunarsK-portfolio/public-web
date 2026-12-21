@@ -68,7 +68,7 @@ const main = async () => {
   // Build dynamic routes
   const dynamicRoutes = [
     ...projects.map((p) => ({
-      path: `/projects/${p.id}`,
+      path: `/projects/${p.slug}`,
       priority: p.featured ? '0.8' : '0.6',
       changefreq: 'monthly',
     })),

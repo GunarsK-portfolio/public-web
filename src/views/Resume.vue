@@ -25,9 +25,11 @@
                 { label: 'Title', value: profile.title },
                 { label: 'Years of experience', value: years },
                 { label: 'Location', value: profile.location },
+                { label: 'Specialty', value: profile.specialty },
+                { label: 'Interests', value: profile.interests },
               ]"
             />
-            <p class="prose resume__bio">{{ profile.tagline }}</p>
+            <p v-if="profile.bio" class="prose resume__bio">{{ profile.bio }}</p>
           </template>
         </LoadState>
 
@@ -70,7 +72,7 @@
                   class="resume__entry keep-together"
                 >
                   <h3>
-                    <RouterLink :to="{ name: 'ProjectDetail', params: { id: project.id } }">
+                    <RouterLink :to="{ name: 'ProjectDetail', params: { slug: project.slug } }">
                       {{ project.title }}
                     </RouterLink>
                   </h3>

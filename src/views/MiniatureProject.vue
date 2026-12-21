@@ -70,7 +70,7 @@ import { formatDate } from '../utils/date'
 import { hasValue } from '../utils/fields'
 import { addSourceToFileUrl } from '../utils/fileUrl'
 
-const { data: miniature, loading, error, load } = useApiItem(api.getMiniatureById)
+const { data: miniature, loading, error, load } = useApiItem('id', api.getMiniatureById)
 
 useSeoMeta({
   title: () => miniature.value?.name,

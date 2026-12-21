@@ -15,7 +15,7 @@ task test:coverage
 
 ## Test Files
 
-22 test files, 100 tests
+22 test files, 101 tests
 
 | File                                        | Tests | Covers                                                      |
 | ------------------------------------------- | ----- | ----------------------------------------------------------- |
@@ -35,7 +35,7 @@ task test:coverage
 | `composables/usePortfolioContent.test.ts`   | 3     | one fetch per part, refetch after a failure, 403            |
 | `composables/useTheme.test.ts`              | 5     | stored choice, system theme, toggle                         |
 | `composables/useToast.test.ts`              | 2     | repeated texts, success timeout                             |
-| `mock/index.test.ts`                        | 6     | 404 and 400 like public-api, themes and miniatures linked   |
+| `mock/index.test.ts`                        | 7     | 404 and 400 like public-api, slugs, themes and miniatures   |
 | `utils/color.test.ts`                       | 3     | hue order, ties, invalid colours                            |
 | `utils/date.test.ts`                        | 12    | formatDate, formatDateRange, yearsOfExperience              |
 | `utils/validation.test.ts`                  | 5     | required, email, minLength, maxLength, emoji length         |

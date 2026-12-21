@@ -48,7 +48,7 @@ export const routes: RouteRecordSingleView[] = [
     meta: { title: 'Projects' },
   },
   {
-    path: '/projects/:id',
+    path: '/projects/:slug',
     name: 'ProjectDetail',
     component: () => import('../views/ProjectDetail.vue'),
     meta: { title: 'Project' },

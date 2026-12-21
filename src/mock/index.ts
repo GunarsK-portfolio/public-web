@@ -33,7 +33,8 @@ export const mockApi: PortfolioApi = {
   getCertifications: () => respond(certifications),
   getSkills: () => respond(skills),
   getProjects: () => respond(projects),
-  getProjectById: async (id) => respond(await findById(projects, id, 'project not found')),
+  getProjectBySlug: async (slug) =>
+    respond(projects.find((p) => p.slug === slug) ?? (await fail(404, 'project not found'))),
   getMiniatureThemes: () => respond(themes),
   getMiniatureThemeById: async (id) => {
     const theme = await findById(themes, id, 'miniature theme not found')

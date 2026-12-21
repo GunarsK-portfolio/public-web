@@ -13,7 +13,9 @@ vi.mock('../services', () => ({
         id: 1,
         name: 'Ada Lovelace',
         title: 'Engineer',
-        tagline: 'Writes programs.',
+        bio: 'Writes programs.',
+        specialty: 'Analytical engines',
+        interests: '',
         email: 'ada@example.com',
         location: 'London',
         github: 'https://github.com/ada',
@@ -46,6 +48,7 @@ vi.mock('../services', () => ({
         {
           id: 1,
           title: 'Portfolio',
+          slug: 'portfolio',
           description: 'This site',
           isOngoing: true,
           featured: true,
@@ -128,7 +131,7 @@ describe('Resume', () => {
     expect(save().disabled).toBe(false)
   })
 
-  it('shows the name, then contact links, then the fields and the bio', async () => {
+  it('shows the name, then contact links, then the filled fields and the bio', async () => {
     const wrapper = await render()
     expect(wrapper.get('h1').text()).toBe('Ada Lovelace')
     expect(wrapper.findAll('.resume__contact a').map((link) => link.text())).toEqual([
@@ -140,6 +143,7 @@ describe('Resume', () => {
       'Title',
       'Years of experience',
       'Location',
+      'Specialty',
     ])
     expect(wrapper.findAll('.resume__fields dd')[1]?.text()).toBe('7')
     expect(wrapper.get('.resume__bio').text()).toBe('Writes programs.')

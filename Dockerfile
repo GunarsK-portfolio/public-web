@@ -21,8 +21,8 @@ ARG VITE_MESSAGE_API_URL
 ARG VITE_USE_MOCK_DATA
 ARG SITEMAP_API_URL
 
-# Generate sitemap from API data
-RUN node scripts/generate-sitemap.js
+# Write the sitemap: the fixed pages, plus the API's when SITEMAP_API_URL answers
+RUN node scripts/generate-sitemap.ts
 
 # Build for production
 RUN npm run build

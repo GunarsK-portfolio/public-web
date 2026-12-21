@@ -109,7 +109,7 @@ task format              # Format code with Prettier
 task format:check        # Check code formatting
 
 # SEO
-task sitemap:generate    # Generate sitemap.xml (requires SITEMAP_API_URL)
+task sitemap:generate    # Generate sitemap.xml (see Sitemap Generation)
 
 # Security
 task security:audit      # Run npm security audit (prod deps, high/critical only)
@@ -212,20 +212,20 @@ script reads its URL.
 
 ### Sitemap Generation
 
-The Docker build regenerates `public/sitemap.xml` from the public API at the
-absolute `SITEMAP_API_URL` build arg. The release build fetches from the prod
-API. CI and Compose builds leave it unset and skip, as does any build whose API
-is unreachable, so the image ships whatever `public/sitemap.xml` the working
-copy holds. The file is gitignored, so a clean checkout, CI included, ships no
-sitemap. Generate it against a running API before building an image that needs
-one:
+The Docker build writes `public/sitemap.xml`, which is gitignored. It always
+lists the fixed pages, `FIXED_PAGES` in `scripts/sitemap.ts`.
+
+With the absolute `SITEMAP_API_URL` build arg it adds each project, miniature
+theme and miniature the public API lists, with its last change as `lastmod`.
+The release build reads the prod API; CI and Compose builds leave the arg
+unset. When the API fails, the file keeps the fixed pages and the build log
+says so.
+
+To write it outside Docker:
 
 ```bash
 SITEMAP_API_URL=http://localhost:8082/api/v1 task sitemap:generate
 ```
-
-The sitemap includes all static routes plus dynamic routes for projects, miniature
-themes, and individual miniatures.
 
 ## Theme System
 

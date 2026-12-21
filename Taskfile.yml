@@ -1,7 +1,5 @@
 version: '3'
 
-dotenv: ['.env']
-
 tasks:
   # Top-level tasks
   install:
@@ -15,9 +13,9 @@ tasks:
       - npm run build
 
   sitemap:generate:
-    desc: Generate sitemap.xml from API (requires SITEMAP_API_URL env var)
+    desc: Generate sitemap.xml (the fixed pages, plus the API's pages with SITEMAP_API_URL set)
     cmds:
-      - node scripts/generate-sitemap.js
+      - node scripts/generate-sitemap.ts
 
   preview:
     desc: Preview production build

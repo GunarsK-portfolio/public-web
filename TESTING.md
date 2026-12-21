@@ -3,7 +3,8 @@
 ## Overview
 
 The public-web uses Vitest with Vue Test Utils and jsdom for unit testing its
-components, composables, utilities and views.
+components, composables, utilities, views and build scripts. Tests never read
+`.env`, as CI has none.
 
 ## Quick Commands
 
@@ -15,7 +16,7 @@ task test:coverage
 
 ## Test Files
 
-22 test files, 101 tests
+23 test files, 103 tests. Every path is under `src/` except the last.
 
 | File                                        | Tests | Covers                                                      |
 | ------------------------------------------- | ----- | ----------------------------------------------------------- |
@@ -41,6 +42,7 @@ task test:coverage
 | `utils/validation.test.ts`                  | 5     | required, email, minLength, maxLength, emoji length         |
 | `views/Contact.test.ts`                     | 2     | field errors, sending with the honeypot empty               |
 | `views/Resume.test.ts`                      | 3     | shown once loaded, PDF button, links and fields, order      |
+| `scripts/sitemap.test.ts`                   | 2     | valid XML, fixed pages always, API pages with their dates   |
 
 ## Key Testing Patterns
 

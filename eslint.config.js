@@ -36,11 +36,5 @@ export default withVueTs(
       '@typescript-eslint/unbound-method': 'off',
     },
   },
-  {
-    files: ['scripts/**/*.js'],
-    languageOptions: {
-      globals: globals.node,
-    },
-  },
   prettierConfig
 )

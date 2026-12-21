@@ -44,7 +44,7 @@ if (apiUrl) {
   try {
     apiPages = await fetchApiPages(apiUrl)
   } catch (error) {
-    console.warn(`The API at ${apiUrl} failed:`, error)
+    console.warn('The API at %s failed:', apiUrl, error)
   }
 } else {
   console.log('SITEMAP_API_URL is not set')

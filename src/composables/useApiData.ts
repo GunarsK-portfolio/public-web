@@ -132,8 +132,8 @@ export const useApiData = <T>(fetcher: () => Promise<T>, options: { item?: boole
   return { ...state, load }
 }
 
-// The one item the route's param names; it is read once, so a retry still running after the visitor leaves never fetches the next page's
-export const useApiItem = <T>(param: string, fetchItem: (key: string) => Promise<T>) => {
-  const key = String(useRoute().params[param])
-  return useApiData(() => fetchItem(key), { item: true })
+// The one item the route's id names; the id is read once, so a retry still running after the visitor leaves never fetches the next page's
+export const useApiItem = <T>(fetchById: (id: string) => Promise<T>) => {
+  const id = String(useRoute().params.id)
+  return useApiData(() => fetchById(id), { item: true })
 }

@@ -23,9 +23,8 @@ export const profile = {
   id: 1,
   name: 'John Doe',
   title: 'Full Stack Developer & Miniature Painter',
-  bio: 'Passionate software engineer with expertise in modern web technologies and a creative hobby of miniature painting. I build scalable applications and bring tiny worlds to life.',
-  specialty: 'Go microservices and Vue front ends',
-  interests: 'Miniature painting, fantasy novels and tabletop games',
+  tagline:
+    'Passionate software engineer with expertise in modern web technologies and a creative hobby of miniature painting. I build scalable applications and bring tiny worlds to life.',
   email: 'john.doe@example.com',
   phone: '+1 (555) 123-4567',
   location: 'San Francisco, CA, USA',
@@ -206,7 +205,6 @@ const ARCHITECTURE = [
 export const projects = rows<Project>([
   {
     title: 'Portfolio Management System',
-    slug: 'portfolio',
     category: 'Web Application',
     description: 'Full-stack portfolio management system with admin dashboard and public website',
     longDescription: `A comprehensive portfolio management system built with microservices architecture. Features separate admin and public interfaces, cloud-native deployment, and modern CI/CD practices.\n\n${ARCHITECTURE}`,
@@ -240,7 +238,6 @@ export const projects = rows<Project>([
   },
   {
     title: 'E-Commerce Platform',
-    slug: 'e-commerce-platform',
     category: 'Web Application',
     description: 'Scalable e-commerce platform with payment integration and inventory management',
     longDescription:
@@ -275,7 +272,6 @@ export const projects = rows<Project>([
   },
   {
     title: 'Task Management CLI Tool',
-    slug: 'task-management-cli-tool',
     category: 'CLI Tool',
     description: 'Command-line task management tool with Git-like interface',
     longDescription:
@@ -305,7 +301,6 @@ export const projects = rows<Project>([
   },
   {
     title: 'API Gateway Service',
-    slug: 'api-gateway-service',
     category: 'Microservice',
     description: 'High-performance API gateway with rate limiting and authentication',
     longDescription:

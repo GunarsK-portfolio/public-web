@@ -5,7 +5,7 @@
       <ul class="card-grid">
         <li v-for="project in projects" :key="project.id">
           <LinkCard
-            :to="{ name: 'ProjectDetail', params: { slug: project.slug } }"
+            :to="{ name: 'ProjectDetail', params: { id: project.id } }"
             :title="project.title"
           >
             <p class="prose">{{ project.description }}</p>

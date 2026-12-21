@@ -9,7 +9,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ replace }),
   useRoute: () => ({
     path: '/projects/a%20b',
-    params: { slug: 'a b' },
+    params: { id: 'a b' },
     query: { a: '1' },
     hash: '#top',
   }),
@@ -91,12 +91,12 @@ describe('createApiData', () => {
 })
 
 describe('useApiItem', () => {
-  it("fetches the item the route's param names and opens the 404 page when it is missing", async () => {
-    const fetchItem = vi.fn().mockRejectedValue(httpError(404))
-    const state = useApiItem('slug', fetchItem)
+  it("fetches the route's id and opens the 404 page when it is missing", async () => {
+    const fetchById = vi.fn().mockRejectedValue(httpError(404))
+    const state = useApiItem(fetchById)
     await state.load()
 
-    expect(fetchItem).toHaveBeenCalledWith('a b')
+    expect(fetchById).toHaveBeenCalledWith('a b')
     expect(replace).toHaveBeenCalledWith(expect.objectContaining({ name: 'NotFound' }))
   })
 })

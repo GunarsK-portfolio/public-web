@@ -77,7 +77,7 @@ import { addSourceToFileUrl } from '../utils/fileUrl'
 import { formatDateRange } from '../utils/date'
 import { hasValue } from '../utils/fields'
 
-const { data: project, loading, error, load } = useApiItem('slug', api.getProjectBySlug)
+const { data: project, loading, error, load } = useApiItem(api.getProjectById)
 
 const imageUrl = computed(() => addSourceToFileUrl(project.value?.imageFile?.url))
 

@@ -183,7 +183,7 @@ Set `VITE_USE_MOCK_DATA=false` to connect to the public-api service.
 - `GET /certifications` - Certifications
 - `GET /skills` - Skills list
 - `GET /projects` - All projects
-- `GET /projects/:slug` - Project details
+- `GET /projects/:id` - Project details
 - `GET /miniatures/themes` - Miniature themes with grouped items
 - `GET /miniatures/themes/:id` - Theme details with its miniature projects
 - `GET /miniatures/projects/:id` - Miniature project details

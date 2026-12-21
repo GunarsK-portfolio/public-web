@@ -40,7 +40,7 @@ import { useApiItem } from '../composables/useApiData'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { addSourceToFileUrl } from '../utils/fileUrl'
 
-const { data: theme, loading, error, load } = useApiItem('id', api.getMiniatureThemeById)
+const { data: theme, loading, error, load } = useApiItem(api.getMiniatureThemeById)
 
 useSeoMeta({
   title: () => theme.value?.name,

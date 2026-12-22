@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { openPlainVersion } from './plainVersion'
+import { recoverFailedLoads } from './recovery'
 import { routes } from './routes'
 
 const router = createRouter({
@@ -8,6 +8,6 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach(openPlainVersion)
+recoverFailedLoads(router)
 
 export default router

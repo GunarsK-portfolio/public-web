@@ -1,14 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { blankRouter } from '../__tests__/router'
 
 type SystemListener = (event: { matches: boolean }) => void
 
 const html = document.documentElement
 
 // Both scripts keep module state, so each test loads them fresh
-const runThemeScript = async (stored: string | null, path = '/resume', game?: string) => {
+const runThemeScript = async (
+  stored: string | null,
+  { path = '/resume', plain = false, referrer = '', type = 'navigate' } = {}
+) => {
   window.history.replaceState(null, '', path)
+  vi.spyOn(document, 'referrer', 'get').mockReturnValue(referrer)
+  vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+    { type } as PerformanceNavigationTiming,
+  ])
   vi.mocked(localStorage.getItem).mockImplementation((key) =>
-    key === 'game' ? (game ?? null) : stored
+    key === 'game' ? JSON.stringify({ cls: 'wizard', plain }) : stored
   )
   vi.resetModules()
   // @ts-expect-error public/ holds the plain script the page loads, which has no types
@@ -37,6 +45,10 @@ beforeEach(() => {
 })
 
 describe('public/theme.js', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('applies a stored theme', async () => {
     await runThemeScript('dark')
     expect(html.dataset.theme).toBe('dark')
@@ -48,13 +60,29 @@ describe('public/theme.js', () => {
   })
 
   it("applies dark on the game's page whatever is stored", async () => {
-    await runThemeScript('light', '/')
+    await runThemeScript('light', { path: '/' })
     expect(html.dataset.theme).toBe('dark')
+    expect(window.location.pathname).toBe('/')
   })
 
-  it('keeps the stored theme on / for a visitor who is sent on to the plain version', async () => {
-    await runThemeScript('light', '/', JSON.stringify({ cls: 'wizard', plain: true }))
-    expect(html.dataset.theme).toBe('light')
+  it.each(['', 'https://www.linkedin.com/'])(
+    'opens the plain version in its own theme for who chose it, coming from "%s"',
+    async (referrer) => {
+      await runThemeScript('light', { path: '/', plain: true, referrer })
+      expect(blankRouter().resolve(window.location.pathname).name).toBe('Resume')
+      expect(html.dataset.theme).toBe('light')
+    }
+  )
+
+  it.each([
+    { how: 'a link of our own', referrer: `${window.location.origin}/resume` },
+    { how: 'a reload', type: 'reload' },
+    { how: 'the back button', type: 'back_forward' },
+    { how: 'a test run', path: '/?seed=1' },
+  ])('leads to the dark game all the same by $how', async ({ path = '/', referrer, type }) => {
+    await runThemeScript('light', { path, plain: true, referrer, type })
+    expect(window.location.pathname).toBe('/')
+    expect(html.dataset.theme).toBe('dark')
   })
 })
 

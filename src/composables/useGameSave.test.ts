@@ -31,4 +31,15 @@ describe('useGameSave', () => {
     expect(save.value).toEqual({ cls: 'fighter', plain: true })
     expect(localStorage.setItem).toHaveBeenCalledWith('game', '{"cls":"fighter","plain":true}')
   })
+
+  it('keeps earlier changes where nothing can be stored', async () => {
+    const { save, updateSave } = await loadSave(null)
+    vi.mocked(localStorage.setItem).mockImplementationOnce(() => {
+      throw new Error('full')
+    })
+    updateSave({ cls: 'fighter' })
+    updateSave({ plain: true })
+    expect(save.value).toEqual({ cls: 'fighter', plain: true })
+    expect(localStorage.setItem).toHaveBeenLastCalledWith('game', '{"cls":"fighter","plain":true}')
+  })
 })

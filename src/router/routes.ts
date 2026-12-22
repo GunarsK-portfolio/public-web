@@ -10,6 +10,7 @@ declare module 'vue-router' {
 
 export const routes: RouteRecordSingleView[] = [
   {
+    // public/theme.js opens /resume instead for whoever chose the plain version
     path: '/',
     name: 'Play',
     component: () => import('../views/Play.vue'),

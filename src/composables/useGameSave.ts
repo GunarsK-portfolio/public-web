@@ -24,10 +24,13 @@ const read = (): GameSave => {
 
 const save = ref(read())
 
+// Where storing fails, the page's own save is the newest
+let isStored = true
+
 // Read again first, so another tab's change is kept
 const updateSave = (change: Partial<GameSave>) => {
-  save.value = { ...read(), ...change }
-  store(STORAGE_KEY, JSON.stringify(save.value))
+  save.value = { ...(isStored ? read() : save.value), ...change }
+  isStored = store(STORAGE_KEY, JSON.stringify(save.value))
 }
 
 // What the game remembers of a visitor

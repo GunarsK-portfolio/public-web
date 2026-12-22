@@ -1,7 +1,7 @@
 <template>
   <dl v-if="shown.length" class="app-fields">
     <div v-for="field in shown" :key="field.label">
-      <dt>{{ field.label }}</dt>
+      <dt class="small-text">{{ field.label }}</dt>
       <dd>{{ field.value }}</dd>
     </div>
   </dl>
@@ -29,11 +29,6 @@ const shown = computed(() => props.fields.filter(hasValue))
   padding: var(--space-2) var(--space-3);
   border: var(--border-line);
   border-radius: var(--radius);
-}
-
-.app-fields dt {
-  color: var(--dim);
-  font-size: var(--text-sm);
 }
 
 .app-fields dd {

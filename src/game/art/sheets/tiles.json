@@ -1,0 +1,48 @@
+{
+  "fw": 48,
+  "fh": 84,
+  "cols": 83,
+  "perPage": 83,
+  "pages": 1,
+  "ax": 24,
+  "ay": 72,
+  "index": {
+    "crypt": {
+      "wall": { "tall": [0, 3], "low": [3, 2] },
+      "floor": {
+        "stone": [5, 4],
+        "wood": [9, 2],
+        "marble": [11, 1],
+        "carpet": [12, 1],
+        "scorch": [13, 2]
+      }
+    },
+    "castle": {
+      "wall": { "tall": [15, 3], "low": [18, 2] },
+      "floor": {
+        "flag": [20, 3],
+        "wood": [23, 2],
+        "marble": [25, 1],
+        "carpet": [26, 1],
+        "scorch": [27, 2],
+        "grass": [29, 3]
+      }
+    },
+    "mines": {
+      "wall": { "tall": [32, 3], "low": [35, 2] },
+      "floor": { "rockf": [37, 3], "dirt": [40, 3], "plank": [43, 2] }
+    },
+    "forest": {
+      "wall": { "tall": [45, 3], "low": [48, 2] },
+      "floor": { "grass": [50, 4], "dirt": [54, 3], "ash": [57, 2] }
+    },
+    "city": {
+      "wall": { "tall": [59, 3], "low": [62, 2] },
+      "floor": { "cobble": [64, 4], "flag": [68, 3], "marble": [71, 1] }
+    },
+    "swamp": {
+      "wall": { "flat": [72, 3] },
+      "floor": { "mud": [75, 4], "plank": [79, 2], "ash": [81, 2] }
+    }
+  }
+}

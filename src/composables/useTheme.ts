@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { readStored, store } from '../utils/storage'
 
 type Theme = 'light' | 'dark'
 
@@ -12,18 +13,35 @@ systemQuery.addEventListener('change', (event) => {
   systemDark.value = event.matches
 })
 
-// public/theme.js sets a stored choice before the first paint; without one the CSS follows the system
-const applied = document.documentElement.dataset.theme
-const choice = ref<Theme | null>(isTheme(applied) ? applied : null)
+// From the storage, not data-theme: public/theme.js sets that to dark on the game's page whatever the choice
+const stored = readStored(STORAGE_KEY)
+const choice = ref<Theme | null>(isTheme(stored) ? stored : null)
+const alwaysDark = ref(false)
 
-const theme = computed<Theme>(() => choice.value ?? (systemDark.value ? 'dark' : 'light'))
+const theme = computed<Theme>(() => {
+  if (alwaysDark.value) return 'dark'
+  return choice.value ?? (systemDark.value ? 'dark' : 'light')
+})
+
+// Without a choice the CSS follows the system
+const apply = () => {
+  const { dataset } = document.documentElement
+  const applied = alwaysDark.value ? 'dark' : choice.value
+  if (applied) dataset.theme = applied
+  else delete dataset.theme
+}
+
+// For the game's page; the visitor's choice waits until it is left
+const setAlwaysDark = (value: boolean) => {
+  alwaysDark.value = value
+  apply()
+}
 
 const toggleTheme = () => {
   const next = theme.value === 'dark' ? 'light' : 'dark'
   choice.value = next
-  document.documentElement.dataset.theme = next
-  // Last: it throws where the browser blocks site data, and the page should switch anyway
-  localStorage.setItem(STORAGE_KEY, next)
+  apply()
+  store(STORAGE_KEY, next)
 }
 
-export const useTheme = () => ({ theme, toggleTheme })
+export const useTheme = () => ({ theme, toggleTheme, setAlwaysDark })

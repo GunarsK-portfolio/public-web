@@ -49,7 +49,7 @@
                   class="resume__entry keep-together"
                 >
                   <h3>{{ job.position }}</h3>
-                  <p class="resume__meta">
+                  <p class="small-text">
                     {{ job.company }},
                     {{ formatDateRange(job.startDate, job.endDate, job.isCurrent) }}
                   </p>
@@ -77,7 +77,7 @@
                     </RouterLink>
                   </h3>
                   <p class="prose">{{ project.description }}</p>
-                  <p v-if="project.technologies?.length" class="resume__meta">
+                  <p v-if="project.technologies?.length" class="small-text">
                     {{ project.technologies.map((tech) => tech.skill).join(', ') }}
                   </p>
                 </div>
@@ -122,7 +122,7 @@
                     }}</ExternalLink>
                     <template v-else>{{ cert.name }}</template>
                   </h3>
-                  <p class="resume__meta">{{ cert.issuer }}, {{ formatDate(cert.issueDate) }}</p>
+                  <p class="small-text">{{ cert.issuer }}, {{ formatDate(cert.issueDate) }}</p>
                 </div>
               </LoadState>
             </section>
@@ -228,11 +228,6 @@ const print = () => window.print()
 
 .resume__entry p {
   margin-top: var(--space-1);
-}
-
-.resume__meta {
-  color: var(--dim);
-  font-size: var(--text-sm);
 }
 
 .resume__skills div {

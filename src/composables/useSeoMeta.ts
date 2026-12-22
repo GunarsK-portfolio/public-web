@@ -18,7 +18,7 @@ export const useSeoMeta = ({ title, description, image, noindex = false }: SeoOp
   const route = useRoute()
   const router = useRouter()
 
-  // The route's own path, so the / alias names /resume
+  // The route's own path, so /resume/ names /resume
   const path = route.name
     ? router.resolve({ name: route.name, params: route.params }).path
     : route.path

@@ -1,21 +1,32 @@
 <template>
   <div class="app">
-    <a class="skip-link screen-only" href="#main" @click.prevent="focusMain()">Skip to content</a>
-    <AppHeader />
+    <template v-if="!isGame">
+      <a class="skip-link screen-only" href="#main" @click.prevent="focusMain()">
+        Skip to content
+      </a>
+      <AppHeader />
+    </template>
     <AppToasts />
-    <main id="main" class="app__main content-column">
+    <main id="main" class="app__main" :class="{ 'app__main--page content-column': !isGame }">
       <RouterView />
     </main>
-    <BackToTop />
+    <BackToTop v-if="!isGame" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { RouterView, START_LOCATION, useRouter } from 'vue-router'
+import { computed, watch } from 'vue'
+import { RouterView, START_LOCATION, useRoute, useRouter } from 'vue-router'
 import AppHeader from './components/shared/AppHeader.vue'
 import AppToasts from './components/shared/AppToasts.vue'
 import BackToTop from './components/shared/BackToTop.vue'
+import { useTheme } from './composables/useTheme'
 import { focusMain } from './utils/focus'
+
+// The game fills the window and is always dark
+const route = useRoute()
+const isGame = computed(() => route.name === 'Play')
+watch(isGame, useTheme().setAlwaysDark, { immediate: true })
 
 // A new page starts reading at its content, not at the header
 useRouter().afterEach((to, from, failure) => {
@@ -34,6 +45,9 @@ useRouter().afterEach((to, from, failure) => {
 /* Fills the window, so content arriving under the spinner moves nothing below it */
 .app__main {
   flex: 1;
+}
+
+.app__main--page {
   /* Room for the last content to scroll clear of the back-to-top button */
   padding-bottom: calc(var(--control-size) + var(--space-6));
 }

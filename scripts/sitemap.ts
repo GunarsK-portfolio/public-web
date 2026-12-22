@@ -7,7 +7,7 @@ export interface SitemapPage {
 }
 
 // The pages that exist whatever the API holds
-export const FIXED_PAGES = ['/resume', '/projects', '/miniatures', '/contact']
+export const FIXED_PAGES = ['/', '/resume', '/projects', '/miniatures', '/contact']
 
 const urlElement = ({ path, lastmod }: SitemapPage): string =>
   [

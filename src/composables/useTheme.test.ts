@@ -5,16 +5,22 @@ type SystemListener = (event: { matches: boolean }) => void
 const html = document.documentElement
 
 // Both scripts keep module state, so each test loads them fresh
-const runThemeScript = async (stored: string | null) => {
-  vi.mocked(localStorage.getItem).mockReturnValue(stored)
+const runThemeScript = async (stored: string | null, path = '/resume', game?: string) => {
+  window.history.replaceState(null, '', path)
+  vi.mocked(localStorage.getItem).mockImplementation((key) =>
+    key === 'game' ? (game ?? null) : stored
+  )
   vi.resetModules()
   // @ts-expect-error public/ holds the plain script the page loads, which has no types
   await import('../../public/theme.js')
 }
 
-const loadTheme = async ({ applied = '', systemDark = false } = {}) => {
+const loadTheme = async ({
+  stored = null,
+  systemDark = false,
+}: { stored?: string | null; systemDark?: boolean } = {}) => {
   let onSystemChange: SystemListener | undefined
-  if (applied) html.dataset.theme = applied
+  vi.mocked(localStorage.getItem).mockReturnValue(stored)
   vi.mocked(window.matchMedia).mockReturnValue({
     matches: systemDark,
     addEventListener: (_type: string, listener: SystemListener) => {
@@ -40,11 +46,21 @@ describe('public/theme.js', () => {
     await runThemeScript('invalid')
     expect(html.dataset.theme).toBeUndefined()
   })
+
+  it("applies dark on the game's page whatever is stored", async () => {
+    await runThemeScript('light', '/')
+    expect(html.dataset.theme).toBe('dark')
+  })
+
+  it('keeps the stored theme on / for a visitor who is sent on to the plain version', async () => {
+    await runThemeScript('light', '/', JSON.stringify({ cls: 'wizard', plain: true }))
+    expect(html.dataset.theme).toBe('light')
+  })
 })
 
 describe('useTheme', () => {
-  it('keeps the applied choice over the system', async () => {
-    const { theme } = await loadTheme({ applied: 'light', systemDark: true })
+  it('keeps the stored choice over the system', async () => {
+    const { theme } = await loadTheme({ stored: 'light', systemDark: true })
     expect(theme.value).toBe('light')
   })
 
@@ -55,6 +71,14 @@ describe('useTheme', () => {
     expect(theme.value).toBe('light')
   })
 
+  it('follows the system where the storage is blocked', async () => {
+    vi.mocked(localStorage.getItem).mockImplementationOnce(() => {
+      throw new Error('blocked')
+    })
+    const { theme } = await loadTheme({ stored: 'light', systemDark: true })
+    expect(theme.value).toBe('dark')
+  })
+
   it('toggles, stores and applies the choice', async () => {
     const { theme, toggleTheme } = await loadTheme()
     toggleTheme()
@@ -62,4 +86,22 @@ describe('useTheme', () => {
     expect(localStorage.setItem).toHaveBeenCalledWith('theme', 'dark')
     expect(html.dataset.theme).toBe('dark')
   })
+
+  it.each([
+    { stored: 'light', after: 'light' },
+    { stored: null, after: undefined },
+  ])(
+    'is dark while the game is open, then goes back to the choice $stored',
+    async ({ stored, after }) => {
+      const { theme, setAlwaysDark } = await loadTheme({ stored })
+      setAlwaysDark(true)
+      expect(theme.value).toBe('dark')
+      expect(html.dataset.theme).toBe('dark')
+
+      setAlwaysDark(false)
+      expect(theme.value).toBe('light')
+      expect(html.dataset.theme).toBe(after)
+      expect(localStorage.setItem).not.toHaveBeenCalled()
+    }
+  )
 })

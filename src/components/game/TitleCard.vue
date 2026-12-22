@@ -1,0 +1,134 @@
+<template>
+  <div class="title-card">
+    <div class="title-card__part title-card__name">
+      <h1>{{ SITE.name }}</h1>
+      <p class="heading title-card__role">{{ SITE.role }}</p>
+      <p>My portfolio is a different place on every visit. Go in and read what it holds.</p>
+    </div>
+
+    <div class="title-card__part">
+      <p v-if="failed" role="alert">This browser could not start the game.</p>
+      <template v-else>
+        <ChoiceGroup v-model="cls" label="Class" :options="classes" class="title-card__classes" />
+        <AppButton variant="main" :loading="!ready" @click="emit('enter')">
+          {{ enterText }}
+        </AppButton>
+        <ul class="inline-list title-card__keys small-text mouse-only">
+          <li><kbd>Click</kbd> walk or read</li>
+          <li><kbd>W A S D</kbd> walk</li>
+          <li><kbd>E</kbd> read</li>
+        </ul>
+        <p class="small-text touch-only">Tap to walk or read</p>
+      </template>
+
+      <SiteLinks class="title-card__links" />
+      <p class="small-text">
+        Every sprite is a 3D model turned into pixels. Spells and monsters adapted from D&amp;D.
+      </p>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import AppButton from '../shared/AppButton.vue'
+import ChoiceGroup from '../shared/ChoiceGroup.vue'
+import SiteLinks from '../shared/SiteLinks.vue'
+import { CLASSES } from '../../game/rules/classes'
+import type { HeroClass } from '../../game/types'
+import { SITE } from '../../site'
+
+const props = defineProps<{
+  // How much of the art has loaded, from 0 to 1
+  progress: number
+  ready: boolean
+  failed: boolean
+}>()
+
+const cls = defineModel<HeroClass>('cls', { required: true })
+
+const emit = defineEmits<{ enter: [] }>()
+
+const classes = Object.entries(CLASSES).map(([value, { name, blurb }]) => ({
+  value: value as HeroClass,
+  name,
+  text: blurb,
+}))
+
+// The engine comes first and tells no progress
+const enterText = computed(() => {
+  if (props.ready) return 'Enter'
+  return props.progress ? `Loading ${Math.round(props.progress * 100)}%` : 'Loading'
+})
+</script>
+
+<style scoped>
+/* Darker towards the edges, open in the middle, where the hero stands */
+.title-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 21dvh;
+  min-height: 100dvh;
+  padding: 0 var(--gutter) var(--space-4);
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--page) 10%, transparent),
+    color-mix(in srgb, var(--page) 90%, transparent) 72%
+  );
+  text-align: center;
+}
+
+/* It fades over the game, which already takes the clicks */
+.title-card.fade-leave-active {
+  pointer-events: none;
+}
+
+.title-card__part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.title-card__name {
+  justify-content: flex-end;
+  min-height: 36dvh;
+  /* Clear of the bar at the window's top */
+  padding-top: calc(var(--control-size) + var(--space-5));
+}
+
+/* A dark edge keeps the bare text readable over a flame */
+.title-card__part > :is(h1, p, ul, nav) {
+  text-shadow:
+    0 0 2px var(--page),
+    0 0 4px var(--page),
+    0 0 8px var(--page);
+}
+
+.title-card__role {
+  color: var(--accent);
+}
+
+.title-card__classes {
+  width: min(100%, var(--choices-width));
+}
+
+.title-card__keys {
+  justify-content: center;
+  column-gap: var(--space-5);
+}
+
+/* The links are taller than their text, so the card's gaps stay even */
+.title-card__links {
+  margin-block: calc(-1 * var(--space-2));
+}
+
+.title-card kbd {
+  padding: 0 var(--space-1);
+  border: var(--border-line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+</style>

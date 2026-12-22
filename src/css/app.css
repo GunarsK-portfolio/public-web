@@ -6,6 +6,11 @@
   box-sizing: border-box;
 }
 
+/* Scrolling to a focused link brings its ring into view too */
+html {
+  scroll-padding-block: var(--space-2);
+}
+
 body {
   margin: 0;
   background: var(--page);
@@ -116,6 +121,12 @@ a {
   white-space: pre-line;
 }
 
+/* Text beside what matters more */
+.small-text {
+  color: var(--dim);
+  font-size: var(--text-sm);
+}
+
 /* Cards as many to a row as fit, each at least --card-width wide */
 .card-grid {
   display: grid;
@@ -180,13 +191,13 @@ a {
 }
 
 /* Shown only below or only from the width the header's links fit in; !important beats a component's own display */
-@media (width < 45rem) {
+@media (width < 53rem) {
   .wide-only {
     display: none !important;
   }
 }
 
-@media (width >= 45rem) {
+@media (width >= 53rem) {
   .narrow-only {
     display: none !important;
   }
@@ -208,6 +219,30 @@ a {
     gap: 0 var(--space-7);
     align-items: start;
   }
+}
+
+/* For the device in hand: a mouse, or a finger */
+@media (pointer: coarse) {
+  .mouse-only {
+    display: none !important;
+  }
+}
+
+@media not (pointer: coarse) {
+  .touch-only {
+    display: none !important;
+  }
+}
+
+/* <Transition name="fade"> */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 
 /* Hidden on screen, still read by screen readers */

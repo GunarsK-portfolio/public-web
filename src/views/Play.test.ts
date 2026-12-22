@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { routerAt } from '../__tests__/router'
 import { useGameSave } from '../composables/useGameSave'
 import type { GameEvents, GameHandle, GameOptions } from '../game/types'
+import { reloadForMissingChunk } from '../utils/missingChunk'
 import Play from './Play.vue'
 
 const handle = { start: vi.fn(), setClass: vi.fn(), destroy: vi.fn() }
@@ -11,6 +12,8 @@ const createGame = vi.fn<(parent: HTMLElement, options: GameOptions) => GameHand
 vi.mock('../game', () => ({
   createGame: (parent: HTMLElement, options: GameOptions) => createGame(parent, options),
 }))
+
+vi.mock('../utils/missingChunk', () => ({ reloadForMissingChunk: vi.fn(() => false) }))
 
 const { save, updateSave } = useGameSave()
 
@@ -134,5 +137,39 @@ describe('Play', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('900 ms, 60 fps')
     wrapper.unmount()
+  })
+
+  describe('when the engine does not load', () => {
+    const wanted = vi.mocked(reloadForMissingChunk)
+
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.doMock('../game', () => {
+        throw new Error('Failed to fetch game.js')
+      })
+      vi.resetModules()
+    })
+
+    it('reloads the page for it, or says so where that does not help', async () => {
+      wanted.mockReturnValueOnce(true)
+      const reloading = await render()
+      await vi.waitFor(() => expect(wanted).toHaveBeenCalledTimes(1))
+      await flushPromises()
+      expect(reloading.find('[role="alert"]').exists()).toBe(false)
+      reloading.unmount()
+
+      vi.resetModules()
+      const wrapper = await render()
+      await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+      wrapper.unmount()
+    })
+
+    it('leaves alone a visitor who has left', async () => {
+      const wrapper = await render()
+      wrapper.unmount()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(wanted).not.toHaveBeenCalled()
+      expect(console.error).not.toHaveBeenCalled()
+    })
   })
 })

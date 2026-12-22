@@ -2,6 +2,7 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import type { Mermaid } from 'mermaid'
 import { useTheme } from '../composables/useTheme'
+import { reloadForMissingChunk } from './missingChunk'
 
 // Custom renderer for code and mermaid blocks
 const renderer = new marked.Renderer()
@@ -53,7 +54,10 @@ const draw = async (root: HTMLElement) => {
   if (!diagrams.length) return
 
   try {
-    const mermaid = await loadMermaid()
+    const mermaid = await loadMermaid().catch((error: Error) => {
+      if (root.isConnected) reloadForMissingChunk(error)
+      throw error
+    })
     // The visitor may have left the page while mermaid loaded
     if (!root.isConnected) return
     for (const diagram of diagrams) {

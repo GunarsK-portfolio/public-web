@@ -36,6 +36,7 @@ import { randomSeed } from '../game/run'
 import type { GameHandle, GameStats } from '../game/types'
 import { SITE } from '../site'
 import { returnFocus } from '../utils/focus'
+import { reloadForMissingChunk } from '../utils/missingChunk'
 import { prefersReducedMotion } from '../utils/motion'
 
 useSeoMeta({ title: SITE.role })
@@ -73,10 +74,16 @@ const fail = (error: unknown) => {
 // The card paints first; the engine is by far the page's largest file
 const painted = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
 
+// Nothing while the page reloads for it, or once the visitor has left
+const loadEngine = () =>
+  import('../game').catch((error: Error) => {
+    if (!stage.value || reloadForMissingChunk(error)) return undefined
+    throw error
+  })
+
 const load = async () => {
   await painted()
-  const engine = await import('../game')
-  // No engine: its file is gone and the page is about to reload. No stage: the visitor has left
+  const engine = await loadEngine()
   if (!engine || !stage.value) return
   game = engine.createGame(stage.value, {
     cls: cls.value,

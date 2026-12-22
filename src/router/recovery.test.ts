@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import type { Router } from 'vue-router'
 import { blankRouter } from '../__tests__/router'
@@ -8,17 +8,14 @@ import { recoverFailedLoads } from './recovery'
 const { toasts } = useToast()
 const reload = vi.fn()
 
-// What Vite's import() does when the file is gone
-const loadMissing = (file: string) => {
-  const payload = new Error(`Failed to fetch ${file}`)
-  const event = Object.assign(new Event('vite:preloadError', { cancelable: true }), { payload })
-  window.dispatchEvent(event)
-  return event.defaultPrevented ? Promise.resolve() : Promise.reject(payload)
-}
-
-const breakPage = (router: Router, name: 'Play' | 'Projects') => {
+// The page's file does not load, at once or when the test says so
+const breakPage = (router: Router, name: 'Play' | 'Projects', when = Promise.resolve()) => {
   const { path } = router.resolve({ name })
-  router.addRoute({ name, path, component: () => loadMissing(`${name}.js`) as Promise<never> })
+  const component = async () => {
+    await when
+    throw new Error(`Failed to fetch ${name}.js`)
+  }
+  router.addRoute({ name, path, component })
 }
 
 // The memory history leaves the window's address alone, so the test moves it as the browser would
@@ -36,16 +33,11 @@ const createRouter = () => {
 }
 
 describe('recoverFailedLoads', () => {
-  const listen = vi.spyOn(window, 'addEventListener')
-
   beforeEach(() => {
     sessionStorage.clear()
     toasts.value = []
     window.history.replaceState(null, '', '/')
     vi.spyOn(console, 'error').mockImplementation(() => {})
-  })
-  afterEach(() => {
-    for (const [type, listener] of listen.mock.calls) window.removeEventListener(type, listener)
   })
 
   it('reloads on the page the visitor was going to, once', async () => {
@@ -62,48 +54,37 @@ describe('recoverFailedLoads', () => {
     await open(router, '/projects')
     expect(reload).toHaveBeenCalledTimes(1)
     expect(window.location.pathname).toBe('/contact')
+    expect(router.currentRoute.value.name).toBe('Contact')
     expect(toasts.value).toMatchObject([
       { kind: 'error', text: 'The page did not load. Try again.' },
     ])
   })
 
-  it('reloads the open page when the missing file is not a page', async () => {
+  it('leaves alone a visitor who has gone to another page since', async () => {
     const router = createRouter()
-    breakPage(router, 'Projects')
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValueOnce(false)
+    let fail = () => {}
+    breakPage(router, 'Projects', new Promise((resolve) => (fail = resolve)))
+    const late = open(router, '/projects')
+    await flushPromises()
     await open(router, '/contact')
-    await open(router, '/projects')
-    expect(reload).not.toHaveBeenCalled()
 
-    await loadMissing('diagram.js')
-    expect(reload).toHaveBeenCalledTimes(1)
+    fail()
+    await late
+    expect(reload).not.toHaveBeenCalled()
     expect(window.location.pathname).toBe('/contact')
-  })
-
-  it('leaves the page as it is without a connection, and says so', async () => {
-    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-    const router = createRouter()
-    breakPage(router, 'Projects')
-    await open(router, '/contact')
-    await open(router, '/projects')
-    expect(reload).not.toHaveBeenCalled()
     expect(router.currentRoute.value.name).toBe('Contact')
-    expect(toasts.value).toHaveLength(1)
-    onLine.mockRestore()
+    expect(toasts.value).toEqual([])
   })
 
   it('opens the plain version where the site cannot open on the game', async () => {
-    // The reload cannot be remembered, so there is none
-    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('blocked')
-    })
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     const router = createRouter()
     breakPage(router, 'Play')
     await open(router, '/')
     expect(reload).not.toHaveBeenCalled()
     expect(router.currentRoute.value.name).toBe('Resume')
     expect(toasts.value).toEqual([])
-    setItem.mockRestore()
+    onLine.mockRestore()
   })
 
   it('does not leave the address while the game reloads', async () => {

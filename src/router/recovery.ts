@@ -1,41 +1,27 @@
 import { START_LOCATION, type RouteLocationNormalized, type Router } from 'vue-router'
 import { useToast } from '../composables/useToast'
-import { readStored, store } from '../utils/storage'
+import { reloadForMissingChunk } from '../utils/missingChunk'
 
-// Once for each file, so one that stays missing cannot loop. Without a connection a reload would only lose the page
-const canReload = ({ payload }: VitePreloadErrorEvent) => {
-  const key = `missing-chunk ${payload.message}`
-  if (!navigator.onLine || readStored(key, 'sessionStorage') !== null) return false
-  return store(key, '', 'sessionStorage')
-}
-
-// A tab opened before a release asks for files that are gone: it reloads, on the page the visitor was going to
+// When a page's file does not load: reloads on that page, else says so
 export const recoverFailedLoads = (router: Router, reload = () => window.location.reload()) => {
   const toast = useToast()
   let target: RouteLocationNormalized | undefined
-  let isReloading = false
 
   router.beforeEach((to) => {
     target = to
   })
 
-  window.addEventListener('vite:preloadError', (event) => {
-    if (!canReload(event)) return
-    event.preventDefault()
-    isReloading = true
-    // The address changes only once a page has loaded
-    if (target && target.path !== window.location.pathname) {
-      window.history.pushState(null, '', target.fullPath)
-    }
-    reload()
-  })
+  router.onError((error: Error, to) => {
+    // The visitor has gone to another page since
+    if (to !== target) return
 
-  router.onError((error, to) => {
-    target = undefined
-    if (isReloading) {
-      isReloading = false
-      return
+    const reloadThere = () => {
+      // The address changes only once a page has loaded
+      if (to.path !== window.location.pathname) window.history.pushState(null, '', to.fullPath)
+      reload()
     }
+    if (reloadForMissingChunk(error, reloadThere)) return
+
     console.error(error)
     // Nothing is on the screen yet, and the plain version is in the main file
     if (to.name === 'Play' && router.currentRoute.value === START_LOCATION) {

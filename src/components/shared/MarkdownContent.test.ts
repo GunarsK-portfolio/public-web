@@ -47,4 +47,26 @@ describe('MarkdownContent', () => {
     expect(diagram.textContent).toBe(source)
     wrapper.unmount()
   })
+
+  it.each([
+    { what: 'reloads the page', leaves: false, reloads: 1 },
+    { what: 'leaves alone a visitor who has left', leaves: true, reloads: 0 },
+  ])('$what when the diagram library does not load', async ({ leaves, reloads }) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const reloadForMissingChunk = vi.fn()
+    vi.doMock('../../utils/missingChunk', () => ({ reloadForMissingChunk }))
+    vi.doMock('mermaid', () => {
+      throw new Error('Failed to fetch mermaid.js')
+    })
+    vi.resetModules()
+    const { default: Fresh } = await import('./MarkdownContent.vue')
+    const wrapper = mount(Fresh, {
+      props: { source: '```mermaid\nflowchart LR\n  a --> b\n```' },
+      attachTo: document.body,
+    })
+    if (leaves) wrapper.unmount()
+    await vi.waitFor(() => expect(log).toHaveBeenCalled())
+    expect(reloadForMissingChunk).toHaveBeenCalledTimes(reloads)
+    if (!leaves) wrapper.unmount()
+  })
 })

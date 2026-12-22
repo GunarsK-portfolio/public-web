@@ -213,9 +213,10 @@ on, until the visitor enters the game again (`public/theme.js`, `useGameSave`).
 - `index.ts`, `scenes/` and `systems/` are the only files that import Phaser;
   `art/`, `rules/` and `world/` do not, so unit tests cover them
 
-`/?seed=1` makes the same level each time, and `&class=fighter` picks the class.
-Such a run shows its load time and frame rate in the corner and puts the scene on
-`window.__game`.
+`/?seed=1` makes the same level each time, for the same number of featured
+projects: each has a chest, up to three, and there are three when the API does
+not answer. `&class=fighter` picks the class. Such a run shows its load time and
+frame rate in the corner and puts the scene on `window.__game`.
 
 The sprite sheets in `src/game/art/sheets/` are baked in the `sprite-tools` repo.
 

@@ -11,7 +11,9 @@ const NO_PHASER = {
 }
 const NO_VUE = { name: 'vue', message: 'The game does not know the app around it.' }
 const NO_APP = {
-  regex: '^(\\.\\./)+((components|composables|mock|router|services|types|utils|views)/|site$)',
+  // The game has its own ../types, so only the app's folder of that name counts
+  regex:
+    '^(\\.\\./)+((components|composables|mock|router|services|utils|views)(/|$)|types/|site(\\.ts)?$)',
   message: NO_VUE.message,
 }
 const NO_STATIC_GAME = {

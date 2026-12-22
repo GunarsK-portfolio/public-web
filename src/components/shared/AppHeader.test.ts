@@ -9,6 +9,8 @@ const render = async (path: string) =>
     attachTo: document.body,
   })
 
+type Wrapper = Awaited<ReturnType<typeof render>>
+
 describe('AppHeader', () => {
   it('lists Resume first after the name', async () => {
     const wrapper = await render('/resume')
@@ -31,14 +33,21 @@ describe('AppHeader', () => {
     wrapper.unmount()
   })
 
-  it('opens the menu and closes it when a link is chosen', async () => {
+  it.each<[string, (wrapper: Wrapper) => Promise<unknown>]>([
+    ['a link is chosen', (wrapper) => wrapper.get('dialog a[href="/contact"]').trigger('click')],
+    [
+      "the open page's link is chosen",
+      (wrapper) => wrapper.get('dialog a[href="/resume"]').trigger('click'),
+    ],
+    ['another page opens', (wrapper) => wrapper.vm.$router.push('/projects')],
+  ])('opens the menu and closes it when %s', async (_, leave) => {
     const wrapper = await render('/resume')
     const dialog = wrapper.get('dialog').element
 
     await wrapper.get('button[aria-label="Open navigation menu"]').trigger('click')
     expect(dialog.open).toBe(true)
 
-    await wrapper.get('dialog a[href="/contact"]').trigger('click')
+    await leave(wrapper)
     await flushPromises()
     expect(dialog.open).toBe(false)
     wrapper.unmount()

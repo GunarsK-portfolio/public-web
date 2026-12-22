@@ -9,11 +9,7 @@
             :title="project.title"
           >
             <p class="prose">{{ project.description }}</p>
-            <ul v-if="project.technologies?.length" class="inline-list">
-              <li v-for="tech in project.technologies" :key="tech.id">
-                <AppTag>{{ tech.skill }}</AppTag>
-              </li>
-            </ul>
+            <TechnologyTags :project="project" />
           </LinkCard>
         </li>
       </ul>
@@ -22,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import AppTag from '../components/shared/AppTag.vue'
+import TechnologyTags from '../components/portfolio/TechnologyTags.vue'
 import LinkCard from '../components/shared/LinkCard.vue'
 import LoadState from '../components/shared/LoadState.vue'
 import PageHeader from '../components/shared/PageHeader.vue'

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { ada } from '../__tests__/content'
 import { routerAt } from '../__tests__/router'
 import { useToast } from '../composables/useToast'
 import { api } from '../services'
@@ -7,16 +8,7 @@ import Contact from './Contact.vue'
 
 vi.mock('../services', () => ({
   api: {
-    getProfile: () =>
-      Promise.resolve({
-        id: 1,
-        name: 'Ada Lovelace',
-        title: 'Engineer',
-        email: 'ada@example.com',
-        location: 'London',
-        createdAt: '',
-        updatedAt: '',
-      }),
+    getProfile: () => Promise.resolve(ada),
     sendContactMessage: vi.fn(() => Promise.resolve()),
   },
 }))
@@ -59,7 +51,8 @@ describe('Contact', () => {
     wrapper.unmount()
   })
 
-  it('sends the message with the trap empty, then clears the form and shows one toast', async () => {
+  it('sends the message with the trap empty, then clears the form and the error of a failed try', async () => {
+    vi.mocked(api.sendContactMessage).mockRejectedValueOnce(new Error('down'))
     const wrapper = await render()
     const message = {
       name: 'Ada',
@@ -70,7 +63,12 @@ describe('Contact', () => {
     await fill(wrapper, message)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
+    expect(useToast().toasts.value).toEqual([
+      expect.objectContaining({ kind: 'error', text: 'The message was not sent. Try again.' }),
+    ])
 
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
     expect(api.sendContactMessage).toHaveBeenCalledWith({ ...message, website: '' })
     expect((wrapper.get('[name="message"]').element as HTMLTextAreaElement).value).toBe('')
     expect(useToast().toasts.value).toEqual([

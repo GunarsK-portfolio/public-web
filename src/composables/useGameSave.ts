@@ -5,6 +5,7 @@ import { readStored, store } from '../utils/storage'
 
 interface GameSave {
   cls: HeroClass
+  sound: boolean
   // The visitor left the game for the plain version, which then opens in its place
   plain: boolean
 }
@@ -19,7 +20,11 @@ const read = (): GameSave => {
   } catch {
     // Nothing stored, or not JSON
   }
-  return { cls: isHeroClass(data.cls) ? data.cls : 'wizard', plain: data.plain === true }
+  return {
+    cls: isHeroClass(data.cls) ? data.cls : 'wizard',
+    sound: data.sound !== false,
+    plain: data.plain === true,
+  }
 }
 
 const save = ref(read())

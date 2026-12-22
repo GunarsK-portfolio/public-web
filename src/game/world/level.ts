@@ -27,7 +27,7 @@ export type PropKind =
   | 'torch'
 
 // What a visitor reads at an object
-export type ContentId =
+export type PanelId =
   | 'intro'
   | 'about'
   | 'skills'
@@ -36,8 +36,10 @@ export type ContentId =
   | 'miniatures'
   | 'certifications'
   | 'built'
-  | 'shrine'
   | 'contact'
+
+// The shrine is drunk from
+export type ContentId = PanelId | 'shrine'
 
 export interface LevelObject {
   kind: PropKind
@@ -54,6 +56,9 @@ export interface LevelObject {
   // Which project a chest holds
   project?: number
 }
+
+// Whether a visitor can use it now
+export const isUsable = ({ content, hidden }: LevelObject) => Boolean(content) && !hidden
 
 export interface Room {
   index: number

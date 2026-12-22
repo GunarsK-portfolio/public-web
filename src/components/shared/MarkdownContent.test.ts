@@ -49,9 +49,10 @@ describe('MarkdownContent', () => {
   })
 
   it.each([
-    { what: 'reloads the page', leaves: false, reloads: 1 },
-    { what: 'leaves alone a visitor who has left', leaves: true, reloads: 0 },
-  ])('$what when the diagram library does not load', async ({ leaves, reloads }) => {
+    { what: 'reloads the page', place: 'main', leaves: false, reloads: 1 },
+    { what: 'leaves alone a visitor who has left', place: 'main', leaves: true, reloads: 0 },
+    { what: 'keeps the run of a game that shows it', place: 'dialog', leaves: false, reloads: 0 },
+  ])('$what when the diagram library does not load', async ({ place, leaves, reloads }) => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const reloadForMissingChunk = vi.fn()
     vi.doMock('../../utils/missingChunk', () => ({ reloadForMissingChunk }))
@@ -60,13 +61,16 @@ describe('MarkdownContent', () => {
     })
     vi.resetModules()
     const { default: Fresh } = await import('./MarkdownContent.vue')
+    const parent = document.createElement(place)
+    document.body.append(parent)
     const wrapper = mount(Fresh, {
       props: { source: '```mermaid\nflowchart LR\n  a --> b\n```' },
-      attachTo: document.body,
+      attachTo: parent,
     })
     if (leaves) wrapper.unmount()
     await vi.waitFor(() => expect(log).toHaveBeenCalled())
     expect(reloadForMissingChunk).toHaveBeenCalledTimes(reloads)
     if (!leaves) wrapper.unmount()
+    parent.remove()
   })
 })

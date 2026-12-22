@@ -1,11 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { useFakeClock } from '../../__tests__/clock'
 import AppTooltip from './AppTooltip.vue'
 
-const render = () =>
+const render = (props = {}) =>
   mount(AppTooltip, {
-    props: { text: 'Stormlight Blue' },
+    props: { text: 'Stormlight Blue', ...props },
     slots: {
       default: `<template #default="{ describedby }">
         <button type="button" :aria-describedby="describedby">Paint</button>
@@ -56,6 +57,49 @@ describe('AppTooltip', () => {
     await flushPromises()
     expect((tip.element as HTMLElement).style.getPropertyValue('--shift')).toBe(shift)
     wrapper.unmount()
+  })
+
+  describe('when brief', () => {
+    useFakeClock()
+
+    // The browser takes a tap for a mouse that comes and never leaves
+    const tap = async (wrapper: ReturnType<typeof render>) => {
+      await wrapper.trigger('pointerdown', { pointerType: 'touch' })
+      await wrapper.trigger('mouseenter')
+    }
+    const after = async (ms: number) => {
+      vi.advanceTimersByTime(ms)
+      await nextTick()
+    }
+
+    it('shows for two seconds after each tap', async () => {
+      const wrapper = render({ brief: true })
+      const tip = wrapper.get('[role="tooltip"]')
+      for (let taps = 0; taps < 2; taps++) {
+        await tap(wrapper)
+        await after(1900)
+        expect(tip.isVisible()).toBe(true)
+        await after(200)
+        expect(tip.isVisible()).toBe(false)
+      }
+      wrapper.unmount()
+    })
+
+    it.each(['left', 'still there'])(
+      'stays for a keyboard focus that follows a tap, the finger %s',
+      async (finger) => {
+        const wrapper = render({ brief: true })
+        const tip = wrapper.get('[role="tooltip"]')
+        await tap(wrapper)
+        if (finger === 'left') await wrapper.trigger('mouseleave')
+        await wrapper.get('button').trigger('focusin')
+        await after(3000)
+        expect(tip.isVisible()).toBe(true)
+        await wrapper.get('button').trigger('focusout')
+        expect(tip.isVisible()).toBe(false)
+        wrapper.unmount()
+      }
+    )
   })
 
   it('stays while focused after the pointer leaves, and Esc anywhere hides it', async () => {

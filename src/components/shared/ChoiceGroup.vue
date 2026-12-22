@@ -1,7 +1,7 @@
 <template>
   <fieldset class="choice-group">
     <legend class="visually-hidden">{{ label }}</legend>
-    <label v-for="option in options" :key="option.value" class="choice-group__option">
+    <label v-for="option in options" :key="option.value" class="box choice-group__option">
       <input
         v-model="value"
         type="radio"
@@ -46,8 +46,6 @@ const name = useId()
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-4);
-  border: var(--border);
-  border-radius: var(--radius);
   background: var(--panel);
   text-align: left;
   cursor: pointer;

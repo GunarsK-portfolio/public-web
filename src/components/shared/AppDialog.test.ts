@@ -51,6 +51,18 @@ describe('AppDialog', () => {
     wrapper.unmount()
   })
 
+  it('takes no Enter that is still held from the button that opened it', () => {
+    const wrapper = render(true)
+    const close = wrapper.get('button[aria-label="Close"]').element
+    const enter = (repeat: boolean) =>
+      close.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true })
+      )
+    expect(enter(true)).toBe(false)
+    expect(enter(false)).toBe(true)
+    wrapper.unmount()
+  })
+
   it('closes from its close button', async () => {
     const wrapper = render(true)
     await wrapper.get('button[aria-label="Close"]').trigger('click')

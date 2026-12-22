@@ -21,8 +21,8 @@ const MARGIN = 96
 // What the hero sees and how bright it is: a shade over the floor, a tint on what stands
 export class Light {
   readonly explored: Uint8Array
+  readonly inSight: Uint8Array
   readonly brightness: Float32Array
-  private readonly inSight: Uint8Array
   private readonly still: Float32Array
   private readonly shade: Textures.CanvasTexture
   private readonly pixels: ImageData

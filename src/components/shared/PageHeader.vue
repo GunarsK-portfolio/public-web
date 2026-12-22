@@ -6,7 +6,7 @@
     </RouterLink>
     <div class="page-header__row">
       <h1>{{ title ?? route.meta.title }}</h1>
-      <div v-if="$slots.actions" class="page-header__actions"><slot name="actions" /></div>
+      <slot name="actions" />
     </div>
   </header>
 </template>
@@ -45,11 +45,5 @@ const router = useRouter()
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-}
-
-.page-header__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
 }
 </style>

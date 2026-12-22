@@ -1,26 +1,13 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { ada, stamp } from '../__tests__/content'
 import { routerAt } from '../__tests__/router'
 import { api } from '../services'
 import Resume from './Resume.vue'
 
-const stamp = { createdAt: '', updatedAt: '' }
-
 vi.mock('../services', () => ({
   api: {
-    getProfile: () =>
-      Promise.resolve({
-        id: 1,
-        name: 'Ada Lovelace',
-        title: 'Engineer',
-        bio: 'Writes programs.',
-        specialty: 'Analytical engines',
-        interests: '',
-        email: 'ada@example.com',
-        location: 'London',
-        github: 'https://github.com/ada',
-        ...stamp,
-      }),
+    getProfile: () => Promise.resolve(ada),
     getExperience: () =>
       Promise.resolve([
         {
@@ -157,7 +144,7 @@ describe('Resume', () => {
       'Skills',
       'Certifications',
     ])
-    expect(wrapper.findAll('.resume__skills dt').map((type) => type.text())).toEqual([
+    expect(wrapper.findAll('.skill-list dt').map((type) => type.text())).toEqual([
       'Frontend',
       'Backend',
     ])

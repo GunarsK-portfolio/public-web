@@ -4,7 +4,7 @@
       <div
         v-for="toast in toasts.filter((item) => item.kind === region.kind)"
         :key="toast.id"
-        class="app-toast"
+        class="box app-toast"
         :class="`app-toast--${toast.kind}`"
       >
         <span>{{ toast.text }}</span>
@@ -26,6 +26,7 @@ import AppButton from './AppButton.vue'
 // Live regions stay mounted, so screen readers announce what is added to them
 const REGIONS = [
   { kind: 'success', role: 'status' },
+  { kind: 'info', role: 'status' },
   { kind: 'error', role: 'alert' },
 ] as const
 
@@ -52,10 +53,10 @@ onUpdated(() => {
 </script>
 
 <style scoped>
-/* Under the header, then held at the window's top, so it covers neither the header nor the control that sent it */
+/* Under the header, then held at --toasts-top, so it covers neither the bar above nor the control that sent it */
 .app-toasts {
   position: sticky;
-  top: var(--space-5);
+  top: var(--toasts-top);
   z-index: var(--layer-toasts);
   width: min(var(--toast-width), 100vw - 2 * var(--gutter));
   height: 0;
@@ -69,10 +70,6 @@ onUpdated(() => {
   gap: var(--space-3);
   margin-top: var(--space-2);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border: var(--border);
-  border-radius: var(--radius);
-  background: var(--page);
-  color: var(--ink);
 }
 
 .app-toast--success {

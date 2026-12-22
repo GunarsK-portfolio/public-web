@@ -1,6 +1,7 @@
 import { Core, Scale, WEBGL, type Game } from 'phaser'
 import { Pace } from './rules/pace'
 import { PlayScene } from './scenes/PlayScene'
+import { Sfx } from './sfx'
 import { PacedGame } from './systems/pacedGame'
 import type { GameHandle, GameOptions } from './types'
 
@@ -41,8 +42,8 @@ function releaseContext({ renderer }: Game) {
 }
 
 export function createGame(parent: HTMLElement, options: GameOptions): GameHandle {
-  const startedAt = performance.now()
-  const scene = new PlayScene({ ...options, on: { ...options.on, ready } })
+  const sfx = new Sfx(options.sound)
+  const scene = new PlayScene({ ...options, on: { ...options.on, ready } }, sfx)
   const game = new PacedGame(
     {
       type: WEBGL,
@@ -85,7 +86,8 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
   function ready() {
     options.on.ready()
     if (!options.test || statsTimer) return
-    const loadMs = Math.round(performance.now() - startedAt)
+    // Since the visitor opened the page, so the engine's own download counts
+    const loadMs = Math.round(performance.now())
     let { drawn } = game
     statsTimer = window.setInterval(() => {
       options.on.stats({ loadMs, fps: game.drawn - drawn })
@@ -99,10 +101,22 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
       // Focusable from here on, so Tab on the title card never lands behind it
       game.canvas.tabIndex = 0
       game.canvas.focus()
+      sfx.unlock()
       scene.start()
     },
     setClass: (cls) => scene.setClass(cls),
+    setSound: (isOn) => sfx.setOn(isOn),
+    pause: () => game.pause(),
+    resume: () => {
+      game.resume()
+      game.canvas.focus()
+    },
+    newRun: (seed) => {
+      game.canvas.removeAttribute('tabindex')
+      scene.newRun(seed)
+    },
     destroy: () => {
+      sfx.destroy()
       resize.disconnect()
       density.removeEventListener('change', fit)
       window.clearInterval(statsTimer)

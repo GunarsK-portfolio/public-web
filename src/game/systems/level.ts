@@ -28,7 +28,7 @@ const FLAT: PropKind[] = ['gold', 'bones']
 const FADED = 0.4
 
 // One picture in a cell: upright ones take the light's tint, lights shine only while in sight
-export interface CellArt {
+interface CellArt {
   image: GameObjects.Image
   isGlow?: boolean
   isFlame?: boolean
@@ -36,7 +36,7 @@ export interface CellArt {
 }
 
 // The box an object's drawing fills in the level's picture
-export interface ObjectArt extends Box {
+interface ObjectArt extends Box {
   object: LevelObject
   cell: number
 }
@@ -75,6 +75,13 @@ export class LevelView {
   // Again when the browser gives back a lost WebGL context, which empties the texture
   readonly drawFloor = () => {
     this.floor.render()
+  }
+
+  openChest(chest: LevelObject) {
+    const art = this.cells
+      .get(indexAt(this.level, chest.x, chest.y))
+      ?.find(({ object }) => object === chest)
+    art?.image.setTexture(...frameAt(PROPS, frames(PROPS.meta.index, 'chestOpen')[0]))
   }
 
   // Tall walls between the camera and the hero let him show through

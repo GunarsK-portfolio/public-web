@@ -29,8 +29,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { MenuOutline, MoonOutline, SunnyOutline } from '@vicons/ionicons5'
 import AppButton from './AppButton.vue'
 import AppDialog from './AppDialog.vue'
@@ -40,6 +40,13 @@ import { SITE } from '../../site'
 
 const { theme, toggleTheme } = useTheme()
 const menuOpen = ref(false)
+
+// The browser's Back and Forward choose no link
+const route = useRoute()
+watch(
+  () => route.path,
+  () => (menuOpen.value = false)
+)
 </script>
 
 <style scoped>

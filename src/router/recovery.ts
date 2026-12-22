@@ -2,6 +2,8 @@ import { START_LOCATION, type RouteLocationNormalized, type Router } from 'vue-r
 import { useToast } from '../composables/useToast'
 import { reloadForMissingChunk } from '../utils/missingChunk'
 
+const NOT_LOADED = 'The page did not load. Try again.'
+
 // When a page's file does not load: reloads on that page, else says so
 export const recoverFailedLoads = (router: Router, reload = () => window.location.reload()) => {
   const toast = useToast()
@@ -9,6 +11,9 @@ export const recoverFailedLoads = (router: Router, reload = () => window.locatio
 
   router.beforeEach((to) => {
     target = to
+  })
+  router.afterEach((_to, _from, failure) => {
+    if (!failure) toast.clear(NOT_LOADED)
   })
 
   router.onError((error: Error, to) => {
@@ -27,7 +32,7 @@ export const recoverFailedLoads = (router: Router, reload = () => window.locatio
     if (to.name === 'Play' && router.currentRoute.value === START_LOCATION) {
       void router.replace({ name: 'Resume' })
     } else {
-      toast.error('The page did not load. Try again.')
+      toast.error(NOT_LOADED)
     }
   })
 }

@@ -43,18 +43,7 @@
                 label="experience"
                 @retry="resume.experience.load"
               >
-                <div
-                  v-for="job in resume.experience.data"
-                  :key="job.id"
-                  class="resume__entry keep-together"
-                >
-                  <h3>{{ job.position }}</h3>
-                  <p class="small-text">
-                    {{ job.company }},
-                    {{ formatDateRange(job.startDate, job.endDate, job.isCurrent) }}
-                  </p>
-                  <p class="prose">{{ job.description }}</p>
-                </div>
+                <ExperienceList :jobs="resume.experience.data ?? []" />
               </LoadState>
             </section>
 
@@ -69,7 +58,7 @@
                 <div
                   v-for="project in resume.projects.data"
                   :key="project.id"
-                  class="resume__entry keep-together"
+                  class="entry keep-together"
                 >
                   <h3>
                     <RouterLink :to="{ name: 'ProjectDetail', params: { slug: project.slug } }">
@@ -94,12 +83,7 @@
                 label="skills"
                 @retry="resume.skills.load"
               >
-                <dl class="resume__skills">
-                  <div v-for="group in skillGroups" :key="group.name" class="keep-together">
-                    <dt>{{ group.name }}</dt>
-                    <dd>{{ group.skills.join(', ') }}</dd>
-                  </div>
-                </dl>
+                <SkillList :skills="resume.skills.data ?? []" />
               </LoadState>
             </section>
 
@@ -111,19 +95,7 @@
                 label="certifications"
                 @retry="resume.certifications.load"
               >
-                <div
-                  v-for="cert in resume.certifications.data"
-                  :key="cert.id"
-                  class="resume__entry keep-together"
-                >
-                  <h3>
-                    <ExternalLink v-if="cert.credentialUrl" :href="cert.credentialUrl">{{
-                      cert.name
-                    }}</ExternalLink>
-                    <template v-else>{{ cert.name }}</template>
-                  </h3>
-                  <p class="small-text">{{ cert.issuer }}, {{ formatDate(cert.issueDate) }}</p>
-                </div>
+                <CertificationList :certifications="resume.certifications.data ?? []" />
               </LoadState>
             </section>
           </div>
@@ -136,22 +108,22 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import CertificationList from '../components/portfolio/CertificationList.vue'
+import ExperienceList from '../components/portfolio/ExperienceList.vue'
+import SkillList from '../components/portfolio/SkillList.vue'
 import AppButton from '../components/shared/AppButton.vue'
 import AppFields from '../components/shared/AppFields.vue'
 import AppPanel from '../components/shared/AppPanel.vue'
-import ExternalLink from '../components/shared/ExternalLink.vue'
 import LoadState from '../components/shared/LoadState.vue'
 import ProfileLinks from '../components/shared/ProfileLinks.vue'
 import { usePortfolioContent } from '../composables/usePortfolioContent'
 import { useSeoMeta } from '../composables/useSeoMeta'
-import { formatDate, formatDateRange, yearsOfExperience } from '../utils/date'
+import { yearsOfExperience } from '../utils/date'
 import { SITE } from '../site'
 
 useSeoMeta()
 
-const resume = reactive(
-  usePortfolioContent('profile', 'experience', 'projects', 'skills', 'certifications')
-)
+const resume = reactive(usePortfolioContent())
 
 const answered = computed(() => Object.values(resume).every((part) => !part.loading))
 
@@ -167,22 +139,6 @@ watch(
 
 const profile = computed(() => resume.profile.data)
 const years = computed(() => yearsOfExperience(resume.experience.data ?? []))
-
-// The API orders skills by type id; the page orders the types by their own displayOrder
-const skillGroups = computed(() => {
-  const groups = new Map<number, { name: string; order: number; skills: string[] }>()
-  for (const skill of resume.skills.data ?? []) {
-    const group = groups.get(skill.skillTypeId) ?? {
-      name: skill.type,
-      // public-api leaves out a displayOrder of 0
-      order: skill.skillType?.displayOrder ?? 0,
-      skills: [],
-    }
-    group.skills.push(skill.skill)
-    groups.set(skill.skillTypeId, group)
-  }
-  return [...groups.values()].sort((a, b) => a.order - b.order)
-})
 
 const contactForm = useRouter().resolve({ name: 'Contact' })
 // A printed page needs the form's full address
@@ -220,25 +176,5 @@ const print = () => window.print()
   padding-bottom: var(--space-2);
   border-bottom: var(--border-width) solid var(--accent);
   color: var(--accent);
-}
-
-.resume__entry {
-  margin-top: var(--space-4);
-}
-
-.resume__entry p {
-  margin-top: var(--space-1);
-}
-
-.resume__skills div {
-  margin-top: var(--space-3);
-}
-
-.resume__skills dt {
-  font-weight: 700;
-}
-
-.resume__skills dd {
-  margin-top: var(--space-1);
 }
 </style>

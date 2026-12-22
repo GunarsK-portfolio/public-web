@@ -94,16 +94,11 @@ const enterText = computed(() => {
 .title-card__name {
   justify-content: flex-end;
   min-height: 36dvh;
-  /* Clear of the bar at the window's top */
-  padding-top: calc(var(--control-size) + var(--space-5));
+  padding-top: var(--below-bar);
 }
 
-/* A dark edge keeps the bare text readable over a flame */
 .title-card__part > :is(h1, p, ul, nav) {
-  text-shadow:
-    0 0 2px var(--page),
-    0 0 4px var(--page),
-    0 0 8px var(--page);
+  text-shadow: var(--shadow-text);
 }
 
 .title-card__role {

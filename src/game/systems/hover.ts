@@ -1,5 +1,5 @@
 import { distance, nearest, type Point } from '../iso'
-import type { LevelObject } from '../world/level'
+import { isUsable, type LevelObject } from '../world/level'
 import type { LevelView } from './level'
 
 // Pixels around a drawing that still count, so a finger finds it
@@ -16,7 +16,7 @@ export class Hover {
     const { x, y } = point
     const under = this.view.readable.filter(
       ({ object, cell, left, right, top, bottom }) =>
-        !object.hidden &&
+        isUsable(object) &&
         this.explored[cell] &&
         x > left - SLACK &&
         x < right + SLACK &&

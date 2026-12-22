@@ -25,6 +25,17 @@ HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
   this.dispatchEvent(new Event('close'))
 }
 
+// jsdom has no canvas; a test reads what was painted from the calls
+const pen = {
+  clearRect: vi.fn(),
+  fillRect: vi.fn(),
+  createImageData: (width: number, height: number) => ({
+    data: new Uint8ClampedArray(width * height * 4),
+  }),
+  putImageData: vi.fn(),
+}
+HTMLCanvasElement.prototype.getContext = (() => pen) as never
+
 // Mock @unhead/vue for SEO composable
 vi.mock('@unhead/vue', () => ({
   useHead: vi.fn(),

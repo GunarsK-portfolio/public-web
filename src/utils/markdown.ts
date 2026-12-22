@@ -55,7 +55,8 @@ const draw = async (root: HTMLElement) => {
 
   try {
     const mermaid = await loadMermaid().catch((error: Error) => {
-      if (root.isConnected) reloadForMissingChunk(error)
+      // The game shows its texts in a dialog, and a reload would end the run
+      if (root.isConnected && !root.closest('dialog')) reloadForMissingChunk(error)
       throw error
     })
     // The visitor may have left the page while mermaid loaded

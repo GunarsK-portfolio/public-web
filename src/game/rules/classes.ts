@@ -1,11 +1,11 @@
 import type { HeroClass } from '../types'
 
-export interface ClassRules {
+interface ClassRules {
   name: string
   blurb: string
   health: number
   resource: number
-  resourceName: string
+  resourceName: 'Mana' | 'Stamina'
 }
 
 export const isHeroClass = (value: unknown): value is HeroClass =>

@@ -1,4 +1,5 @@
 import { api } from '../services'
+import type { Project } from '../types/api'
 import { createApiData, useFailureRoute } from './useApiData'
 
 // Shared by every page that shows them, so each is fetched once
@@ -12,11 +13,14 @@ const content = {
 
 type Content = typeof content
 
-// Loads the parts asked for that are not loaded yet; a failed one loads again on the next use
-export const usePortfolioContent = <K extends keyof Content>(...parts: K[]) => {
+export const featuredOf = (projects: Project[] = []) => projects.filter(({ featured }) => featured)
+
+// Loads the parts asked for, or all, that are not loaded yet; a failed one loads again on the next use
+export const usePortfolioContent = <K extends keyof Content = keyof Content>(...parts: K[]) => {
   const routed = useFailureRoute()
+  const asked = parts.length ? parts : (Object.keys(content) as K[])
   return Object.fromEntries(
-    parts.map((part) => {
+    asked.map((part) => {
       const state = content[part]
       const load = () => state.load(routed)
       if (state.data.value === undefined) void load()

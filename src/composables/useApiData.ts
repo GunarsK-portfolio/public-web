@@ -68,7 +68,8 @@ export const useFailureRoute = ({ item = false } = {}): FailureRoute => {
     // A failure arriving after its page is left must not move the visitor off the next one
     if (left) return false
     const status = statusOf(failure)
-    if (status === 403) return open({ name: 'Forbidden' })
+    // In the game it shows in place, since another page would end the run
+    if (status === 403 && route.name !== 'Play') return open({ name: 'Forbidden' })
     if (item && (status === 400 || status === 404)) {
       return open({
         name: 'NotFound',

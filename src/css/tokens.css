@@ -45,11 +45,15 @@
   --choices-width: 57rem;
   --dialog-width: 45rem;
   --dialog-height: 86vh;
-  --enlarged-photo-height: 70vh;
+  /* Whole under its dialog's head in a low window too */
+  --enlarged-photo-height: min(70vh, var(--dialog-height) - 8rem);
   --toast-width: 35rem;
   --tooltip-width: 16rem;
   --thumb-width: 6rem;
   --textarea-height: 9rem;
+  --hud-width: 41.25rem;
+  --orb-size: 6rem;
+  --map-width: 14.5rem;
   --text-width: 68ch;
   /* Side padding of the page and of a frame's content; app.css narrows both on a phone */
   --gutter: var(--space-5);
@@ -63,11 +67,16 @@
   --border-frame: 3px solid var(--control);
   --shadow-press: inset 0 -3px 0 rgb(0 0 0 / 0.25);
   --shadow-frame: inset 0 0 0 var(--border-width) var(--line);
+  /* A dark edge that keeps bare text readable over the game */
+  --shadow-text: 0 0 2px var(--page), 0 0 4px var(--page), 0 0 8px var(--page);
   --control-size: 44px;
+  /* Clear of the bar at the game's top */
+  --below-bar: calc(var(--control-size) + var(--space-5));
   --focus-ring: 3px solid var(--accent);
   --focus-offset: 3px;
 
   /* Layers */
+  --layer-head: 1;
   --layer-tooltip: 10;
   --layer-float: 50;
   --layer-toasts: 100;

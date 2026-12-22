@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useFakeClock } from '../__tests__/clock'
 import { mockApi } from '.'
 
 // Runs a call past the mock's delay
@@ -8,13 +9,7 @@ const settle = async <T>(call: Promise<T>) => {
 }
 
 describe('mockApi', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
+  useFakeClock()
 
   it.each([
     ['getProjectBySlug', 'project not found'],

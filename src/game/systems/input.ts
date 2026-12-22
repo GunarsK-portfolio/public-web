@@ -23,11 +23,12 @@ const HOLD_EVERY = 0.18
 // Mouse, touch and keys. Presses come from the DOM and wait for the next update, so a short tap is never lost
 export class Input {
   isOn = false
+  // The object under the mouse
+  hovered: LevelObject | undefined
   private readonly held = new Set<string>()
   private readonly pressed = new Set<string>()
   private pointer: PhaserInput.Pointer | undefined
   private holdFor = 0
-  private cursor = 'default'
 
   constructor(
     private readonly scene: Scene,
@@ -38,7 +39,7 @@ export class Input {
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('blur', this.letGo)
     scene.input.on(PhaserInput.Events.POINTER_DOWN, this.onPointerDown)
-    scene.input.on(PhaserInput.Events.POINTER_MOVE, this.showCursor)
+    scene.input.on(PhaserInput.Events.POINTER_MOVE, this.lookUnderMouse)
   }
 
   // Whether a key or a press asks for something
@@ -53,7 +54,7 @@ export class Input {
     if (steer) this.letGoOfPointer()
     this.follow(dt)
     // The picture may have moved under a still mouse
-    this.showCursor()
+    this.lookUnderMouse()
     return steer
   }
 
@@ -107,19 +108,22 @@ export class Input {
     this.holdFor = HOLD_AFTER
   }
 
-  private readonly showCursor = () => {
-    const cursor = this.objectAt(this.scene.input.activePointer) ? 'pointer' : 'default'
-    if (cursor === this.cursor) return
-    this.cursor = cursor
-    this.scene.input.setDefaultCursor(cursor)
+  private readonly lookUnderMouse = () => {
+    const { activePointer, isOver } = this.scene.input
+    // A lifted finger, or a mouse on the page's own controls or never seen on the crypt, points at nothing
+    const isThere = isOver && activePointer.moveTime > 0 && !activePointer.wasTouch
+    this.hovered = isThere ? this.objectAt(activePointer) : undefined
+    this.scene.input.setDefaultCursor(this.hovered ? 'pointer' : 'default')
   }
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
+    // A key still held from the crypt must not press or scroll the panel it opened
+    if (event.repeat && this.held.has(event.code)) return event.preventDefault()
     const isGameKey = event.code in STEER || USE.includes(event.code)
     const onControl =
       event.target instanceof Element && event.target.closest('a, button, input, dialog')
-    if (!this.isOn || !isGameKey || onControl || event.ctrlKey || event.metaKey || event.altKey)
-      return
+    if (!isGameKey || onControl || event.ctrlKey || event.metaKey || event.altKey) return
+    if (!this.isOn || this.scene.game.isPaused) return
     event.preventDefault()
     this.held.add(event.code)
     if (!event.repeat) this.pressed.add(event.code)

@@ -1,28 +1,27 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { AxiosError } from 'axios'
+import { useFakeClock } from '../__tests__/clock'
 import { httpError } from '../__tests__/http'
 import { createApiData, useApiData, useApiItem } from './useApiData'
 
 const replace = vi.fn().mockResolvedValue(undefined)
 
+const page = {
+  name: 'ProjectDetail',
+  path: '/projects/a%20b',
+  params: { slug: 'a b' },
+  query: { a: '1' },
+  hash: '#top',
+}
+const useRoute = vi.fn(() => page)
+
 vi.mock('vue-router', () => ({
   useRouter: () => ({ replace }),
-  useRoute: () => ({
-    path: '/projects/a%20b',
-    params: { slug: 'a b' },
-    query: { a: '1' },
-    hash: '#top',
-  }),
+  useRoute: () => useRoute(),
 }))
 
 describe('createApiData', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
+  useFakeClock()
 
   it('tries an unreachable API four times over about 7 seconds, then shows one failure', async () => {
     const fetcher = vi
@@ -137,6 +136,15 @@ describe('useApiData', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(replace).toHaveBeenCalledWith({ name: 'Forbidden' })
     expect(state.loading.value).toBe(true)
+  })
+
+  it('shows a 403 in place in the game, whose run another page would end', async () => {
+    useRoute.mockReturnValueOnce({ ...page, name: 'Play' })
+    const state = useApiData(vi.fn().mockRejectedValue(httpError(403, { error: 'forbidden' })))
+    await state.load()
+    expect(replace).not.toHaveBeenCalled()
+    expect(state.loading.value).toBe(false)
+    expect(state.error.value).toBe('forbidden')
   })
 
   it('shows the failure in place when the other page cannot open', async () => {

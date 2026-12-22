@@ -8,9 +8,10 @@
       >
         Plain version
       </AppButton>
+      <AppButton v-if="isStarted" aria-haspopup="dialog" @click="isMenuOpen = true">Menu</AppButton>
     </div>
     <div ref="stage" class="play__stage"></div>
-    <Transition name="fade">
+    <Transition name="fade" mode="out-in">
       <TitleCard
         v-if="!isStarted"
         v-model:cls="cls"
@@ -19,21 +20,52 @@
         :failed="failed"
         @enter="enter"
       />
+      <GameHud
+        v-else
+        :cls="cls"
+        :vitals="vitals"
+        :map="map"
+        :target="target"
+        :card="card"
+        :paused="isPaused"
+      />
     </Transition>
+    <GameMenu v-model:open="isMenuOpen" v-model:sound="sound" @new-run="newRun" />
+    <PortfolioPanel
+      v-if="panel"
+      :content="panel.content"
+      :project="panel.project"
+      @close="panel = undefined"
+    />
     <p v-if="stats" class="play__stats small-text">{{ stats.loadMs }} ms, {{ stats.fps }} fps</p>
   </div>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute } from 'vue-router'
+import GameHud from '../components/game/GameHud.vue'
+import GameMenu from '../components/game/GameMenu.vue'
 import TitleCard from '../components/game/TitleCard.vue'
 import AppButton from '../components/shared/AppButton.vue'
 import { useGameSave } from '../composables/useGameSave'
+import { featuredOf, usePortfolioContent } from '../composables/usePortfolioContent'
 import { useSeoMeta } from '../composables/useSeoMeta'
+import { useToast } from '../composables/useToast'
 import { isHeroClass } from '../game/rules/classes'
 import { randomSeed } from '../game/run'
-import type { GameHandle, GameStats } from '../game/types'
+import type { GameHandle, GameStats, MapView, Titled, Vitals } from '../game/types'
+import type { PanelId } from '../game/world/level'
 import { SITE } from '../site'
 import { returnFocus } from '../utils/focus'
 import { reloadForMissingChunk } from '../utils/missingChunk'
@@ -42,6 +74,9 @@ import { prefersReducedMotion } from '../utils/motion'
 useSeoMeta({ title: SITE.role })
 
 const { save, updateSave } = useGameSave()
+const toast = useToast()
+// All of it, so a panel opens at once
+const { projects } = usePortfolioContent()
 
 // ?seed= makes a test run, which may name its class too
 const { query } = useRoute()
@@ -52,8 +87,16 @@ const stage = useTemplateRef('stage')
 const progress = ref(0)
 const isReady = ref(false)
 const isStarted = ref(false)
+const isMenuOpen = ref(false)
+const panel = shallowRef<{ content: PanelId; project?: number | undefined }>()
 const failed = ref(false)
 const stats = ref<GameStats>()
+
+// What the HUD shows, as the game tells it
+const vitals = shallowRef<Vitals>()
+const map = shallowRef<MapView>()
+const target = shallowRef<Titled>()
+const card = shallowRef<Titled>()
 
 let game: GameHandle | undefined
 
@@ -74,29 +117,48 @@ const fail = (error: unknown) => {
 // The card paints first; the engine is by far the page's largest file
 const painted = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
 
+// Its markdown parser and sanitizer would hold up the card, so it loads beside the engine
+const loadPanel = () => import('../components/game/PortfolioPanel.vue')
+const PortfolioPanel = defineAsyncComponent(loadPanel)
+
 // Nothing while the page reloads for it, or once the visitor has left
 const loadEngine = () =>
-  import('../game').catch((error: Error) => {
-    if (!stage.value || reloadForMissingChunk(error)) return undefined
-    throw error
-  })
+  Promise.all([import('../game'), loadPanel()]).then(
+    ([engine]) => engine,
+    (error: Error) => {
+      if (!stage.value || reloadForMissingChunk(error)) return undefined
+      throw error
+    }
+  )
+
+// A chest for each project, so the level waits for the answer; three when there is none
+const countChests = async () => {
+  if (projects.loading.value) await projects.load()
+  return projects.data.value ? featuredOf(projects.data.value).length : 3
+}
 
 const load = async () => {
   await painted()
-  const engine = await loadEngine()
+  const [engine, chests] = await Promise.all([loadEngine(), countChests()])
   if (!engine || !stage.value) return
   game = engine.createGame(stage.value, {
     cls: cls.value,
     setting: 'crypt',
     seed: query.seed ? Number(query.seed) : randomSeed(),
-    projects: 3,
+    projects: chests,
     reducedMotion: prefersReducedMotion(),
+    sound: save.value.sound,
     test: isTest,
     on: {
       progress: (share) => (progress.value = share),
       ready: () => (isReady.value = true),
       error: fail,
-      panel: () => {},
+      hud: (now) => (vitals.value = now),
+      map: (now) => (map.value = now),
+      target: (now) => (target.value = now),
+      card: (now) => (card.value = now),
+      toast: (kind, text) => toast[kind](text),
+      panel: (content, project) => (panel.value = { content, project }),
       stats: (now) => (stats.value = now),
     },
   })
@@ -108,10 +170,31 @@ const enter = () => {
   game?.start()
 }
 
+// Back to the title card, in front of another crypt
+const newRun = () => {
+  isMenuOpen.value = false
+  isStarted.value = false
+  isReady.value = false
+  // The new level tells of an object only once there is one
+  target.value = undefined
+  game?.newRun(randomSeed())
+}
+
+const sound = computed({
+  get: () => save.value.sound,
+  set: (isOn) => updateSave({ sound: isOn }),
+})
+// Another tab's choice comes in with any save, so the game follows what is saved
+watch(sound, (isOn) => game?.setSound(isOn))
+
 watch(cls, (chosen) => {
   updateSave({ cls: chosen })
   game?.setClass(chosen)
 })
+
+// An open dialog means paused
+const isPaused = computed(() => isMenuOpen.value || Boolean(panel.value))
+watch(isPaused, (isNow) => (isNow ? game?.pause() : game?.resume()))
 
 onMounted(() => load().catch(fail))
 
@@ -131,11 +214,16 @@ onBeforeUnmount(destroy)
   top: var(--space-3);
   right: var(--gutter);
   z-index: var(--layer-float);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  max-width: calc(100% - 2 * var(--gutter));
 }
 
 .play__stats {
   position: fixed;
-  right: var(--space-2);
-  bottom: var(--space-2);
+  top: var(--space-2);
+  left: var(--space-2);
 }
 </style>

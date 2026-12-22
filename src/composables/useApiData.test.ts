@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { AxiosError } from 'axios'
+import { useFakeClock } from '../__tests__/clock'
 import { httpError } from '../__tests__/http'
 import { createApiData, useApiData, useApiItem } from './useApiData'
 
@@ -16,13 +17,7 @@ vi.mock('vue-router', () => ({
 }))
 
 describe('createApiData', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
+  useFakeClock()
 
   it('tries an unreachable API four times over about 7 seconds, then shows one failure', async () => {
     const fetcher = vi

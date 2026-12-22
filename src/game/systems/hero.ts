@@ -5,7 +5,7 @@ import { Hero } from '../rules/hero'
 import { tintFor } from '../rules/light'
 import type { ActorMeta, HeroClass } from '../types'
 import type { Walk } from '../world/grid'
-import type { Level, LevelObject } from '../world/level'
+import { isUsable, type Level, type LevelObject } from '../world/level'
 import { addFrame, frameAt, originOf } from './textures'
 
 const IDLE_FPS = 3
@@ -44,6 +44,11 @@ export class HeroSystem {
     return toScreen(this.hero.x, this.hero.y)
   }
 
+  // The object he is on his way to, else the one the key would use
+  get target(): LevelObject | undefined {
+    return this.goal ?? this.inReach()
+  }
+
   setClass(cls: HeroClass) {
     this.sheet = HEROES[cls]
     this.hero.stride = this.sheet.meta.stride
@@ -62,11 +67,7 @@ export class HeroSystem {
   }
 
   useNearest() {
-    const awayOf = (object: LevelObject) => distance(centreOf(object), this.hero)
-    const near = this.level.objects.filter(
-      (object) => object.content && !object.hidden && awayOf(object) < KEY_REACH
-    )
-    const object = nearest(near, awayOf)
+    const object = this.inReach()
     if (object) this.arrive(object)
   }
 
@@ -91,6 +92,14 @@ export class HeroSystem {
       .setDepth(depthAt(x, y))
       .setTint(tintFor(Math.max(MIN_BRIGHTNESS, brightness)))
     this.shadow.setPosition(at.x, at.y + 1).setDepth(depthAt(x, y) - 1)
+  }
+
+  private inReach(): LevelObject | undefined {
+    const awayOf = (object: LevelObject) => distance(centreOf(object), this.hero)
+    const near = this.level.objects.filter(
+      (object) => isUsable(object) && awayOf(object) < KEY_REACH
+    )
+    return nearest(near, awayOf)
   }
 
   private arrive(object: LevelObject) {

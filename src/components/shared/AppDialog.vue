@@ -6,8 +6,9 @@
     @close="onClose"
     @pointerdown="onPointerDown"
     @click="onBackdropClick"
+    @keydown.enter="onEnter"
   >
-    <div class="frame-body">
+    <div class="frame-body app-dialog__body">
       <div class="app-dialog__head">
         <h2 :id="titleId">{{ title }}</h2>
         <AppButton variant="text" label="Close" @click="close">
@@ -74,27 +75,61 @@ const onBackdropClick = (event: MouseEvent) => {
   if (pressedOutside && event.target === dialog.value) close()
 }
 
+// Enter still held from the button that opened it must not press Close
+const onEnter = (event: KeyboardEvent) => {
+  if (event.repeat) event.preventDefault()
+}
+
 watch(open, sync)
 onMounted(() => sync(open.value))
 </script>
 
 <style scoped>
 .app-dialog {
+  /* The frame's gradient, drawn for the tallest dialog, so the head's is the same in any */
+  --face: var(--panel) 0 0 / 100% var(--dialog-height);
+
   width: min(var(--dialog-width), 100vw - 2 * var(--gutter));
   max-height: var(--dialog-height);
+  /* A pull down at its top must not reload the page, which would end a run */
+  overscroll-behavior: contain;
   padding: 0;
+  background: var(--face);
   color: var(--ink);
+  /* What takes the focus never lies under the head, whose title may need three lines */
+  scroll-padding-top: calc(
+    var(--space-5) + 3 * var(--leading-tight) * var(--text-lg) + var(--space-4)
+  );
 }
 
 .app-dialog::backdrop {
   background: var(--backdrop);
 }
 
+.app-dialog__body {
+  padding-top: 0;
+}
+
+/* Stays while a long content scrolls under it: as wide as the dialog but for the frame's inner lines, the top one drawn again */
 .app-dialog__head {
+  position: sticky;
+  top: 0;
+  z-index: var(--layer-head);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  margin-bottom: var(--space-4);
+  margin: 0 calc(var(--border-width) - var(--frame-pad)) var(--space-2);
+  padding: var(--space-5) calc(var(--frame-pad) - var(--border-width)) var(--space-2);
+  background: var(--face);
+  box-shadow: inset 0 var(--border-width) var(--line);
+}
+
+/* An endless title scrolls, so it leaves room for what it names */
+.app-dialog__head h2 {
+  max-height: calc(0.4 * var(--dialog-height));
+  /* The letters stand a hair below their line, which alone would make a short title scroll */
+  padding-bottom: 0.05em;
+  overflow-y: auto;
 }
 </style>

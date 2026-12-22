@@ -1,12 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { addMain, press } from '../__tests__/dom'
 import { routerAt } from '../__tests__/router'
 import { useGameSave } from '../composables/useGameSave'
+import { useToast } from '../composables/useToast'
 import type { GameEvents, GameHandle, GameOptions } from '../game/types'
+import { api } from '../services'
+import type { Project } from '../types/api'
 import { reloadForMissingChunk } from '../utils/missingChunk'
 import Play from './Play.vue'
 
-const handle = { start: vi.fn(), setClass: vi.fn(), destroy: vi.fn() }
+const handle = {
+  start: vi.fn(),
+  setClass: vi.fn(),
+  setSound: vi.fn(),
+  pause: vi.fn(),
+  resume: vi.fn(),
+  newRun: vi.fn(),
+  destroy: vi.fn(),
+}
 const createGame = vi.fn<(parent: HTMLElement, options: GameOptions) => GameHandle>(() => handle)
 
 vi.mock('../game', () => ({
@@ -14,6 +26,10 @@ vi.mock('../game', () => ({
 }))
 
 vi.mock('../utils/missingChunk', () => ({ reloadForMissingChunk: vi.fn(() => false) }))
+
+vi.mock('../services', () => ({
+  api: { getProjects: vi.fn(() => Promise.resolve([{ featured: true }, { featured: false }])) },
+}))
 
 const { save, updateSave } = useGameSave()
 
@@ -35,10 +51,41 @@ const enterButton = (wrapper: Wrapper) => wrapper.get('button')
 const plainLink = (wrapper: Wrapper) => wrapper.get('a[href="/resume"]')
 
 beforeEach(() => {
-  updateSave({ cls: 'wizard', plain: false })
+  updateSave({ cls: 'wizard', sound: true, plain: false })
 })
 
 describe('Play', () => {
+  // First: the content is shared module state, so later tests find it loaded
+  it('waits for the projects, then builds a crypt with a chest for each featured one', async () => {
+    const down = Promise.reject(new Error('down'))
+    vi.mocked(api.getProjects).mockReturnValueOnce(down)
+    const without = await render()
+    await loaded()
+    expect(createGame).toHaveBeenLastCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ projects: 3 })
+    )
+    without.unmount()
+    createGame.mockClear()
+
+    let answer: (projects: Project[]) => void = () => {}
+    vi.mocked(api.getProjects).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      })
+    )
+    const wrapper = await render()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(createGame).not.toHaveBeenCalled()
+    answer([{ featured: true }, { featured: false }] as Project[])
+    await loaded()
+    expect(createGame).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ projects: 1 })
+    )
+    wrapper.unmount()
+  })
+
   it('puts the plain version first and shows how far the game has loaded', async () => {
     const wrapper = await render()
     expect(wrapper.find('a, button, input').text()).toBe('Plain version')
@@ -80,6 +127,96 @@ describe('Play', () => {
     wrapper.unmount()
   })
 
+  // Enters the dungeon and hands back what the game would call
+  const playing = async (wrapper: Wrapper) => {
+    const on = await loaded()
+    on.ready()
+    await flushPromises()
+    await enterButton(wrapper).trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.game-hud').exists()).toBe(true))
+    return on
+  }
+
+  it('shows in play what the game tells', async () => {
+    const wrapper = await render()
+    const on = await playing(wrapper)
+    on.hud({ health: 12, maxHealth: 26, resource: 20, maxResource: 20 })
+    on.target({ title: 'Lectern', about: 'About me' })
+    on.card({ title: 'The library' })
+    on.toast('info', 'The seal holds.')
+    await flushPromises()
+    expect(wrapper.get('[role="meter"]').attributes('aria-valuenow')).toBe('12')
+    expect(wrapper.get('.target-readout').text()).toContain('Lectern')
+    expect(wrapper.get('.title-banner').text()).toBe('The library')
+    expect(useToast().toasts.value.map(({ text }) => text)).toEqual(['The seal holds.'])
+    wrapper.unmount()
+  })
+
+  it('pauses the game while the menu is open', async () => {
+    const wrapper = await render()
+    await playing(wrapper)
+    await press(wrapper, 'Menu')
+    expect(handle.pause).toHaveBeenCalledTimes(1)
+    expect(handle.resume).not.toHaveBeenCalled()
+
+    await wrapper.get('button[aria-label="Close"]').trigger('click')
+    await flushPromises()
+    expect(handle.resume).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('opens what the hero reads, with the game paused until it closes', async () => {
+    const wrapper = await render()
+    const on = await playing(wrapper)
+    on.panel('miniatures')
+    await vi.waitFor(() => expect(wrapper.find('dialog[open]').exists()).toBe(true))
+    expect(wrapper.get('dialog[open] h2').text()).toBe('Miniatures')
+    expect(handle.pause).toHaveBeenCalledTimes(1)
+
+    await wrapper.get('dialog[open] button[aria-label="Close"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(handle.resume).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('turns the sound off, and remembers it', async () => {
+    const wrapper = await render()
+    await playing(wrapper)
+    await press(wrapper, 'Menu')
+    await press(wrapper, 'Turn sound off')
+    expect(handle.setSound).toHaveBeenCalledWith(false)
+    expect(save.value.sound).toBe(false)
+    await press(wrapper, 'Turn sound on')
+    expect(handle.setSound).toHaveBeenLastCalledWith(true)
+    wrapper.unmount()
+  })
+
+  it('goes back to the title card for a new run, in the same game', async () => {
+    const main = addMain()
+    const wrapper = await render()
+    const on = await playing(wrapper)
+    on.target({ title: 'Lectern' })
+    await press(wrapper, 'Menu')
+    await press(wrapper, 'New run')
+    expect(handle.newRun).toHaveBeenCalledWith(expect.any(Number))
+    expect(handle.resume).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(main)
+    await vi.waitFor(() => expect(wrapper.find('.title-card').exists()).toBe(true))
+    expect(wrapper.get('.play__bar').text()).toBe('Plain version')
+    expect(wrapper.get('.title-card button').attributes('aria-busy')).toBe('true')
+
+    on.ready()
+    await flushPromises()
+    await wrapper.get('.title-card button').trigger('click')
+    expect(handle.start).toHaveBeenCalledTimes(2)
+    expect(createGame).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(wrapper.find('.game-hud').exists()).toBe(true))
+    expect(wrapper.get('.target-readout').text()).toBe('')
+    wrapper.unmount()
+    main.remove()
+  })
+
   it('says so when the game cannot start, with the plain version as the main button', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     createGame.mockImplementationOnce(() => {
@@ -87,7 +224,7 @@ describe('Play', () => {
     })
     const wrapper = await render()
     await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
-    expect(wrapper.find('button').exists()).toBe(false)
+    expect(wrapper.find('.title-card button').exists()).toBe(false)
     expect(plainLink(wrapper).classes()).toContain('app-button--main')
     wrapper.unmount()
   })
@@ -106,9 +243,7 @@ describe('Play', () => {
 
   it('hands the focus on when a failure takes away what had it', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const main = document.createElement('main')
-    main.id = 'main'
-    document.body.append(main)
+    const main = addMain()
     const wrapper = await render()
     const on = await loaded()
     enterButton(wrapper).element.focus()

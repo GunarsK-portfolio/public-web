@@ -1,10 +1,15 @@
+export function penFor(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const pen = canvas.getContext('2d')
+  if (!pen) throw new Error('This browser has no 2D canvas')
+  return pen
+}
+
+// On a new canvas of that size
 export function penOn(width: number, height: number): CanvasRenderingContext2D {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const pen = canvas.getContext('2d')
-  if (!pen) throw new Error('This browser has no 2D canvas')
-  return pen
+  return penFor(canvas)
 }
 
 // A small picture painted pixel by pixel, so its shapes have no soft edges

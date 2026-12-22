@@ -6,7 +6,7 @@
       v-bind="$attrs"
       :id="id"
       :value="value"
-      class="app-field__control"
+      class="box app-field__control"
       :type="type === 'textarea' ? undefined : type"
       :autocomplete="autocomplete"
       :aria-invalid="error ? 'true' : undefined"
@@ -52,10 +52,6 @@ const errorId = `${id}-error`
 .app-field__control {
   min-height: var(--control-size);
   padding: var(--space-2) var(--space-3);
-  border: var(--border);
-  border-radius: var(--radius);
-  background: var(--page);
-  color: var(--ink);
 }
 
 textarea.app-field__control {

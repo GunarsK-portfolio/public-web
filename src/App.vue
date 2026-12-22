@@ -1,7 +1,7 @@
 <template>
-  <div class="app">
+  <div class="app" :class="{ 'app--game': isGame }">
     <template v-if="!isGame">
-      <a class="skip-link screen-only" href="#main" @click.prevent="focusMain()">
+      <a class="box skip-link screen-only" href="#main" @click.prevent="focusMain()">
         Skip to content
       </a>
       <AppHeader />
@@ -15,7 +15,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 import { RouterView, START_LOCATION, useRoute, useRouter } from 'vue-router'
 import AppHeader from './components/shared/AppHeader.vue'
 import AppToasts from './components/shared/AppToasts.vue'
@@ -31,15 +31,22 @@ watch(isGame, useTheme().setAlwaysDark, { immediate: true })
 // A new page starts reading at its content, not at the header
 useRouter().afterEach((to, from, failure) => {
   if (failure || from === START_LOCATION || to.path === from.path) return
-  focusMain({ preventScroll: true })
+  // Once the old page is gone: a dialog left open on it would block the focus
+  void nextTick(() => focusMain({ preventScroll: true }))
 })
 </script>
 
 <style scoped>
 .app {
+  --toasts-top: var(--space-5);
+
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+}
+
+.app--game {
+  --toasts-top: var(--below-bar);
 }
 
 /* Fills the window, so content arriving under the spinner moves nothing below it */
@@ -62,10 +69,7 @@ useRouter().afterEach((to, from, failure) => {
   top: var(--space-2);
   left: var(--space-2);
   padding: var(--space-2) var(--space-4);
-  border: var(--border);
-  border-radius: var(--radius);
   background: var(--panel);
-  color: var(--ink);
   font-family: var(--font-ui);
   transform: translateY(-200%);
 }

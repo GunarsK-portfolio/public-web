@@ -5,6 +5,7 @@
     @mouseleave="hovered = false"
     @focusin="focused = true"
     @focusout="focused = false"
+    @pointerdown="onPointerDown"
   >
     <slot :describedby="tipId" />
     <span
@@ -15,7 +16,7 @@
       class="app-tooltip__tip"
       :style="{ '--shift': `${shift}px`, '--edge': `${EDGE_PX}px` }"
     >
-      <span class="app-tooltip__text">{{ text }}</span>
+      <span class="box app-tooltip__text">{{ text }}</span>
     </span>
   </span>
 </template>
@@ -23,10 +24,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 
-defineProps<{ text: string }>()
+const props = defineProps<{
+  text: string
+  // A tap shows it for a moment only, for a place where the browser never tells that the finger has left
+  brief?: boolean
+}>()
 
 // The gap kept between the tip and the window's edge
 const EDGE_PX = 8
+const BRIEF_MS = 2000
 
 const tipId = useId()
 const tip = useTemplateRef<HTMLElement>('tip')
@@ -48,6 +54,15 @@ const onKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Escape') dismissed.value = true
 }
 
+let briefTimer: number | undefined
+
+const onPointerDown = ({ pointerType }: PointerEvent) => {
+  if (!props.brief || pointerType === 'mouse') return
+  dismissed.value = false
+  window.clearTimeout(briefTimer)
+  briefTimer = window.setTimeout(() => (dismissed.value = active.value), BRIEF_MS)
+}
+
 watch(shown, async (isShown) => {
   if (!isShown) {
     document.removeEventListener('keydown', onKeydown)
@@ -62,7 +77,10 @@ watch(shown, async (isShown) => {
   if (box.left < EDGE_PX) shift.value = EDGE_PX - box.left
   else if (box.right > right) shift.value = right - box.right
 })
-onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  window.clearTimeout(briefTimer)
+})
 </script>
 
 <style scoped>
@@ -87,10 +105,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 .app-tooltip__text {
   display: block;
   padding: var(--space-2) var(--space-3);
-  border: var(--border);
-  border-radius: var(--radius);
-  background: var(--page);
-  color: var(--ink);
   font-size: var(--text-sm);
 }
 </style>

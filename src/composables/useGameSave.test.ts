@@ -8,15 +8,16 @@ const loadSave = async (stored: string | null) => {
   return useGameSave()
 }
 
-const EMPTY = { cls: 'wizard', plain: false }
+const EMPTY = { cls: 'wizard', sound: true, plain: false }
+const CHANGED = { cls: 'fighter', sound: false, plain: true }
 
 describe('useGameSave', () => {
   it('reads what was stored', async () => {
-    const { save } = await loadSave('{"cls":"fighter","plain":true}')
-    expect(save.value).toEqual({ cls: 'fighter', plain: true })
+    const { save } = await loadSave(JSON.stringify(CHANGED))
+    expect(save.value).toEqual(CHANGED)
   })
 
-  it.each([null, '', '{', 'null', '[]', '"fighter"', '{"cls":"toString","plain":"yes"}'])(
+  it.each([null, '', '{', 'null', '[]', '"fighter"', '{"cls":"toString","sound":0,"plain":"yes"}'])(
     'reads %s as empty',
     async (stored) => {
       const { save } = await loadSave(stored)
@@ -26,10 +27,10 @@ describe('useGameSave', () => {
 
   it("stores a change and keeps another tab's", async () => {
     const { save, updateSave } = await loadSave(null)
-    vi.mocked(localStorage.getItem).mockReturnValue('{"cls":"fighter","plain":false}')
+    vi.mocked(localStorage.getItem).mockReturnValue(JSON.stringify({ ...CHANGED, plain: false }))
     updateSave({ plain: true })
-    expect(save.value).toEqual({ cls: 'fighter', plain: true })
-    expect(localStorage.setItem).toHaveBeenCalledWith('game', '{"cls":"fighter","plain":true}')
+    expect(save.value).toEqual(CHANGED)
+    expect(localStorage.setItem).toHaveBeenCalledWith('game', JSON.stringify(CHANGED))
   })
 
   it('keeps earlier changes where nothing can be stored', async () => {
@@ -37,9 +38,9 @@ describe('useGameSave', () => {
     vi.mocked(localStorage.setItem).mockImplementationOnce(() => {
       throw new Error('full')
     })
-    updateSave({ cls: 'fighter' })
+    updateSave({ cls: 'fighter', sound: false })
     updateSave({ plain: true })
-    expect(save.value).toEqual({ cls: 'fighter', plain: true })
-    expect(localStorage.setItem).toHaveBeenLastCalledWith('game', '{"cls":"fighter","plain":true}')
+    expect(save.value).toEqual(CHANGED)
+    expect(localStorage.setItem).toHaveBeenLastCalledWith('game', JSON.stringify(CHANGED))
   })
 })

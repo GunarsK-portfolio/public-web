@@ -1,7 +1,9 @@
 import { Loader, Renderer, Scale, Scene, Scenes } from 'phaser'
 import { HEROES, PROPS, TILES } from '../art/sheets'
 import { Eye } from '../rules/eye'
-import { createRun, type Run } from '../run'
+import { Report } from '../rules/report'
+import { createRun, drink, type Run } from '../run'
+import type { Sfx } from '../sfx'
 import { Effects } from '../systems/effects'
 import { HeroSystem } from '../systems/hero'
 import { Hover } from '../systems/hover'
@@ -29,8 +31,12 @@ export class PlayScene extends Scene {
   private light!: Light
   private controls!: Input
   private eye!: Eye
+  private report!: Report
 
-  constructor(private readonly options: GameOptions) {
+  constructor(
+    private readonly options: GameOptions,
+    private readonly sfx: Sfx
+  ) {
     super('play')
     this.run = createRun(options)
   }
@@ -57,6 +63,8 @@ export class PlayScene extends Scene {
     const hover = new Hover(this.view, this.light.explored)
     this.controls = new Input(this, this.heroSystem, hover)
     this.eye = new Eye()
+    const { explored, inSight } = this.light
+    this.report = new Report(on, this.level, { explored, inSight, walls: this.view.walls })
 
     this.cameras.main.setBackgroundColor('#050408')
     this.scale.on(Scale.Events.RESIZE, this.light.lookAgain)
@@ -76,6 +84,7 @@ export class PlayScene extends Scene {
     const dt = Math.min(MAX_STEP, delta / 1000)
     const seconds = time / 1000
     const { hero } = this.heroSystem
+    this.run.time += dt
     this.heroSystem.update(dt, this.controls.update(dt))
     this.effects.update(seconds)
     this.light.update(hero, this.effects.flickerAt(seconds))
@@ -83,10 +92,16 @@ export class PlayScene extends Scene {
     const { x, y } = hero.cell
     this.heroSystem.draw(this.light.brightness[indexAt(this.level, x, y)] ?? 1)
     this.look(dt)
+    this.report.update(dt, this.run, hero, this.controls.hovered ?? this.heroSystem.target)
   }
 
   start() {
     this.controls.isOn = true
+  }
+
+  newRun(seed: number) {
+    this.run = createRun({ ...this.run, seed })
+    this.scene.restart()
   }
 
   setClass(cls: HeroClass) {
@@ -95,8 +110,18 @@ export class PlayScene extends Scene {
   }
 
   private use(object: LevelObject) {
-    const { content, project } = object
+    const { kind, content, project } = object
     if (!content) return
+    if (content === 'shrine') {
+      const isFilled = drink(this.run, object)
+      if (isFilled) this.sfx.heal()
+      this.report.tellShrine(this.run, isFilled)
+      return
+    }
+    if (kind === 'chest' && !this.run.objectsRead.has(object)) {
+      this.view.openChest(object)
+      this.sfx.open()
+    }
     this.run.objectsRead.add(object)
     this.options.on.panel(content, project)
   }

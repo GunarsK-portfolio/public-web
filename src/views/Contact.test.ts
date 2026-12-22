@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { ada } from '../__tests__/content'
 import { routerAt } from '../__tests__/router'
 import { useToast } from '../composables/useToast'
 import { api } from '../services'
@@ -7,16 +8,7 @@ import Contact from './Contact.vue'
 
 vi.mock('../services', () => ({
   api: {
-    getProfile: () =>
-      Promise.resolve({
-        id: 1,
-        name: 'Ada Lovelace',
-        title: 'Engineer',
-        email: 'ada@example.com',
-        location: 'London',
-        createdAt: '',
-        updatedAt: '',
-      }),
+    getProfile: () => Promise.resolve(ada),
     sendContactMessage: vi.fn(() => Promise.resolve()),
   },
 }))

@@ -34,7 +34,27 @@ const apiProxy = Object.fromEntries(
   ])
 )
 
-export default defineConfig(({ mode }) => ({
+// A build packs Phaser from its source, with only the parts the game uses; the dev server takes the whole engine
+const engine = {
+  resolve: {
+    alias: {
+      phaser: path.resolve(import.meta.dirname, 'src/game/engine.js'),
+      'phaser-src': path.resolve(import.meta.dirname, 'node_modules/phaser/src'),
+    },
+  },
+  // Phaser's own switches: anything but false turns the feature on
+  define: {
+    'typeof CANVAS_RENDERER': 'false',
+    'typeof FEATURE_SOUND': 'false',
+    'typeof PLUGIN_CAMERA3D': 'false',
+    'typeof PLUGIN_FBINSTANT': 'false',
+    'typeof WEBGL_DEBUG': 'false',
+    'typeof WEBGL_RENDERER': 'true',
+  },
+}
+
+export default defineConfig(({ command, mode }) => ({
+  ...(command === 'build' ? engine : {}),
   plugins: [vue(), siteHtml],
   build: {
     // Disable source maps in production to prevent source code exposure

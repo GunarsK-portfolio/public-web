@@ -18,4 +18,7 @@ const head = createHead()
 app.use(head)
 app.use(router)
 
-app.mount('#app')
+// The game's page has no header to flash, so / waits until its route is known, failed or not
+const mount = () => app.mount('#app')
+if (window.location.pathname === '/') void router.isReady().then(mount, mount)
+else mount()

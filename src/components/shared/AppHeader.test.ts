@@ -11,9 +11,16 @@ const render = async (path: string) =>
 
 describe('AppHeader', () => {
   it('lists Resume first after the name', async () => {
-    const wrapper = await render('/')
+    const wrapper = await render('/resume')
     const links = wrapper.findAll('header > div a').map((link) => link.text())
-    expect(links).toEqual(['Gunārs Kunakovs', 'Resume', 'Projects', 'Miniatures', 'Contact'])
+    expect(links).toEqual([
+      'Gunārs Kunakovs',
+      'Resume',
+      'Projects',
+      'Miniatures',
+      'Contact',
+      'Play the dungeon',
+    ])
     wrapper.unmount()
   })
 
@@ -24,15 +31,8 @@ describe('AppHeader', () => {
     wrapper.unmount()
   })
 
-  it('marks Resume, not the name, on / where the resume shows', async () => {
-    const wrapper = await render('/')
-    const current = wrapper.findAll('a[aria-current="page"]').map((link) => link.text())
-    expect(current).toEqual(['Resume', 'Resume'])
-    wrapper.unmount()
-  })
-
   it('opens the menu and closes it when a link is chosen', async () => {
-    const wrapper = await render('/')
+    const wrapper = await render('/resume')
     const dialog = wrapper.get('dialog').element
 
     await wrapper.get('button[aria-label="Open navigation menu"]').trigger('click')
@@ -45,7 +45,7 @@ describe('AppHeader', () => {
   })
 
   it('names the theme the button switches to', async () => {
-    const wrapper = await render('/')
+    const wrapper = await render('/resume')
     const button = wrapper.get('button[aria-label^="Switch to"]')
     const before = button.attributes('aria-label')
 

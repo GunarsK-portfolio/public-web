@@ -4,6 +4,21 @@ import pluginVue from 'eslint-plugin-vue'
 import prettierConfig from '@vue/eslint-config-prettier'
 import { withVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
 
+const restrictImports = (options) => ({ 'no-restricted-imports': ['error', options] })
+const NO_PHASER = {
+  name: 'phaser',
+  message: 'Only src/game/index.ts, scenes/ and systems/ import Phaser: jsdom cannot load it.',
+}
+const NO_VUE = { name: 'vue', message: 'The game does not know the app around it.' }
+const NO_APP = {
+  regex: '^(\\.\\./)+(components|composables|router|services|views)/',
+  message: NO_VUE.message,
+}
+const NO_STATIC_GAME = {
+  regex: '(^|/)game(/|/index(\\.[jt]s)?|/(scenes|systems)/.+)?$',
+  message: 'Load the game with import(), so no other page downloads it.',
+}
+
 export default withVueTs(
   { rootDir: import.meta.dirname },
   {
@@ -28,6 +43,18 @@ export default withVueTs(
       // A typed optional prop is undefined when not passed
       'vue/require-default-prop': 'off',
     },
+  },
+  {
+    files: ['src/**/*.{ts,vue}'],
+    rules: restrictImports({ paths: [NO_PHASER], patterns: [NO_STATIC_GAME] }),
+  },
+  {
+    files: ['src/game/**/*.ts'],
+    rules: restrictImports({ paths: [NO_PHASER, NO_VUE], patterns: [NO_APP] }),
+  },
+  {
+    files: ['src/game/index.ts', 'src/game/{scenes,systems}/**/*.ts'],
+    rules: restrictImports({ paths: [NO_VUE], patterns: [NO_APP] }),
   },
   {
     // Tests hand mocked methods to expect() and vi.mocked()

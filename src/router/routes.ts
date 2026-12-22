@@ -10,9 +10,14 @@ declare module 'vue-router' {
 
 export const routes: RouteRecordSingleView[] = [
   {
-    // `/` shows the resume until the game takes it; /resume is its canonical URL
+    // public/theme.js opens /resume instead for whoever chose the plain version
+    path: '/',
+    name: 'Play',
+    component: () => import('../views/Play.vue'),
+    meta: { title: 'Play the dungeon' },
+  },
+  {
     path: '/resume',
-    alias: '/',
     name: 'Resume',
     component: Resume,
     meta: { title: 'Resume' },

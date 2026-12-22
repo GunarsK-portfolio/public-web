@@ -24,6 +24,7 @@
     "dompurify": "^3.5.1",
     "marked": "^18.4.1",
     "mermaid": "^12.4.1",
+    "phaser": "^4.3.0",
     "vue": "^3.5.47",
     "vue-router": "^5.7.1"
   },

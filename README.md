@@ -7,6 +7,8 @@ Public-facing portfolio website built with Vue.js.
 
 ## Features
 
+- A game at `/`: a crypt that is new on every visit, where each object holds a part
+  of the portfolio
 - Resume at `/resume`, with a print layout for the PDF
 - Projects with detail pages, markdown and Mermaid diagrams
 - Miniatures gallery organized by themes
@@ -23,6 +25,7 @@ Public-facing portfolio website built with Vue.js.
 - **Framework**: Vue 3 (Composition API) with TypeScript
 - **Build Tool**: Vite
 - **UI**: own components in `src/components/shared/`, styled from design tokens
+- **Game**: Phaser 4, only the parts named in `src/game/engine.js`
 - **HTTP Client**: Axios
 - **Routing**: Vue Router
 - **Theme Management**: Custom composable
@@ -38,9 +41,12 @@ Public-facing portfolio website built with Vue.js.
 public-web/
 ├── src/
 │   ├── components/
+│   │   ├── game/         # The game's title card, HUD, menu and panels
+│   │   ├── portfolio/    # Resume and project parts, on pages and in panels
 │   │   └── shared/       # Reusable components
-│   ├── composables/      # Reusable logic (data loading, forms, theme, SEO, toasts)
+│   ├── composables/      # Data loading, forms, theme, SEO, toasts, game save
 │   ├── css/              # Design tokens, global styles, print layout
+│   ├── game/             # The game, see below
 │   ├── views/            # Page components, the error pages included
 │   ├── router/           # Route definitions, each page's title included
 │   ├── services/         # API service layer
@@ -154,7 +160,8 @@ Output is in the `dist/` directory.
 ## Deployment
 
 The `Dockerfile` builds the app and serves it with nginx as the non-root
-`nginx` user on port 8080.
+`nginx` user on port 8080. Browsers keep the hashed files under `/assets/` for a
+year and ask for everything else again each time.
 
 ## API Integration
 
@@ -191,6 +198,27 @@ Set `VITE_USE_MOCK_DATA=false` to connect to the public-api service.
 The contact form posts to messaging-api's `POST /contact`.
 
 API service configuration is in `src/services/api.ts`.
+
+## The Game
+
+`views/Play.vue` paints the title card first and then loads the engine, the art
+and the level. "Plain version" leads to `/resume`; the site opens there from then
+on, until the visitor enters the game again (`public/theme.js`, `useGameSave`).
+
+`src/game/` stands on its own, and ESLint holds its borders:
+
+- The app loads `index.ts` with `import()`, so no other page downloads the engine,
+  and talks to the running game through its `createGame`
+- Nothing in it imports Vue or the app
+- `index.ts`, `scenes/` and `systems/` are the only files that import Phaser;
+  `art/`, `rules/` and `world/` do not, so unit tests cover them
+
+`/?seed=1` makes the same level each time, for the same number of featured
+projects: each has a chest, up to three, and there are three when the API does
+not answer. `&class=fighter` picks the class. Such a run shows its load time and
+frame rate in the corner and puts the scene on `window.__game`.
+
+The sprite sheets in `src/game/art/sheets/` are baked in the `sprite-tools` repo.
 
 ## SEO
 
@@ -235,6 +263,7 @@ The application supports light and dark themes with automatic persistence:
 - **Persistence**: Theme preference saved to localStorage
 - **System Default**: Respects OS dark mode preference
 - **No Flash**: Theme applied before page render
+- **The Game**: Always dark
 - **Composable**: `useTheme.ts` for theme management
 
 Each colour is a CSS custom property in `src/css/tokens.css` that picks its
@@ -255,16 +284,16 @@ The application uses:
 ### Shared Components
 
 Reusable components in `src/components/shared/`: the header, page header,
-buttons, external links, panels, fields, field lists, tags, cards, dialogs,
-tooltips, toasts, profile links, the photo gallery, markdown, the loading state
-and the back-to-top button.
+buttons, external links, panels, fields, field lists, choices, tags, cards,
+dialogs, tooltips, toasts, site and profile links, the photo gallery, markdown,
+the loading state and the back-to-top button.
 
 ### Data Loading and Errors
 
 - `useApiData` loads one API read, retries an unreachable API, and shows a
   failure in place with a retry
 - A missing item opens the 404 page at the same URL; a 403 opens the
-  forbidden page
+  forbidden page, except in the game, which shows it in place
 - `usePortfolioContent` fetches each part of the profile content once for
   every page
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { useToast } from './useToast'
 
-const { toasts, dismiss, success, info, error } = useToast()
+const { toasts, dismiss, clear, success, info, error } = useToast()
 const texts = () => toasts.value.map((toast) => toast.text)
 
 afterEach(() => {
@@ -36,9 +36,11 @@ describe('useToast', () => {
     expect(texts()).toEqual(['The pot is empty'])
   })
 
-  it('drops an error with the success that makes it untrue', () => {
+  it('keeps an error through a success of something else, until it is cleared', () => {
     error('Failed to send')
-    success('Sent')
-    expect(texts()).toEqual(['Sent'])
+    success('Fresh coffee')
+    expect(texts()).toEqual(['Failed to send', 'Fresh coffee'])
+    clear('Failed to send')
+    expect(texts()).toEqual(['Fresh coffee'])
   })
 })

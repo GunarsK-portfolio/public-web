@@ -17,12 +17,15 @@ const dismiss = (id: number) => {
   toasts.value = toasts.value.filter((toast) => toast.id !== id)
 }
 
-// Takes the place of every passing text and of itself; an error stays until dismissed or until a success makes it untrue
+// Takes away an error that is no longer true
+const clear = (text: string) => {
+  toasts.value = toasts.value.filter((toast) => toast.text !== text)
+}
+
+// Takes the place of every passing text and of itself; an error stays until dismissed or cleared
 const show = (kind: ToastKind, text: string) => {
   const id = nextId++
-  const staying = toasts.value.filter(
-    (toast) => kind !== 'success' && toast.kind === 'error' && toast.text !== text
-  )
+  const staying = toasts.value.filter((toast) => toast.kind === 'error' && toast.text !== text)
   toasts.value = [...staying, { id, kind, text }]
   if (kind !== 'error') setTimeout(() => dismiss(id), SHOWN_MS)
 }
@@ -30,6 +33,7 @@ const show = (kind: ToastKind, text: string) => {
 export const useToast = () => ({
   toasts,
   dismiss,
+  clear,
   success: (text: string) => show('success', text),
   info: (text: string) => show('info', text),
   error: (text: string) => show('error', text),

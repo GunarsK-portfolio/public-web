@@ -51,7 +51,8 @@ describe('Contact', () => {
     wrapper.unmount()
   })
 
-  it('sends the message with the trap empty, then clears the form and shows one toast', async () => {
+  it('sends the message with the trap empty, then clears the form and the error of a failed try', async () => {
+    vi.mocked(api.sendContactMessage).mockRejectedValueOnce(new Error('down'))
     const wrapper = await render()
     const message = {
       name: 'Ada',
@@ -62,7 +63,12 @@ describe('Contact', () => {
     await fill(wrapper, message)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
+    expect(useToast().toasts.value).toEqual([
+      expect.objectContaining({ kind: 'error', text: 'The message was not sent. Try again.' }),
+    ])
 
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
     expect(api.sendContactMessage).toHaveBeenCalledWith({ ...message, website: '' })
     expect((wrapper.get('[name="message"]').element as HTMLTextAreaElement).value).toBe('')
     expect(useToast().toasts.value).toEqual([

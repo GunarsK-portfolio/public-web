@@ -40,7 +40,7 @@ describe('recoverFailedLoads', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
-  it('reloads on the page the visitor was going to, once', async () => {
+  it('reloads on the page the visitor was going to, once, then says so until a page opens', async () => {
     const router = createRouter()
     breakPage(router, 'Projects')
     await open(router, '/contact')
@@ -58,6 +58,9 @@ describe('recoverFailedLoads', () => {
     expect(toasts.value).toMatchObject([
       { kind: 'error', text: 'The page did not load. Try again.' },
     ])
+
+    await open(router, '/resume')
+    expect(toasts.value).toEqual([])
   })
 
   it('leaves alone a visitor who has gone to another page since', async () => {

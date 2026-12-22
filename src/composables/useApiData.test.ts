@@ -6,14 +6,18 @@ import { createApiData, useApiData, useApiItem } from './useApiData'
 
 const replace = vi.fn().mockResolvedValue(undefined)
 
+const page = {
+  name: 'ProjectDetail',
+  path: '/projects/a%20b',
+  params: { slug: 'a b' },
+  query: { a: '1' },
+  hash: '#top',
+}
+const useRoute = vi.fn(() => page)
+
 vi.mock('vue-router', () => ({
   useRouter: () => ({ replace }),
-  useRoute: () => ({
-    path: '/projects/a%20b',
-    params: { slug: 'a b' },
-    query: { a: '1' },
-    hash: '#top',
-  }),
+  useRoute: () => useRoute(),
 }))
 
 describe('createApiData', () => {
@@ -132,6 +136,15 @@ describe('useApiData', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(replace).toHaveBeenCalledWith({ name: 'Forbidden' })
     expect(state.loading.value).toBe(true)
+  })
+
+  it('shows a 403 in place in the game, whose run another page would end', async () => {
+    useRoute.mockReturnValueOnce({ ...page, name: 'Play' })
+    const state = useApiData(vi.fn().mockRejectedValue(httpError(403, { error: 'forbidden' })))
+    await state.load()
+    expect(replace).not.toHaveBeenCalled()
+    expect(state.loading.value).toBe(false)
+    expect(state.error.value).toBe('forbidden')
   })
 
   it('shows the failure in place when the other page cannot open', async () => {

@@ -82,11 +82,15 @@ const { form, values, errors, sending, submit } = useForm({
   submit: api.sendContactMessage,
 })
 
+const NOT_SENT = 'The message was not sent. Try again.'
+
 const send = async () => {
   try {
-    if (await submit()) toast.success('Message sent.')
+    if (!(await submit())) return
+    toast.clear(NOT_SENT)
+    toast.success('Message sent.')
   } catch {
-    toast.error('The message was not sent. Try again.')
+    toast.error(NOT_SENT)
   }
 }
 </script>

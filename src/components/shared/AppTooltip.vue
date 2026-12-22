@@ -58,9 +58,10 @@ let briefTimer: number | undefined
 
 const onPointerDown = ({ pointerType }: PointerEvent) => {
   if (!props.brief || pointerType === 'mouse') return
-  dismissed.value = false
+  // Only the finger's part ends, so a keyboard focus that came meanwhile keeps it open
+  hovered.value = true
   window.clearTimeout(briefTimer)
-  briefTimer = window.setTimeout(() => (dismissed.value = active.value), BRIEF_MS)
+  briefTimer = window.setTimeout(() => (hovered.value = false), BRIEF_MS)
 }
 
 watch(shown, async (isShown) => {

@@ -17,12 +17,7 @@
             @pointerdown="onPointerDown($event, button.id)"
             @click="onClick($event, button.id)"
           >
-            <canvas
-              ref="icons"
-              class="ability-bar__icon"
-              :width="ICON_SIZE"
-              :height="ICON_SIZE"
-            ></canvas>
+            <img :src="icons[button.id]" alt="" class="ability-bar__icon" />
             <span
               v-if="button.rest"
               :key="button.rest.from"
@@ -47,11 +42,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, useTemplateRef } from 'vue'
+import { computed } from 'vue'
 import AppButton from '../shared/AppButton.vue'
 import AppTooltip from '../shared/AppTooltip.vue'
 import { ICON_SIZE, iconOf } from '../../game/art/icons'
-import { penFor, shownAt } from '../../game/art/px'
+import { shownAt } from '../../game/art/px'
 import { ABILITY_KEYS, DRINK } from '../../game/controls'
 import { ABILITIES, abilitiesOf, barTo, takesScroll } from '../../game/rules/abilities'
 import { CLASSES } from '../../game/rules/classes'
@@ -131,15 +126,8 @@ const buttons = computed((): Button[] => {
   return [...abilities, potion]
 })
 
-const icons = useTemplateRef<HTMLCanvasElement[]>('icons')
-
-// The hero's class never changes while he plays
-onMounted(() => {
-  buttons.value.forEach(({ id }, i) => {
-    const canvas = icons.value?.[i]
-    if (canvas) penFor(canvas).drawImage(iconOf(id), 0, 0)
-  })
-})
+// As images: a canvas would be dimmed anew for every picture of the game. The hero's class never changes while he plays
+const icons = Object.fromEntries(buttons.value.map(({ id }) => [id, iconOf(id).toDataURL()]))
 
 const onPointerDown = ({ button }: PointerEvent, id: ActionId) => {
   if (button === 0) emit('use', id)
@@ -172,6 +160,8 @@ const onClick = ({ detail, pointerType }: PointerEvent, id: ActionId) => {
   width: v-bind(ICON);
   height: v-bind(ICON);
   image-rendering: pixelated;
+  /* A long press is on the button, not on an image to save */
+  pointer-events: none;
 }
 
 .ability-bar__button--dim .ability-bar__icon {

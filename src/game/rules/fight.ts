@@ -45,7 +45,7 @@ import {
 } from './abilities'
 import { heal, hurtHero, wound, type Harm } from './combat'
 import { roll } from './dice'
-import { HERO_RADIUS, type Hero } from './hero'
+import { ARRIVED, HERO_RADIUS, type Hero } from './hero'
 import { Lair } from './lair'
 import { FINDING, gain, readingOf } from './levels'
 import { canDrink, chestOf, dropsOf, healingOf, Loot } from './loot'
@@ -353,10 +353,10 @@ export class Fight implements Surroundings {
       .filter((cell) => walk(cell.x, cell.y) && stepsTo(cell) < FAR)
       .sort((a, b) => stepsTo(a) - stepsTo(b))
       .map(centreOf)
-    return (
-      spots.find((at) => distance(at, monster) < range && this.fliesTo(throws, at, monster)) ??
-      monster
-    )
+    // He stops a hair beside it, and must get there from that point too
+    const isGood = (at: Point) =>
+      distance(at, monster) < range - ARRIVED && this.fliesTo(throws, at, monster, ARRIVED)
+    return spots.find(isGood) ?? monster
   }
 
   // Rested, and he has his hands free
@@ -441,8 +441,9 @@ export class Fight implements Surroundings {
     this.show.burst('rubble', along(monster, towards(monster, this.hero), 1.2), 4)
   }
 
-  fliesTo(kind: ProjectileKind, from: Point, to: Point) {
-    return hasClearWay(this.walkOf(kind), from, to, FLIGHTS[kind].berth ?? BERTH)
+  // spare: cells its way must have clear on top of its own
+  fliesTo(kind: ProjectileKind, from: Point, to: Point, spare = 0) {
+    return hasClearWay(this.walkOf(kind), from, to, (FLIGHTS[kind].berth ?? BERTH) + spare)
   }
 
   canStrike(monster: Monster, reach: number) {

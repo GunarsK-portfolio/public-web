@@ -16,7 +16,7 @@ task test:coverage
 
 ## Test Files
 
-54 test files, 586 tests. Every path is under `src/` except the last.
+54 test files, 587 tests. Every path is under `src/` except the last.
 
 | File                                        | Tests | Covers                                                         |
 | ------------------------------------------- | ----- | -------------------------------------------------------------- |
@@ -56,7 +56,7 @@ task test:coverage
 | `game/rules/levels.test.ts`                 | 2     | experience and levels                                          |
 | `game/rules/light.test.ts`                  | 14    | which lights leave a room, falloff, tint                       |
 | `game/rules/loot.test.ts`                   | 8     | what drops, where it lands, picking it up                      |
-| `game/rules/orders.test.ts`                 | 21    | walking up, waiting orders, targets                            |
+| `game/rules/orders.test.ts`                 | 22    | walking up, waiting orders, targets                            |
 | `game/rules/pace.test.ts`                   | 13    | pictures a second, moving and still                            |
 | `game/rules/report.test.ts`                 | 22    | what the HUD is told, and when                                 |
 | `game/rules/steering.test.ts`               | 11    | monsters find the way and never walk on the spot               |

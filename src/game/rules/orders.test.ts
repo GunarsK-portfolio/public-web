@@ -169,6 +169,15 @@ describe('an ability', () => {
     if (mark === '~') expect(walked).toBeLessThan(3)
   })
 
+  it('thrown from the very edge of its range is thrown, though he stops a hair short', () => {
+    start('wizard', [put('skel', 8, 8)])
+    game.hero.moveTo({ x: 1.5, y: 1.5 })
+    const monster = Object.assign(dummyOf(game.fight.monsters[0]), { x: 8.86, y: 8.86 })
+    orders.act('firebolt', monster)
+    play(4)
+    expect(lostBy(monster)).toBeGreaterThan(0)
+  })
+
   it('has him stop when the monster he walks up to dies', () => {
     start('fighter', [put('skel', 17, 6)])
     const monster = dummyOf(game.fight.monsters[0])

@@ -167,6 +167,10 @@ describe('GameHud', () => {
     if (!pen) throw new Error('No map')
     const painted = vi.mocked(pen.fillRect).mock.calls
     expect(painted).toEqual([
+      // Under each cell its edge
+      [1, -1, 4, 4],
+      [-1, 1, 4, 4],
+      [1, 1, 4, 4],
       [2, 0, 2, 2],
       [0, 2, 2, 2],
       [2, 2, 2, 2],
@@ -178,7 +182,7 @@ describe('GameHud', () => {
 
     painted.length = 0
     await wrapper.setProps({ map: { ...map, marks: [], foes: [] } })
-    expect(painted).toHaveLength(4)
+    expect(painted).toHaveLength(7)
     wrapper.unmount()
   })
 

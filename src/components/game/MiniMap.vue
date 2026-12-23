@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
 import { onMounted, useTemplateRef, watch } from 'vue'
-import { MAP } from '../../game/art/palette'
+import { MAP, VOID } from '../../game/art/palette'
 import { penFor } from '../../game/art/px'
 import { FLATNESS, type Point } from '../../game/iso'
 import type { MapView } from '../../game/types'
@@ -29,17 +29,19 @@ const draw = () => {
   if (!canvas.value) return
   const pen = penFor(canvas.value)
   const { width, height, cells, hero, marks, foes } = props.map
+  const mark = ({ x, y }: Point, colour: string, size = 3) => {
+    pen.fillStyle = colour
+    pen.fillRect(Math.floor(x * CELL) - 1, Math.floor(y * CELL) - 1, size, size)
+  }
   pen.clearRect(0, 0, width * CELL, height * CELL)
+  // Its dark edge: a CSS shadow would be made anew for every picture of the game
+  cells.forEach((cell, i) => cell && mark(pointAt(props.map, i), VOID, CELL + 2))
   cells.forEach((cell, i) => {
     if (!cell) return
     pen.fillStyle = MAP[cell]
     const { x, y } = pointAt(props.map, i)
     pen.fillRect(x * CELL, y * CELL, CELL, CELL)
   })
-  const mark = ({ x, y }: Point, colour: string) => {
-    pen.fillStyle = colour
-    pen.fillRect(Math.floor(x * CELL) - 1, Math.floor(y * CELL) - 1, 3, 3)
-  }
   for (const foe of foes) mark(foe, MAP.foe)
   for (const { isRead, ...at } of marks) mark(at, isRead ? MAP.read : MAP.unread)
   mark(hero, MAP.hero)
@@ -64,7 +66,6 @@ watch(() => props.map, draw, { flush: 'post' })
   left: 50%;
   image-rendering: pixelated;
   opacity: 0.8;
-  filter: drop-shadow(0 0 2px var(--page)) drop-shadow(0 0 2px var(--page));
   transform: translate(-50%, -50%) scaleY(v-bind(FLATNESS)) rotate(45deg);
 }
 </style>

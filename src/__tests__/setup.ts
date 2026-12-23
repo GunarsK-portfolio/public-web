@@ -36,7 +36,6 @@ const penFor = (canvas: HTMLCanvasElement) => ({
   canvas,
   clearRect: vi.fn(),
   fillRect: vi.fn(),
-  drawImage: vi.fn(),
   createImageData: blank,
   getImageData: (_x: number, _y: number, width: number, height: number) => blank(width, height),
   putImageData: vi.fn(),
@@ -47,6 +46,7 @@ HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
   pens.set(this, pen)
   return pen
 } as never
+HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
 
 // Mock @unhead/vue for SEO composable
 vi.mock('@unhead/vue', () => ({

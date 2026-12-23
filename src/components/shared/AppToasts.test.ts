@@ -5,17 +5,22 @@ import { addMain } from '../../__tests__/dom'
 import { useToast } from '../../composables/useToast'
 import AppToasts from './AppToasts.vue'
 
+// A toast raised from a button that has the focus, which goes to the toast's own
+async function raise() {
+  const send = document.createElement('button')
+  document.body.append(send)
+  const wrapper = mount(AppToasts, { attachTo: document.body })
+  send.focus()
+  useToast().error('Could not send')
+  await nextTick()
+  const dismiss = wrapper.get<HTMLButtonElement>('button[aria-label="Dismiss"]').element
+  dismiss.focus()
+  return { send, wrapper, dismiss }
+}
+
 describe('AppToasts', () => {
   it('hands focus back to where it came from when a focused toast is dismissed', async () => {
-    const send = document.createElement('button')
-    document.body.append(send)
-    const wrapper = mount(AppToasts, { attachTo: document.body })
-    send.focus()
-
-    useToast().error('Could not send')
-    await nextTick()
-    const dismiss = wrapper.get('button[aria-label="Dismiss"]').element as HTMLButtonElement
-    dismiss.focus()
+    const { send, wrapper, dismiss } = await raise()
     dismiss.click()
     await nextTick()
 
@@ -27,15 +32,7 @@ describe('AppToasts', () => {
 
   it('takes focus to the content when where it came from was disabled', async () => {
     const main = addMain()
-    const send = document.createElement('button')
-    document.body.append(send)
-    const wrapper = mount(AppToasts, { attachTo: document.body })
-    send.focus()
-
-    useToast().error('Could not send')
-    await nextTick()
-    const dismiss = wrapper.get('button[aria-label="Dismiss"]').element as HTMLButtonElement
-    dismiss.focus()
+    const { send, wrapper, dismiss } = await raise()
     send.disabled = true
     dismiss.click()
     await nextTick()

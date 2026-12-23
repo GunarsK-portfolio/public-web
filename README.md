@@ -7,8 +7,8 @@ Public-facing portfolio website built with Vue.js.
 
 ## Features
 
-- A game at `/`: a crypt that is new on every visit, where each object holds a part
-  of the portfolio
+- A game at `/`: a crypt that is new on every visit, with monsters to fight and
+  a part of the portfolio in each object
 - Resume at `/resume`, with a print layout for the PDF
 - Projects with detail pages, markdown and Mermaid diagrams
 - Miniatures gallery organized by themes

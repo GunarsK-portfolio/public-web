@@ -118,7 +118,7 @@ jsdom cannot load Phaser, so unit tests cover `src/game/` without `scenes/`,
 `systems/` and `index.ts`; ESLint keeps Phaser out of the rest. `map` in
 `src/__tests__/map.ts` draws a level from text, and `startFight` in `fight.ts`
 beside it puts monsters in a hall. The E2E suite plays a fight, and its
-`task bot:run` whole runs.
+`task bot:run` plays whole runs.
 
 ## Contributing Tests
 

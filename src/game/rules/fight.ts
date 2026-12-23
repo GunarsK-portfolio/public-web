@@ -504,9 +504,9 @@ export class Fight implements Surroundings {
     this.pending.push({ at: this.run.time + seconds, act })
   }
 
-  // Where a shot starts: an arm's length ahead, unless that is inside a wall
-  private inFrontOf(from: Point, angle: number): Point {
-    const at = along(from, stepAt(angle), 0.45)
+  // Where a shot starts: an arm's length ahead, unless that is past its end or inside a wall
+  private inFrontOf(from: Point, angle: number, end?: Point): Point {
+    const at = along(from, stepAt(angle), end ? Math.min(0.45, distance(from, end)) : 0.45)
     return canStand(this.walk, at, 0) ? at : { x: from.x, y: from.y }
   }
 
@@ -536,7 +536,8 @@ export class Fight implements Surroundings {
     const { sound } = FLIGHTS[kind]
     // Several at a time sound as one
     if (sound && !shot.delay) this.show.play(sound)
-    this.projectiles.push(new Projectile(kind, this.inFrontOf(shooter, angle), angle + off, shot))
+    const start = this.inFrontOf(shooter, angle, shot.end)
+    this.projectiles.push(new Projectile(kind, start, angle + off, shot))
   }
 
   // What lets that kind through

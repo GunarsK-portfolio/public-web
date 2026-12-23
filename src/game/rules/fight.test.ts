@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dummyOf, HALL, HERO, lostBy, playFor, put, show, startFight } from '../../__tests__/fight'
-import { distance } from '../iso'
+import { distance, type Point } from '../iso'
 import { fill, limitsOf, REFILL, type Run } from '../run'
 import { cellIndexAt, type ContentId, type Level, type LevelObject } from '../world/level'
 import { ABILITIES, abilitiesOf, DARTS, SURGE, type AbilityId } from './abilities'
@@ -214,6 +214,14 @@ describe('abilities', () => {
     expect(show.scorch).toHaveBeenCalledTimes(1)
   })
 
+  it.each([0.1, 5])('Fireball bursts right on a spot %d cells away', (away) => {
+    start('wizard')
+    const spot = { x: HERO.x + away, y: HERO.y }
+    fight.use('fireball', spot)
+    play(1.5)
+    expect(distance(show.scorch.mock.lastCall?.[0] as Point, spot)).toBeCloseTo(0)
+  })
+
   it('a scroll casts Fireball before its level, once, for no mana', () => {
     start('wizard', [put('skel', 15, 6)], { level: 1 })
     run.scrolls = 1
@@ -371,12 +379,15 @@ describe('projectiles', () => {
       play(1.5)
       expect(lostBy(behind)).toBe(0)
 
-      start('wizard', [put('rat', 14, 6)])
-      hero.moveTo({ x: 10 + shift, y: 6.5 })
-      const monster = dummy()
-      fight.use('firebolt', { x: 17.5, y: 6.5 })
-      play(1.5)
-      expect(lostBy(monster), `from ${10 + shift}`).toBeGreaterThan(0)
+      // Nor one right at his feet
+      for (const x of [14.5, 10.1 + shift]) {
+        start('wizard', [put('rat', 14, 6)])
+        hero.moveTo({ x: 10 + shift, y: 6.5 })
+        const monster = Object.assign(dummy(), { x })
+        fight.use('firebolt', { x: 17.5, y: 6.5 })
+        play(1.5)
+        expect(lostBy(monster), `at ${x} from ${10 + shift}`).toBeGreaterThan(0)
+      }
     }
   })
 

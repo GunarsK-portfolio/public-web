@@ -12,7 +12,7 @@ import {
 import type { Random } from './rng'
 import type { RoomRole, Setting } from './settings'
 
-// How many live in a room at most; and by its role, on top of two and of one for every three rooms on the way there
+// Draws for a room at most, a pair being one; and by its role, on top of two and of one for every three rooms on the way there
 const MOST = 5
 const EXTRA: Partial<Record<RoomRole, number>> = {
   library: 0,

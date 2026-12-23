@@ -131,16 +131,18 @@ export class Projectile {
       this.delay -= dt
       return undefined
     }
+    // Not past its end
+    const flown = Math.min(dt, this.life - this.age)
     this.age += dt
     const target = this.prey ?? this.spot
     if (target) this.steer(dt, target)
-    const steps = Math.ceil((this.speed * dt) / LOOK_EVERY)
+    const steps = Math.ceil((this.speed * flown) / LOOK_EVERY)
     const way = stepAt(this.angle)
     for (let step = 0; step < steps; step++) {
-      this.x += (way.x * this.speed * dt) / steps
-      this.y += (way.y * this.speed * dt) / steps
       const met = meet(this)
       if (met) return met
+      this.x += (way.x * this.speed * flown) / steps
+      this.y += (way.y * this.speed * flown) / steps
     }
     if (this.age >= this.life) this.isSpent = true
     return undefined

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { addMain } from '../../__tests__/dom'
+import { addMain, takesEnter } from '../../__tests__/dom'
 import AppDialog from './AppDialog.vue'
 
 const render = (open: boolean) =>
@@ -54,12 +54,8 @@ describe('AppDialog', () => {
   it('takes no Enter that is still held from the button that opened it', () => {
     const wrapper = render(true)
     const close = wrapper.get('button[aria-label="Close"]').element
-    const enter = (repeat: boolean) =>
-      close.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true })
-      )
-    expect(enter(true)).toBe(false)
-    expect(enter(false)).toBe(true)
+    expect(takesEnter(close, true)).toBe(false)
+    expect(takesEnter(close)).toBe(true)
     wrapper.unmount()
   })
 

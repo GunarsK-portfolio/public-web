@@ -1,30 +1,36 @@
 import type { GameObjects, Scene } from 'phaser'
+import { GLEAMS } from '../art/palette'
 import { PROPS, TILES } from '../art/sheets'
-import { depthAt, HALF_H, HALF_W, toScreen, type Point } from '../iso'
+import {
+  along,
+  cellsAround,
+  centreOf,
+  depthAt,
+  DEPTHS,
+  HALF_H,
+  HALF_W,
+  toScreen,
+  type Point,
+} from '../iso'
+import { shineOf } from '../rules/light'
 import type { FrameRange } from '../types'
 import {
+  FLAT,
   indexAt,
   isFloor,
   isTall,
+  leanOf,
   pointAt,
   type Level,
   type LevelObject,
-  type PropKind,
 } from '../world/level'
 import type { Effects } from './effects'
-import { addFrame, boxOf, frameAt, originOf, type Box } from './textures'
+import { addFrame, boxOf, frameAt, lightUp, originOf, rangeOf, type Box } from './textures'
 
-// Cells from a hung prop's cell to its wall
-const TO_WALL: Partial<Record<PropKind, number>> = {
-  torch: 0.46,
-  banner: 0.46,
-  tapestry: 0.47,
-  diplomas: 0.47,
-  shelf: 0.3,
-  rack: 0.36,
-  minis: 0.28,
-}
-const FLAT: PropKind[] = ['gold', 'bones']
+// Pixels the floor's texture reaches beyond its cells, for what a tile draws outside its own
+const MARGIN = 32
+// What a tall wall covers: a hero so many cells behind it, and so many pixels beside, above or below its foot
+const COVERS = { cells: 4, beside: 24, above: 54, below: 42 }
 const FADED = 0.4
 
 // One picture in a cell: upright ones take the light's tint, lights shine only while in sight
@@ -41,15 +47,11 @@ interface ObjectArt extends Box {
   cell: number
 }
 
+const isHung = ({ wall, blocks }: LevelObject) => wall !== undefined && !blocks
+
 // The same cell always gets the same variant
 const variant = (x: number, y: number, [first, count]: FrameRange) =>
   first + ((((x * 73856093) ^ (y * 19349663)) >>> 0) % count)
-
-function frames(ranges: Record<string, FrameRange> | undefined, kind: string): FrameRange {
-  const range = ranges?.[kind]
-  if (!range) throw new Error(`The art has no ${kind}`)
-  return range
-}
 
 // The level's pictures: the floor in one texture, walls and props sorted by depth
 export class LevelView {
@@ -60,6 +62,7 @@ export class LevelView {
   private readonly floor: GameObjects.RenderTexture
   private readonly tall = new Map<number, GameObjects.Image>()
   private faded = new Set<GameObjects.Image>()
+  private pointed: GameObjects.Image | undefined
 
   constructor(
     private readonly scene: Scene,
@@ -77,26 +80,57 @@ export class LevelView {
     this.floor.render()
   }
 
+  // For the rest of the run, a lost context included: the texture keeps what was drawn on it
+  readonly scorch = (point: Point) => {
+    const at = toScreen(point)
+    this.floor.stamp('scorch', undefined, at.x - this.floor.x, at.y - this.floor.y, {
+      alpha: 0.85,
+      scale: 1.2,
+    })
+    this.drawFloor()
+  }
+
   openChest(chest: LevelObject) {
-    const art = this.cells
-      .get(indexAt(this.level, chest.x, chest.y))
-      ?.find(({ object }) => object === chest)
-    art?.image.setTexture(...frameAt(PROPS, frames(PROPS.meta.index, 'chestOpen')[0]))
+    this.imageOf(chest)?.setTexture(...frameAt(PROPS, rangeOf(PROPS.meta.index, 'chestOpen')[0]))
+  }
+
+  // The one under the mouse
+  pointAt(target: unknown) {
+    const art = this.readable.find(({ object }) => object === target)
+    const image = art && this.imageOf(art.object)
+    if (image === this.pointed) return
+    if (this.pointed) lightUp(this.pointed)
+    if (image) lightUp(image, GLEAMS.thing)
+    this.pointed = image
   }
 
   // Tall walls between the camera and the hero let him show through
   update(hero: Point) {
-    const at = toScreen(hero.x, hero.y)
+    const at = toScreen(hero)
+    const { cells, beside, above, below } = COVERS
     const now = new Set<GameObjects.Image>()
-    for (let y = Math.floor(hero.y) - 1; y <= hero.y + 4; y++)
-      for (let x = Math.floor(hero.x) - 1; x <= hero.x + 4; x++) {
+    for (let y = Math.floor(hero.y) - 1; y <= hero.y + cells; y++)
+      for (let x = Math.floor(hero.x) - 1; x <= hero.x + cells; x++) {
         const wall = this.tall.get(indexAt(this.level, x, y))
         if (!wall || x + y + 1 <= hero.x + hero.y) continue
-        if (Math.abs(wall.x - at.x) < 24 && wall.y - at.y < 42 && wall.y - at.y > -54) now.add(wall)
+        const down = wall.y - at.y
+        if (Math.abs(wall.x - at.x) < beside && down < below && down > -above) now.add(wall)
       }
     for (const wall of this.faded) if (!now.has(wall)) wall.setAlpha(1)
     for (const wall of now) wall.setAlpha(FADED)
     this.faded = now
+  }
+
+  private imageOf(object: LevelObject) {
+    const cell = this.cells.get(this.cellOf(object))
+    return cell?.find((art) => art.object === object)?.image
+  }
+
+  // What hangs is seen and lit as its wall is
+  private cellOf(object: LevelObject) {
+    const { x, y, wall } = object
+    if (!isHung(object)) return indexAt(this.level, x, y)
+    return wall === 'west' ? indexAt(this.level, x - 1, y) : indexAt(this.level, x, y - 1)
   }
 
   private add(cell: number, art: CellArt) {
@@ -108,21 +142,26 @@ export class LevelView {
 
   private buildFloor() {
     const { width, height, floor, setting } = this.level
-    const x0 = -height * HALF_W - 32
-    const y0 = -32
+    const x0 = -height * HALF_W - MARGIN
+    const y0 = -MARGIN
     const [originX, originY] = originOf(TILES)
     const texture = this.scene.add
-      .renderTexture(x0, y0, (width + height) * HALF_W + 64, (width + height) * HALF_H + 80)
+      .renderTexture(
+        x0,
+        y0,
+        (width + height) * HALF_W + 2 * MARGIN,
+        (width + height) * HALF_H + 2 * MARGIN
+      )
       .setOrigin(0)
-      .setDepth(0)
+      .setDepth(DEPTHS.floor)
       .preserve(true)
     floor.forEach((kind, cell) => {
       if (kind === null) return
       const { x, y } = pointAt(this.level, cell)
-      const at = toScreen(x + 0.5, y + 0.5)
+      const at = toScreen(centreOf({ x, y }))
       const [key, frame] = frameAt(
         TILES,
-        variant(x, y, frames(TILES.meta.index[setting]?.floor, kind))
+        variant(x, y, rangeOf(TILES.meta.index[setting]?.floor, kind))
       )
       texture.stamp(key, frame, at.x - x0, at.y - y0, { originX, originY })
     })
@@ -136,13 +175,16 @@ export class LevelView {
     const floorAt = (x: number, y: number) => isFloor(this.level, x, y)
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
-        const near = [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => floorAt(x + dx, y + dy)))
-        if (floorAt(x, y) || !near) continue
+        if (floorAt(x, y) || !cellsAround({ x, y }, 1).some((near) => floorAt(near.x, near.y)))
+          continue
         const isHigh = isTall(this.level, x, y)
         const cell = indexAt(this.level, x, y)
-        const at = toScreen(x + 0.5, y + 0.5)
-        const frame = variant(x, y, frames(wall, isHigh ? 'tall' : 'low'))
-        const image = addFrame(this.scene, TILES, frame, at.x, at.y).setDepth(depthAt(x + 1, y))
+        const middle = centreOf({ x, y })
+        const at = toScreen(middle)
+        const frame = variant(x, y, rangeOf(wall, isHigh ? 'tall' : 'low'))
+        const image = addFrame(this.scene, TILES, frame, at.x, at.y).setDepth(
+          depthAt(middle, 'wall')
+        )
         this.add(cell, { image })
         this.walls.add(cell)
         if (isHigh) this.tall.set(cell, image)
@@ -150,25 +192,16 @@ export class LevelView {
   }
 
   private buildObject(object: LevelObject) {
-    const { kind, x, y, wall, blocks, brazier, content } = object
-    // What hangs is seen and lit as its wall is
-    const isHung = wall && !blocks
-    const cell = indexAt(
-      this.level,
-      isHung && wall === 'west' ? x - 1 : x,
-      isHung && wall === 'north' ? y - 1 : y
-    )
-    const off = wall ? (TO_WALL[kind] ?? 0) : 0
-    const at = toScreen(
-      x + 0.5 - (wall === 'west' ? off : 0),
-      y + 0.5 - (wall === 'north' ? off : 0)
-    )
+    const { kind, wall, content } = object
+    const cell = this.cellOf(object)
+    const middle = centreOf(object)
+    const at = toScreen(along(middle, leanOf(object), 1))
     // The second frame faces the other wall
-    const frame = frames(PROPS.meta.index, kind)[0] + (wall === 'west' ? 1 : 0)
-    const image = addFrame(this.scene, PROPS, frame, at.x, at.y)
-    if (FLAT.includes(kind)) image.setDepth(depthAt(x, y) - 4)
-    else if (isHung) image.setDepth(depthAt(x, y) + 2)
-    else image.setDepth(depthAt(x + 1, y) + 1)
+    const frame = rangeOf(PROPS.meta.index, kind)[0] + (wall === 'west' ? 1 : 0)
+    // What hangs or lies there is under whoever stands in its cell
+    const layer = FLAT.includes(kind) ? 'flat' : isHung(object) ? 'hung' : 'prop'
+    const foot = layer === 'prop' ? middle : object
+    const image = addFrame(this.scene, PROPS, frame, at.x, at.y).setDepth(depthAt(foot, layer))
     this.add(cell, { image, object })
     if (content) {
       const { left, top, right, bottom } = boxOf(this.scene, PROPS, frame)
@@ -182,23 +215,17 @@ export class LevelView {
       })
     }
 
-    if (kind === 'torch') this.addFlame(cell, at.x, at.y - 33, depthAt(x, y) + 3)
-    if (brazier) this.addFlame(cell, at.x, at.y - 47, depthAt(x + 1, y) + 3, 1.6)
-    if (kind === 'shrine')
-      this.add(cell, {
-        image: this.effects.glow(at.x, at.y - 18, 'glowBlue', 0.9, 0.5),
-        isGlow: true,
-      })
-    if (kind === 'seal')
-      this.add(cell, {
-        image: this.effects.glow(at.x, at.y - 22, 'glowRed', 1, 0.45),
-        isGlow: true,
-      })
-  }
-
-  private addFlame(cell: number, x: number, y: number, depth: number, scale?: number) {
-    const [flame, glow] = this.effects.flame(x, y, depth, scale)
-    this.add(cell, { image: flame, isFlame: true })
-    this.add(cell, { image: glow, isGlow: true })
+    const { flame, glow } = shineOf(object) ?? {}
+    if (flame) {
+      const top = at.y - flame.height
+      const images = this.effects.flame(at.x, top, depthAt(foot, 'flame'), flame.scale)
+      this.add(cell, { image: images[0], isFlame: true })
+      this.add(cell, { image: images[1], isGlow: true })
+    }
+    if (glow) {
+      const { key, height, scale, alpha } = glow
+      const image = this.effects.glow(at.x, at.y - height, key, scale, alpha)
+      this.add(cell, { image, isGlow: true })
+    }
   }
 }

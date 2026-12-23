@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Orb, ORB_SIZE } from './orb'
+import { Orb, ORB_SIZE, type Liquid } from './orb'
 
 type Pixel = [r: number, g: number, b: number, a: number]
 
-function orbOn(liquid: 'Hit points' | 'Mana') {
+function orbOn(liquid: Liquid) {
   const data = new Uint8ClampedArray(ORB_SIZE * ORB_SIZE * 4)
   const pen = { createImageData: () => ({ data }), putImageData: vi.fn() }
   const orb = new Orb(pen as unknown as CanvasRenderingContext2D, liquid)
@@ -19,14 +19,14 @@ function orbOn(liquid: 'Hit points' | 'Mana') {
 
 describe('Orb', () => {
   it('is round, with nothing painted in its corners', () => {
-    const { orb, at } = orbOn('Hit points')
+    const { orb, at } = orbOn('health')
     orb.show(1)
     expect(at(0, 0)[3]).toBe(0)
     expect(at(ORB_SIZE / 2, 1)[3]).toBe(255)
   })
 
   it('holds as much of its liquid as it is told', () => {
-    const { orb, height } = orbOn('Hit points')
+    const { orb, height } = orbOn('health')
     orb.show(0)
     const empty = height()
     orb.show(0.5)
@@ -37,7 +37,7 @@ describe('Orb', () => {
   })
 
   it('nears a new level over a few pictures', () => {
-    const { orb, height } = orbOn('Hit points')
+    const { orb, height } = orbOn('health')
     orb.show(1)
     const full = height()
     orb.update(1 / 12, 0)
@@ -48,7 +48,7 @@ describe('Orb', () => {
   })
 
   it('has its own colour for each liquid', () => {
-    const { orb, at } = orbOn('Mana')
+    const { orb, at } = orbOn('mana')
     orb.show(1)
     const [r, , b] = at(ORB_SIZE / 2, ORB_SIZE - 12)
     expect(b).toBeGreaterThan(r)

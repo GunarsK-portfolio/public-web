@@ -3,6 +3,8 @@ export interface Random {
   int: (from: number, to: number) => number
   pick: <T>(items: readonly T[]) => T
   shuffle: <T>(items: readonly T[]) => T[]
+  // True this share of the time
+  chance: (share: number) => boolean
 }
 
 // Mulberry32: the same seed always gives the same level
@@ -25,5 +27,6 @@ export function createRandom(seed: number): Random {
     const rest = [...items]
     return items.map(() => rest.splice(int(0, rest.length - 1), 1)[0] as T)
   }
-  return { int, pick, shuffle }
+  const chance = (share: number) => next() < share
+  return { int, pick, shuffle, chance }
 }

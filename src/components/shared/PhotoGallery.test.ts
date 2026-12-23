@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { takesEnter } from '../../__tests__/dom'
 import PhotoGallery from './PhotoGallery.vue'
 
 const photos = [
@@ -35,8 +36,11 @@ describe('PhotoGallery', () => {
 
   it('opens the photo in a dialog', async () => {
     const wrapper = render()
-    await wrapper.get('.photo-gallery__main').trigger('click')
+    const photo = wrapper.get('.photo-gallery__main')
+    await photo.trigger('click')
     expect(wrapper.get('dialog').element.open).toBe(true)
+    // The Enter that closed it opens it no more while it is held
+    expect(takesEnter(photo.element, true)).toBe(false)
     wrapper.unmount()
   })
 })

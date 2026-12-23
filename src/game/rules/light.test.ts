@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { brightnessAt, HERO_LIGHT, shadeFor, staticLight, tintFor } from './light'
+import { brightnessAt, HERO_LIGHT, multiplyTints, shadeFor, staticLight, tintFor } from './light'
 import { generate } from '../world/generate'
 import { indexAt } from '../world/level'
 
@@ -19,8 +19,21 @@ describe('light', () => {
   })
 
   it('falls off to the still light at the edge of what the hero carries', () => {
-    expect(brightnessAt(0.2, 1, HERO_LIGHT)).toBeCloseTo(0.2)
-    expect(brightnessAt(0.2, 1, 2)).toBeGreaterThan(brightnessAt(0.2, 1, 4))
+    const lamp = { x: 0, y: 0, radius: HERO_LIGHT, power: 1 }
+    const lit = (x: number) => brightnessAt(0.2, { x, y: 0 }, [lamp])
+    expect(lit(HERO_LIGHT)).toBeCloseTo(0.2)
+    expect(lit(2)).toBeGreaterThan(lit(4))
+  })
+
+  it('adds up the lamps, as far as an eye can take it', () => {
+    const lamp = { x: 0, y: 0, radius: 4, power: 0.4 }
+    expect(brightnessAt(0.1, { x: 2, y: 0 }, [lamp, lamp])).toBeCloseTo(0.5)
+    expect(brightnessAt(1, { x: 0, y: 0 }, [lamp, lamp])).toBe(1.3)
+  })
+
+  it('multiplies two tints as light through two panes', () => {
+    expect(multiplyTints(0xffffff, 0x336699)).toBe(0x336699)
+    expect(multiplyTints(0x804020, 0x000000)).toBe(0)
   })
 
   it('shades the dark fully and a lit cell not at all', () => {

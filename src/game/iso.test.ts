@@ -3,12 +3,12 @@ import { depthAt, directionOf, toScreen, toWorld } from './iso'
 
 describe('iso', () => {
   it('turns a screen point back into the cell it came from', () => {
-    const { x, y } = toScreen(12.5, 3.25)
-    expect(toWorld(x, y)).toEqual({ x: 12.5, y: 3.25 })
+    const point = { x: 12.5, y: 3.25 }
+    expect(toWorld(toScreen(point))).toEqual(point)
   })
 
   it('draws the nearer cell later', () => {
-    expect(depthAt(5, 5)).toBeGreaterThan(depthAt(5, 4))
+    expect(depthAt({ x: 5, y: 5 }, 'flat')).toBeGreaterThan(depthAt({ x: 5, y: 4 }, 'prop'))
   })
 
   it.each([
@@ -18,7 +18,7 @@ describe('iso', () => {
     [0, -1, 4],
     [-1, 0, 6],
     [-1, 1, 7],
-  ])('faces (%i, %i) with direction %i', (dx, dy, direction) => {
-    expect(directionOf(dx, dy)).toBe(direction)
+  ])('faces (%i, %i) with direction %i', (x, y, direction) => {
+    expect(directionOf({ x, y })).toBe(direction)
   })
 })

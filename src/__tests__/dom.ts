@@ -8,13 +8,28 @@ export const addMain = () => {
   return main
 }
 
-// Presses the button of that name, which takes the focus first, as in a browser
-export const press = async (
-  wrapper: { findAll: (selector: 'button') => DOMWrapper<HTMLButtonElement>[] },
-  name: string
-) => {
-  const button = wrapper.findAll('button').find((other) => other.text() === name)
+// Whether an Enter does its work there, pressed or still held down
+export const takesEnter = (element: Element, repeat = false) =>
+  element.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true })
+  )
+
+interface Buttons {
+  findAll: (selector: 'button') => DOMWrapper<HTMLButtonElement>[]
+}
+
+// The button with that text, or whose name for a screen reader begins so
+export const buttonOf = (wrapper: Buttons, name: string) => {
+  const button = wrapper
+    .findAll('button')
+    .find((other) => other.text() === name || other.attributes('aria-label')?.startsWith(name))
   if (!button) throw new Error(`No button "${name}"`)
+  return button
+}
+
+// Presses it; it takes the focus first, as in a browser
+export const press = async (wrapper: Buttons, name: string) => {
+  const button = buttonOf(wrapper, name)
   button.element.focus()
   await button.trigger('click')
   await flushPromises()

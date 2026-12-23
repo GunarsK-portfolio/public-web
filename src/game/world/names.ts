@@ -36,4 +36,5 @@ export const ROOM_SUBJECTS: Partial<Record<RoomRole, string>> = {
   treasury: SUBJECTS.project,
   workshop: 'Miniatures and certifications',
   making: SUBJECTS.built,
+  lair: SUBJECTS.contact,
 }

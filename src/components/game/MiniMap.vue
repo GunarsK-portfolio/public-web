@@ -12,42 +12,37 @@
 
 <script setup lang="ts">
 import { onMounted, useTemplateRef, watch } from 'vue'
+import { MAP } from '../../game/art/palette'
 import { penFor } from '../../game/art/px'
-import type { Point } from '../../game/iso'
-import type { MapCell, MapView } from '../../game/types'
+import { FLATNESS, type Point } from '../../game/iso'
+import type { MapView } from '../../game/types'
+import { pointAt } from '../../game/world/level'
 
 const props = defineProps<{ map: MapView }>()
 
-// Pixels a cell, and a mark
+// Pixels a cell
 const CELL = 2
-const MARK = 3
-const COLOURS: Record<NonNullable<MapCell>, string> = {
-  floor: 'rgb(58 48 46 / 0.8)',
-  lit: 'rgb(92 76 60 / 0.8)',
-  wall: 'rgb(196 160 108)',
-}
-const UNREAD = 'rgb(255 214 110)'
-const READ = 'rgb(120 110 90)'
-const HERO = 'rgb(255 255 255)'
 
 const canvas = useTemplateRef('canvas')
 
 const draw = () => {
   if (!canvas.value) return
   const pen = penFor(canvas.value)
-  const { width, height, cells, hero, marks } = props.map
+  const { width, height, cells, hero, marks, foes } = props.map
   pen.clearRect(0, 0, width * CELL, height * CELL)
   cells.forEach((cell, i) => {
     if (!cell) return
-    pen.fillStyle = COLOURS[cell]
-    pen.fillRect((i % width) * CELL, Math.floor(i / width) * CELL, CELL, CELL)
+    pen.fillStyle = MAP[cell]
+    const { x, y } = pointAt(props.map, i)
+    pen.fillRect(x * CELL, y * CELL, CELL, CELL)
   })
   const mark = ({ x, y }: Point, colour: string) => {
     pen.fillStyle = colour
-    pen.fillRect(Math.floor(x * CELL) - 1, Math.floor(y * CELL) - 1, MARK, MARK)
+    pen.fillRect(Math.floor(x * CELL) - 1, Math.floor(y * CELL) - 1, 3, 3)
   }
-  for (const { isRead, ...at } of marks) mark(at, isRead ? READ : UNREAD)
-  mark(hero, HERO)
+  for (const foe of foes) mark(foe, MAP.foe)
+  for (const { isRead, ...at } of marks) mark(at, isRead ? MAP.read : MAP.unread)
+  mark(hero, MAP.hero)
 }
 
 onMounted(draw)
@@ -59,7 +54,7 @@ watch(() => props.map, draw, { flush: 'post' })
 .mini-map {
   position: relative;
   width: var(--map-width);
-  aspect-ratio: 2;
+  aspect-ratio: calc(1 / v-bind(FLATNESS));
 }
 
 /* Turned and flattened like the crypt's floor */
@@ -68,7 +63,8 @@ watch(() => props.map, draw, { flush: 'post' })
   top: 50%;
   left: 50%;
   image-rendering: pixelated;
-  opacity: 0.62;
-  transform: translate(-50%, -50%) scaleY(0.5) rotate(45deg);
+  opacity: 0.8;
+  filter: drop-shadow(0 0 2px var(--page)) drop-shadow(0 0 2px var(--page));
+  transform: translate(-50%, -50%) scaleY(v-bind(FLATNESS)) rotate(45deg);
 }
 </style>

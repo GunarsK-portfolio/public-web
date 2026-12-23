@@ -1,4 +1,6 @@
 import type { Point } from './iso'
+import type { AbilityId } from './rules/abilities'
+import type { Aid, Rest } from './run'
 import type { PanelId } from './world/level'
 import type { SettingId } from './world/settings'
 
@@ -21,6 +23,11 @@ export interface SheetMeta {
 export interface ActorMeta extends SheetMeta {
   dirs: number
   anims: Record<string, FrameRange>
+  // How far through an attack its blow lands, from 0 to 1
+  impact?: Record<string, number[]>
+}
+
+export interface HeroMeta extends ActorMeta {
   // World units the feet cover in one walk cycle
   stride: number
 }
@@ -33,19 +40,41 @@ export interface TilesMeta extends SheetMeta {
   index: Record<string, { wall: Record<string, FrameRange>; floor: Record<string, FrameRange> }>
 }
 
-// The hero's figures as the globes show them
+// What a button of the HUD does
+export type ActionId = AbilityId | 'potion'
+
+// The hero's figures as the HUD shows them
 export interface Vitals {
   health: number
   maxHealth: number
   resource: number
   maxResource: number
+  level: number
+  experience: number
+  potions: number
+  scrolls: number
+  // What helps him now
+  aid?: Aid | undefined
+  // The ability a right click repeats
+  second: AbilityId
+  // Those he cannot use again yet
+  rests: Partial<Record<AbilityId, Rest>>
 }
 
-// A room's or an object's name, and what of the portfolio it holds
+// A name, and the line under it
 export interface Titled {
   title: string
   about?: string | undefined
 }
+
+// What the readout names; a monster has its health there
+export interface Target extends Titled {
+  health?: number
+  maxHealth?: number
+}
+
+// How long the page shows a banner
+export const BANNER_SECONDS = 2.2
 
 // What the hero knows of a cell: null is nothing, lit is floor in sight
 export type MapCell = 'floor' | 'lit' | 'wall' | null
@@ -57,6 +86,8 @@ export interface MapView {
   hero: Point
   // The objects found
   marks: (Point & { isRead: boolean })[]
+  // The monsters in sight
+  foes: Point[]
 }
 
 export interface GameEvents {
@@ -65,15 +96,19 @@ export interface GameEvents {
   ready: () => void
   error: (error: Error) => void
   hud: (vitals: Vitals) => void
-  // At most five times a second, while something on it changes
+  // Now and then, while something on it changes
   map: (map: MapView) => void
-  // The object pointed at, else the one the hero is on his way to or could use
-  target: (target: Titled | undefined) => void
-  // The hero finds a room
-  card: (card: Titled) => void
+  // What is pointed at, else the monster he is on his way to or hit a moment ago, else what he is on his way to or could use
+  target: (target: Target | undefined) => void
+  // The hero finds a room, or reaches a level; one after another
+  banner: (banner: Titled) => void
   toast: (kind: 'success' | 'info', text: string) => void
   // The hero reads an object; project is the chest's
   panel: (content: PanelId, project?: number) => void
+  // Only its cost keeps an ability from him
+  refused: () => void
+  // The hero lies dead
+  died: () => void
   // Once a second in a test run
   stats: (stats: GameStats) => void
 }
@@ -101,9 +136,13 @@ export interface GameHandle {
   start: () => void
   setClass: (cls: HeroClass) => void
   setSound: (isOn: boolean) => void
+  // A button of the HUD: an ability finds its own monster
+  use: (id: ActionId) => void
   pause: () => void
   // Gives the hero his keys back too
   resume: () => void
+  // After his death: at the entrance, for as long as it takes
+  rise: () => void
   // Another level, a backdrop until start()
   newRun: (seed: number) => void
   destroy: () => void

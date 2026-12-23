@@ -1,6 +1,5 @@
-type Colour = readonly [r: number, g: number, b: number]
+import { rgbOf, type Rgb } from './palette'
 
-// Half the size it is shown at, so each of its pixels is four of the page's
 export const ORB_SIZE = 48
 const MIDDLE = ORB_SIZE / 2
 const SOCKET = 5
@@ -8,12 +7,7 @@ const RADIUS = MIDDLE - SOCKET
 // Of the way to a new level, how much a second covers
 const EASE = 8
 
-const hex = (code: string): Colour => [
-  parseInt(code.slice(1, 3), 16),
-  parseInt(code.slice(3, 5), 16),
-  parseInt(code.slice(5, 7), 16),
-]
-const mix = (a: Colour, b: Colour, share: number): Colour => [
+const mix = (a: Rgb, b: Rgb, share: number): Rgb => [
   a[0] + (b[0] - a[0]) * share,
   a[1] + (b[1] - a[1]) * share,
   a[2] + (b[2] - a[2]) * share,
@@ -21,14 +15,14 @@ const mix = (a: Colour, b: Colour, share: number): Colour => [
 
 // Each from its darkest colour to its brightest
 const LIQUIDS = {
-  'Hit points': ['#120103', '#2e030a', '#560710', '#8a0f18', '#c01e1e', '#e8553a', '#ffb08a'],
-  Mana: ['#01031a', '#030f3a', '#091f69', '#1536a2', '#2a5ed6', '#6797fb', '#c6daff'],
-  Stamina: ['#130901', '#2e1805', '#55300b', '#875114', '#bd8022', '#e6b455', '#fff0c0'],
+  health: ['#120103', '#2e030a', '#560710', '#8a0f18', '#c01e1e', '#e8553a', '#ffb08a'],
+  mana: ['#01031a', '#030f3a', '#091f69', '#1536a2', '#2a5ed6', '#6797fb', '#c6daff'],
+  stamina: ['#130901', '#2e1805', '#55300b', '#875114', '#bd8022', '#e6b455', '#fff0c0'],
 }
-const BRONZE = ['#1c1209', '#3a2712', '#5e421d', '#87642e', '#b38a47', '#dcbb72'].map(hex)
-const OUTLINE = hex('#070505')
-const DARK_GLASS = hex('#040304')
-const WHITE = hex('#ffffff')
+const BRONZE = ['#1c1209', '#3a2712', '#5e421d', '#87642e', '#b38a47', '#dcbb72'].map(rgbOf)
+const OUTLINE = rgbOf('#070505')
+const DARK_GLASS = rgbOf('#040304')
+const WHITE = rgbOf('#ffffff')
 
 export type Liquid = keyof typeof LIQUIDS
 
@@ -61,8 +55,15 @@ function noise(x: number, y: number) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
 }
 
-const shadeAt = (shades: Colour[], index: number) =>
-  shades[Math.max(0, Math.min(shades.length - 1, index))] as Colour
+const ramp = (count: number, at: (share: number) => Rgb) =>
+  Array.from({ length: count }, (_, i) => at(i / (count - 1)))
+
+// How bright from 0 to 1, less exactly by the dither, and so many shades up or down from there
+function shadeAt(shades: Rgb[], bright: number, dither: number, shift = 0) {
+  const last = shades.length - 1
+  const index = Math.round(bright * last + dither) + shift
+  return shades[Math.max(0, Math.min(last, index))] as Rgb
+}
 
 // One pixel of the ball: what of it no level or swirl changes
 interface GlassPixel {
@@ -86,10 +87,10 @@ interface GlassPixel {
 export class Orb {
   private readonly image: ImageData
   private readonly glass: GlassPixel[] = []
-  private readonly liquid: Colour[]
-  private readonly dark: Colour[]
-  private readonly shine: Colour
-  private readonly highlight: Colour
+  private readonly liquid: Rgb[]
+  private readonly dark: Rgb[]
+  private readonly shine: Rgb
+  private readonly highlight: Rgb
   private share = 1
   private time = 0
 
@@ -97,14 +98,14 @@ export class Orb {
     private readonly pen: CanvasRenderingContext2D,
     liquid: Liquid
   ) {
-    const key = LIQUIDS[liquid].map(hex) as [Colour, Colour, Colour, Colour, Colour, Colour, Colour]
-    // Ten shades; the brightest key colour is kept for the highlight
-    this.liquid = Array.from({ length: 10 }, (_, i) => {
-      const at = (i / 9) * 5
+    const key = LIQUIDS[liquid].map(rgbOf) as [Rgb, Rgb, Rgb, Rgb, Rgb, Rgb, Rgb]
+    // The brightest key colour is kept for the highlight
+    this.liquid = ramp(10, (share) => {
+      const at = share * 5
       const from = Math.min(4, Math.floor(at))
-      return mix(key[from] as Colour, key[from + 1] as Colour, at - from)
+      return mix(key[from] as Rgb, key[from + 1] as Rgb, at - from)
     })
-    this.dark = Array.from({ length: 7 }, (_, i) => mix(DARK_GLASS, key[3], (i / 6) * 0.55))
+    this.dark = ramp(7, (share) => mix(DARK_GLASS, key[3], share * 0.55))
     this.shine = mix(key[5], key[6], 0.5)
     this.highlight = mix(key[6], WHITE, 0.45)
     this.image = pen.createImageData(ORB_SIZE, ORB_SIZE)
@@ -199,18 +200,18 @@ export class Orb {
       0.4 * noise(sx * 8 - bend * 2 + 1, sy * 8 + bend * 3 - time * 0.3)
     const glow = 0.3 + 0.16 * lit + 0.7 * (streaks - 0.5) + 0.22 * (1 - far)
     const bright = glow * (0.45 + 0.55 * z) + 0.12
-    const shade = Math.round((isSurface ? Math.max(bright, 0.9) : bright) * 9 + dither * 0.9)
-    return shadeAt(this.liquid, shade + (isShiny ? 4 : shift))
+    const shown = isSurface ? Math.max(bright, 0.9) : bright
+    return shadeAt(this.liquid, shown, dither * 0.9, isShiny ? 4 : shift)
   }
 
   // above: how far over the liquid it is, which lights it a little from below
   private glassAt({ dither, empty, isShiny, shift }: GlassPixel, above: number) {
     if (isShiny) return this.shine
     const bright = empty + 0.38 * Math.max(0, 1 - above * 2.2)
-    return shadeAt(this.dark, Math.round(bright * 6 + dither * 0.6) + shift)
+    return shadeAt(this.dark, bright, dither * 0.6, shift)
   }
 
-  private paint(offset: number, [r, g, b]: Colour) {
+  private paint(offset: number, [r, g, b]: Rgb) {
     const { data } = this.image
     data[offset] = r
     data[offset + 1] = g
@@ -220,7 +221,7 @@ export class Orb {
 }
 
 // From the glass outwards: a shadowed lip, the inner slope, the rounded top, a black outline
-function socketAt(x: number, y: number, away: number, dither: number): Colour {
+function socketAt(x: number, y: number, away: number, dither: number): Rgb {
   const across = (away - RADIUS) / SOCKET
   if (across > 0.82) return OUTLINE
   const lit = -(x * LIGHT.x + y * LIGHT.y) / Math.hypot(LIGHT.x, LIGHT.y)
@@ -228,5 +229,5 @@ function socketAt(x: number, y: number, away: number, dither: number): Colour {
   // The slope faces the middle; the top catches the light up and to the left
   if (across >= 0.42) bright = 0.5 + 0.4 * lit * Math.cos((across - 0.62) * 4)
   else if (across >= 0.2) bright = 0.42 - 0.34 * lit
-  return shadeAt(BRONZE, Math.round(bright * 5 + dither * 0.6))
+  return shadeAt(BRONZE, bright, dither * 0.6)
 }

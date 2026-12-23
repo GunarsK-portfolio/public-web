@@ -1,4 +1,4 @@
-import type { PropKind } from './level'
+import type { MonsterKind, PropKind } from './level'
 
 export type RoomRole =
   | 'entrance'
@@ -14,12 +14,18 @@ export type RoomRole =
 
 export type SettingId = 'crypt'
 
+type Pool = readonly MonsterKind[]
+
 export interface Setting {
   // Floor kinds as tiles.json names them; a role without its own takes `room`
   floors: { room: string; corridor: string } & Partial<Record<RoomRole, string>>
   clutter: readonly PropKind[]
-  // Light with no torch near
-  ambient: number
+  // By depth, the shallowest rooms' first
+  monsters: readonly [Pool, Pool, ...Pool[]]
+  // The one that waits in the lair
+  keeper: MonsterKind
+  // Light with no torch near: everywhere, and what a room and the lair add to it
+  ambient: { all: number; room: number; lair: number }
   roomNames: Partial<Record<RoomRole, string>>
 }
 
@@ -36,7 +42,14 @@ export const SETTINGS: Record<SettingId, Setting> = {
       lair: 'scorch',
     },
     clutter: ['barrel', 'crate', 'barrel', 'bones', 'cobweb'],
-    ambient: 0.12,
+    monsters: [
+      ['rat', 'rat', 'skel'],
+      ['skel', 'archer', 'rat', 'zombie'],
+      ['zombie', 'archer', 'spider', 'skel'],
+      ['spider', 'zombie', 'archer', 'cube'],
+    ],
+    keeper: 'monolith',
+    ambient: { all: 0.12, room: 0.1, lair: 0.14 },
     roomNames: {
       entrance: 'The descent',
       library: 'The library',
@@ -45,7 +58,7 @@ export const SETTINGS: Record<SettingId, Setting> = {
       treasury: 'The treasury',
       workshop: 'The workshop',
       making: "The masons' lodge",
-      lair: "Ashmaw's lair",
+      lair: "The Monolith's hall",
     },
   },
 }

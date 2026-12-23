@@ -1,5 +1,5 @@
-import { Core, Scale, WEBGL, type Game } from 'phaser'
-import { Pace } from './rules/pace'
+import { Core, Renderer, Scale, WEBGL, type Game } from 'phaser'
+import { CALM, Pace, STILL } from './rules/pace'
 import { PlayScene } from './scenes/PlayScene'
 import { Sfx } from './sfx'
 import { PacedGame } from './systems/pacedGame'
@@ -15,9 +15,6 @@ declare global {
 // About as many game pixels as a desktop window shows
 const VIEW = { width: 620, height: 390 }
 const MAX_SIZE = 7
-// Pictures a second while only the torches flicker, and with reduced motion, when only the hero breathes
-const CALM = 12
-const STILL = 6
 
 // The canvas has one pixel for each of the game's, and the browser enlarges it by a whole number of the screen's
 function viewOf(parent: HTMLElement) {
@@ -56,6 +53,8 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
       scale: { mode: Scale.NONE },
       // Two fingers: a tap counts while another one rests on the screen
       input: { keyboard: false, activePointers: 2 },
+      // The right button acts
+      disableContextMenu: true,
       // Real time: Phaser's smoothing slows the game on a slow device after each return to the window
       fps: { smoothStep: false },
       // The CSP blocks the blob: images Phaser loads by default
@@ -77,9 +76,27 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
   }
   const resize = new ResizeObserver(fit)
   resize.observe(parent)
-  // A window moved to a screen of another pixel ratio may keep its size
-  const density = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
-  density.addEventListener('change', fit)
+  // A window moved to a screen of another pixel ratio may keep its size; each query knows only its own ratio
+  let density: MediaQueryList
+  const watchDensity = () => {
+    density = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+    density.addEventListener('change', onDensity, { once: true })
+  }
+  const onDensity = () => {
+    watchDensity()
+    fit()
+  }
+  watchDensity()
+  // The canvas stays in the window while the title card scrolls the page, and Phaser looks only twice a second
+  const keepPlace = () => game.scale.updateBounds()
+  window.addEventListener('scroll', keepPlace)
+  // A finger lifted from an element that is gone by then would stay down for Phaser, which needs only the canvas's
+  const keepTouch = (event: TouchEvent) => {
+    if (event.target !== game.canvas) event.stopPropagation()
+  }
+  document.addEventListener('touchstart', keepTouch)
+  // Once the scene has drawn its floor again; paused, nothing else would draw the picture
+  game.renderer.on(Renderer.Events.RESTORE_WEBGL, () => queueMicrotask(() => game.redraw()))
   let statsTimer: number | undefined
   if (options.test) window.__game = scene
 
@@ -106,11 +123,13 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
     },
     setClass: (cls) => scene.setClass(cls),
     setSound: (isOn) => sfx.setOn(isOn),
+    use: (id) => scene.act(id),
     pause: () => game.pause(),
     resume: () => {
       game.resume()
       game.canvas.focus()
     },
+    rise: () => scene.rise(),
     newRun: (seed) => {
       game.canvas.removeAttribute('tabindex')
       scene.newRun(seed)
@@ -118,7 +137,9 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
     destroy: () => {
       sfx.destroy()
       resize.disconnect()
-      density.removeEventListener('change', fit)
+      density.removeEventListener('change', onDensity)
+      window.removeEventListener('scroll', keepPlace)
+      document.removeEventListener('touchstart', keepTouch)
       window.clearInterval(statsTimer)
       if (window.__game === scene) window.__game = undefined
       game.destroy(true)

@@ -1,8 +1,20 @@
 <template>
-  <RouterLink v-if="to" :to="to" :class="classes" :aria-label="label">
+  <RouterLink
+    v-if="to"
+    :to="to"
+    :class="classes"
+    :aria-label="label"
+    @keydown.enter="ignoreHeldKey"
+  >
     <slot />
   </RouterLink>
-  <ExternalLink v-else-if="href" :href="href" :class="classes" :aria-label="label">
+  <ExternalLink
+    v-else-if="href"
+    :href="href"
+    :class="classes"
+    :aria-label="label"
+    @keydown.enter="ignoreHeldKey"
+  >
     <slot />
   </ExternalLink>
   <button
@@ -14,6 +26,7 @@
     :aria-busy="loading || undefined"
     :aria-label="label"
     @click="ignoreWhileBusy"
+    @keydown.enter="ignoreHeldKey"
   >
     <span v-if="loading" class="spinner" aria-hidden="true" />
     <slot />
@@ -24,6 +37,7 @@
 import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import ExternalLink from './ExternalLink.vue'
+import { ignoreHeldKey } from '../../utils/keys'
 
 const props = withDefaults(
   defineProps<{
@@ -73,8 +87,11 @@ const ignoreWhileBusy = (event: MouseEvent) => {
   cursor: pointer;
 }
 
-.app-button:hover {
-  border-color: var(--accent);
+/* A finger leaves the button it tapped hovered, which would look chosen */
+@media (hover: hover) {
+  .app-button:hover {
+    border-color: var(--accent);
+  }
 }
 
 .app-button--main {

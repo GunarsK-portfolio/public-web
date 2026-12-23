@@ -1,28 +1,55 @@
 import { describe, expect, it } from 'vitest'
-import { createRun, drink } from './run'
+import { startRun } from '../__tests__/run'
+import { createRun, drink, lasts, limitsOf, REFILL } from './run'
 import type { LevelObject } from './world/level'
 
 const SHRINE: LevelObject = { kind: 'shrine', x: 1, y: 1 }
 const OTHER: LevelObject = { kind: 'shrine', x: 9, y: 9 }
 
+describe('createRun', () => {
+  it('starts at level 1 with full globes and two potions', () => {
+    const run = startRun('fighter')
+    expect(run).toMatchObject({ level: 1, experience: 0, potions: 2, ...limitsOf(run) })
+  })
+
+  it('keeps nothing of the run it is made from but the choice', () => {
+    const old = startRun()
+    Object.assign(old, { level: 4, experience: 3000, time: 90, scrolls: 1 })
+    old.rests.set('firebolt', { from: 90, until: 91 })
+    old.until.shield = 95
+    const run = createRun({ ...old, seed: 2 })
+    expect(run).toMatchObject({ seed: 2, level: 1, experience: 0, time: 0, scrolls: 0 })
+    expect(run.rests.size).toBe(0)
+    expect(lasts(run, 'shield')).toBe(false)
+  })
+})
+
 describe('drink', () => {
-  it('fills both globes, then the pot is empty for a minute', () => {
-    const run = createRun({ cls: 'fighter', seed: 1, setting: 'crypt' })
+  it('fills both globes, then the pot is empty for a while', () => {
+    const run = startRun('fighter')
+    const full = limitsOf(run)
     Object.assign(run, { health: 3, resource: 0 })
     expect(drink(run, SHRINE)).toBe(true)
-    expect(run).toMatchObject({ health: 34, resource: 20 })
+    expect(run).toMatchObject(full)
 
-    Object.assign(run, { health: 3, time: 59 })
+    Object.assign(run, { health: 3, time: REFILL - 1 })
     expect(drink(run, SHRINE)).toBe(false)
     expect(run.health).toBe(3)
 
-    run.time = 60
+    run.time = REFILL
     expect(drink(run, SHRINE)).toBe(true)
-    expect(run.health).toBe(34)
+    expect(run.health).toBe(full.health)
+  })
+
+  it('fills them to what his level holds', () => {
+    const run = startRun()
+    run.level = 5
+    drink(run, SHRINE)
+    expect(run).toMatchObject(limitsOf(run))
   })
 
   it('empties each pot on its own', () => {
-    const run = createRun({ cls: 'wizard', seed: 1, setting: 'crypt' })
+    const run = startRun()
     expect(drink(run, SHRINE)).toBe(true)
     expect(drink(run, OTHER)).toBe(true)
     expect(drink(run, SHRINE)).toBe(false)

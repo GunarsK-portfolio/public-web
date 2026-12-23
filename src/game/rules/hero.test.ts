@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { map } from '../../__tests__/map'
 import { distance, type Point } from '../iso'
-import { Hero } from './hero'
+import { Hero, HERO_RADIUS } from './hero'
 
 const { walk } = map('.......', '...#...', '...#...', '...#...', '.......')
 const FRAME = 1 / 60
@@ -55,7 +55,7 @@ describe('Hero', () => {
     const hero = heroAt(2.5, 1.5)
     run(hero, 0.5, { x: 1, y: 1 })
     expect(hero.y).toBeGreaterThan(2.3)
-    expect(hero.x).toBeLessThan(3 - 0.27)
+    expect(hero.x).toBeLessThanOrEqual(3 - HERO_RADIUS)
   })
 
   it('stands when the keys push straight into a wall, and steps only what it slides', () => {
@@ -84,6 +84,17 @@ describe('Hero', () => {
     expect(hero.gait).toBeCloseTo(0.155)
     hero.update(0.1, { x: 1, y: 1 })
     expect(distance(hero, { x: 0.81, y: 0.5 })).toBeCloseTo(0.31)
+  })
+
+  it('flashes when it is hit, and flinches a little longer', () => {
+    const hero = heroAt(1.5, 2.5)
+    hero.react()
+    expect(hero.flash).toBeGreaterThan(0)
+    run(hero, 0.15)
+    expect(hero.flash).toBe(0)
+    expect(hero.flinch).toBeGreaterThan(0)
+    run(hero, 0.15)
+    expect(hero.isOnTheMove).toBe(false)
   })
 
   it('faces the way it walks', () => {

@@ -1,9 +1,21 @@
-import { cellOf, centreOf, distance, type Point } from '../iso'
-import type { Run } from '../run'
-import type { GameEvents, MapCell, MapView } from '../types'
-import { indexAt, isUsable, type Level, type LevelObject } from '../world/level'
+import { centreOf, distance, type Point } from '../iso'
+import { aidOf, limitsOf, REFILL, type Run } from '../run'
+import {
+  BANNER_SECONDS,
+  type GameEvents,
+  type MapCell,
+  type MapView,
+  type Target,
+  type Titled,
+  type Vitals,
+} from '../types'
+import { cellIndexAt, isUsable, type Level, type LevelObject } from '../world/level'
 import { OBJECT_NAMES, ROOM_SUBJECTS, SUBJECTS } from '../world/names'
+import { ABILITIES, abilitiesOf } from './abilities'
 import { CLASSES } from './classes'
+import { SEAL_LEVEL } from './levels'
+import { Drop, LOOT } from './loot'
+import { Monster } from './monster'
 
 // Seconds between two pictures of the map
 const MAP_EVERY = 0.2
@@ -17,80 +29,158 @@ interface Sight {
   walls: ReadonlySet<number>
 }
 
+// What a visitor can point at
+export type Pointable = LevelObject | Monster | Drop
+
+function describe(target: Pointable | undefined): Target | undefined {
+  if (target instanceof Drop) {
+    const { name, base } = LOOT[target.kind]
+    return { title: name, about: base }
+  }
+  if (target instanceof Monster) {
+    const { name, rules, health, maxHealth } = target
+    return { title: name, about: rules.base, health, maxHealth }
+  }
+  const title = target && OBJECT_NAMES[target.kind]
+  const about = target?.content && SUBJECTS[target.content]
+  return title ? { title, about } : undefined
+}
+
 // Tells the page what its HUD shows, each thing only when it changes
 export class Report {
-  private vitals = ''
-  private target: LevelObject | undefined
+  private readonly told = new Map<string, string>()
   private isAtSeal = false
-  private map = ''
   private mapWait = 0
+  private banners: Titled[] = []
+  private bannerWait = 0
+  private roomsTold = 0
+  private levelTold = 1
+  private scrollsTold = 0
+  private isDead = false
 
   constructor(
-    private readonly on: Pick<GameEvents, 'hud' | 'target' | 'map' | 'card' | 'toast'>,
+    private readonly on: Pick<GameEvents, 'hud' | 'target' | 'map' | 'banner' | 'toast' | 'died'>,
     private readonly level: Level,
-    private readonly sight: Sight
+    private readonly sight: Sight,
+    // The living monsters he sees
+    private readonly foesOf: () => readonly Point[]
   ) {}
 
-  update(dt: number, run: Run, hero: Point, target: LevelObject | undefined) {
+  update(
+    dt: number,
+    run: Run,
+    hero: Point & { downFor?: number | undefined },
+    target: Pointable | undefined
+  ) {
     this.tellVitals(run)
     this.tellTarget(target)
-    this.tellRoom(run, hero)
+    this.tellRooms(run)
+    this.tellLevels(run)
+    this.tellNextBanner(dt)
+    this.tellScroll(run)
     this.tellSeal(run, hero)
     this.tellMap(dt, run, hero)
+    this.tellDeath(hero.downFor)
   }
 
   tellShrine({ cls }: Run, isFilled: boolean) {
     const resource = CLASSES[cls].resourceName.toLowerCase()
     if (isFilled) this.on.toast('success', `Fresh coffee. Health and ${resource} restored.`)
-    else this.on.toast('info', 'The pot is empty. It refills in a minute.')
+    else this.on.toast('info', `The pot is empty. It refills within ${REFILL} seconds.`)
+  }
+
+  // Whether it is other than it was told last
+  private isNews(what: string, now: unknown) {
+    const text = JSON.stringify(now) ?? ''
+    const isNew = text !== (this.told.get(what) ?? '')
+    this.told.set(what, text)
+    return isNew
   }
 
   private tellVitals(run: Run) {
-    const health = Math.ceil(run.health)
-    const resource = Math.floor(run.resource)
-    const vitals = `${run.cls} ${health} ${resource}`
-    if (vitals === this.vitals) return
-    this.vitals = vitals
-    const rules = CLASSES[run.cls]
-    this.on.hud({ health, maxHealth: rules.health, resource, maxResource: rules.resource })
+    const { level, experience, potions, scrolls, second, time } = run
+    const limits = limitsOf(run)
+    const vitals: Vitals = {
+      health: Math.ceil(run.health),
+      maxHealth: limits.health,
+      resource: Math.floor(run.resource),
+      maxResource: limits.resource,
+      level,
+      experience,
+      potions,
+      scrolls,
+      aid: aidOf(run),
+      second,
+      rests: Object.fromEntries([...run.rests].filter(([, { until }]) => time < until)),
+    }
+    if (this.isNews('hud', vitals)) this.on.hud(vitals)
   }
 
-  private tellTarget(target: LevelObject | undefined) {
-    if (target === this.target) return
-    this.target = target
-    const title = target && OBJECT_NAMES[target.kind]
-    const about = target?.content && SUBJECTS[target.content]
-    this.on.target(title ? { title, about } : undefined)
+  private tellTarget(target: Pointable | undefined) {
+    const described = describe(target)
+    if (this.isNews('target', described)) this.on.target(described)
   }
 
-  private tellRoom({ roomsFound }: Run, hero: Point) {
-    const { x, y } = cellOf(hero)
-    const room = this.level.rooms[this.level.room[indexAt(this.level, x, y)] ?? -1]
-    if (!room || roomsFound.has(room.index)) return
-    roomsFound.add(room.index)
-    if (room.name) this.on.card({ title: room.name, about: ROOM_SUBJECTS[room.role] })
+  private tellRooms({ roomsFound }: Run) {
+    if (roomsFound.size === this.roomsTold) return
+    for (const index of [...roomsFound].slice(this.roomsTold)) {
+      const room = this.level.rooms[index]
+      if (room?.name) this.banners.push({ title: room.name, about: ROOM_SUBJECTS[room.role] })
+    }
+    this.roomsTold = roomsFound.size
+  }
+
+  private tellLevels({ cls, level }: Run) {
+    while (this.levelTold < level) {
+      this.levelTold++
+      const learned = abilitiesOf(cls).find((id) => ABILITIES[id].level === this.levelTold)
+      const about = learned && `${ABILITIES[learned].name} learned`
+      this.banners.push({ title: `Level ${this.levelTold}`, about })
+    }
+  }
+
+  // A room can bring a level with it, and the page shows one banner at a time
+  private tellNextBanner(dt: number) {
+    this.bannerWait -= dt
+    if (this.bannerWait > 0) return
+    const banner = this.banners.shift()
+    if (!banner) return
+    this.on.banner(banner)
+    this.bannerWait = BANNER_SECONDS
+  }
+
+  private tellScroll({ scrolls }: Run) {
+    const { name, text } = LOOT.scroll
+    if (scrolls > this.scrollsTold) this.on.toast('info', `${name}: ${text}`)
+    this.scrollsTold = scrolls
+  }
+
+  private tellDeath(downFor = 0) {
+    const isDead = downFor >= 1.3
+    if (isDead && !this.isDead) this.on.died()
+    this.isDead = isDead
   }
 
   private tellSeal({ cls, isSealOpen }: Run, hero: Point) {
     const isNear = this.level.seal.some((cell) => distance(centreOf(cell), hero) < AT_SEAL)
     if (isNear && !this.isAtSeal && !isSealOpen) {
       const name = CLASSES[cls].name.toLowerCase()
-      this.on.toast('info', `The seal holds. It opens for a level 4 ${name}.`)
+      this.on.toast('info', `The seal holds. It opens for a level ${SEAL_LEVEL} ${name}.`)
     }
     this.isAtSeal = isNear
   }
 
-  // Nothing on it changes while he stands still and reads nothing
+  // Nothing on it changes while all stand still and he reads nothing
   private tellMap(dt: number, { objectsRead }: Run, hero: Point) {
     this.mapWait -= dt
-    const map = `${hero.x} ${hero.y} ${objectsRead.size}`
-    if (this.mapWait > 0 || map === this.map) return
-    this.map = map
+    if (this.mapWait > 0) return
+    const foes = this.foesOf().map(({ x, y }) => ({ x, y }))
+    if (!this.isNews('map', [hero.x, hero.y, foes, objectsRead.size])) return
     this.mapWait = MAP_EVERY
-    this.on.map(this.mapFor(hero, objectsRead))
+    this.on.map(this.mapFor(hero, foes, objectsRead))
   }
 
-  private mapFor(hero: Point, objectsRead: ReadonlySet<LevelObject>): MapView {
+  private mapFor(hero: Point, foes: Point[], objectsRead: ReadonlySet<LevelObject>): MapView {
     const { width, height, objects } = this.level
     const { explored } = this.sight
     return {
@@ -99,8 +189,9 @@ export class Report {
       cells: Array.from(explored, (isExplored, cell) => (isExplored ? this.cellAt(cell) : null)),
       hero: { x: hero.x, y: hero.y },
       marks: objects
-        .filter((object) => isUsable(object) && explored[indexAt(this.level, object.x, object.y)])
+        .filter((object) => isUsable(object) && explored[cellIndexAt(this.level, object)])
         .map((object) => ({ ...centreOf(object), isRead: objectsRead.has(object) })),
+      foes,
     }
   }
 

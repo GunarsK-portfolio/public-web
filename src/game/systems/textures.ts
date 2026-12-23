@@ -1,7 +1,9 @@
-import type { GameObjects, Scene } from 'phaser'
+import { BlendModes, TintModes, type GameObjects, type Scene } from 'phaser'
 import type { Sheet } from '../art/sheets'
-import { flame, SOFT } from '../art/effects'
+import type { ActorMeta, FrameRange } from '../types'
+import { SHAPES, SOFT, type TextureKey } from '../art/effects'
 import { penOn } from '../art/px'
+import { DEPTHS } from '../iso'
 
 const pageKey = (name: string, page: number) => `${name}-${page}`
 
@@ -12,11 +14,31 @@ export function loadSheet(scene: Scene, { name, meta, urls }: Sheet) {
   })
 }
 
+export const hasSheet = ({ textures }: Scene, { name, meta }: Sheet) =>
+  textures.exists(pageKey(name, meta.pages - 1))
+
 // Where frame i of a sheet is: its page's texture and its number there
 export const frameAt = ({ name, meta }: Sheet, i: number): [key: string, frame: number] => [
   pageKey(name, Math.floor(i / meta.perPage)),
   i % meta.perPage,
 ]
+
+export function rangeOf(ranges: Record<string, FrameRange> | undefined, kind: string): FrameRange {
+  const range = ranges?.[kind]
+  if (!range) throw new Error(`The art has no ${kind}`)
+  return range
+}
+
+// Pictures a second of a body that only breathes
+export const IDLE_FPS = 3
+
+// The frame of an animation so many steps in, facing that way; past its end the last one
+export const frameIn = (
+  { dirs }: ActorMeta,
+  [first, count]: FrameRange,
+  direction: number,
+  step: number
+) => first + (direction % dirs) * count + Math.min(count - 1, Math.floor(step))
 
 export const originOf = ({ meta }: Sheet): [x: number, y: number] => [
   meta.ax / meta.fw,
@@ -31,6 +53,46 @@ export const addFrame = (
   x: number,
   y: number
 ): GameObjects.Image => scene.add.image(x, y, ...frameAt(sheet, i)).setOrigin(...originOf(sheet))
+
+export const addShape = (scene: Scene, key: TextureKey): GameObjects.Image =>
+  scene.add.image(0, 0, key)
+
+// Shines in that colour, however dark it is there; without one only the light's tint is left
+export const lightUp = (image: GameObjects.Image, colour = 0) =>
+  image.setTint2(colour).setTintMode(TintModes.MULTIPLY_ADD)
+
+// One picture after another
+export type Reel = readonly [TextureKey, ...TextureKey[]]
+export const pictureAt = (reel: Reel, step: number) =>
+  reel[Math.floor(step) % reel.length] ?? reel[0]
+
+export const addGlow = (
+  scene: Scene,
+  x: number,
+  y: number,
+  key: keyof typeof SOFT,
+  scale: number,
+  alpha: number
+): GameObjects.Image =>
+  addShape(scene, key)
+    .setPosition(x, y)
+    .setBlendMode(BlendModes.ADD)
+    .setScale(scale)
+    .setAlpha(alpha)
+    .setDepth(DEPTHS.glow)
+
+// Takes away the pictures of what is no longer there
+export function dropGone<Thing, Look>(
+  looks: Map<Thing, Look>,
+  things: readonly Thing[],
+  destroy: (look: Look) => void
+) {
+  for (const [thing, look] of looks) {
+    if (things.includes(thing)) continue
+    destroy(look)
+    looks.delete(thing)
+  }
+}
 
 export interface Box {
   left: number
@@ -57,12 +119,9 @@ export function boxOf({ textures }: Scene, sheet: Sheet, i: number): Box {
   }
 }
 
-// Leaning left, upright and right
-export const FLAME_KEYS = ['flame-0', 'flame-1', 'flame-2'] as const
-
 // The pictures drawn in code; they outlive a new run
 export function paintEffects({ textures }: Scene) {
   if (textures.exists('shadow')) return
-  FLAME_KEYS.forEach((key, i) => textures.addCanvas(key, flame(i - 1)))
-  for (const [key, paint] of Object.entries(SOFT)) textures.addCanvas(key, paint())
+  for (const [key, paint] of Object.entries({ ...SHAPES, ...SOFT }))
+    textures.addCanvas(key, paint())
 }

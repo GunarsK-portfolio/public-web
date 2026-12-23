@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { startRun } from '../../__tests__/run'
+import type { Run } from '../run'
+import type { HeroClass } from '../types'
+import { createRandom } from '../world/rng'
+import { heal, hitChance, hurtHero, wound } from './combat'
+
+const ROLLS = 4000
+
+let run: Run
+
+const start = (cls: HeroClass) => (run = startRun(cls))
+beforeEach(() => {
+  start('wizard')
+})
+
+// The share of blows that take something, each at a fresh hero
+const shareHit = () =>
+  Array.from({ length: ROLLS }, () => {
+    run.health = 1000
+    return hurtHero(run, 5)
+  }).filter(Boolean).length / ROLLS
+
+describe('hurtHero', () => {
+  it('hits the wizard three times in four, and the fighter in his mail more seldom', () => {
+    expect(shareHit()).toBeCloseTo(0.75, 1)
+    start('fighter')
+    expect(hitChance(run)).toBeCloseTo(0.575)
+    expect(shareHit()).toBeCloseTo(0.575, 1)
+  })
+
+  it('hits half as often while Shield lasts', () => {
+    run.until.shield = 6
+    expect(shareHit()).toBeCloseTo(0.375, 1)
+    run.time = 6
+    expect(hitChance(run)).toBe(0.75)
+  })
+
+  it('takes a third less while Action Surge lasts, and never nothing', () => {
+    start('fighter')
+    run.until.surge = 6
+    const taken = (damage: number) =>
+      new Set(Array.from({ length: 50 }, () => hurtHero(run, damage)).filter(Boolean))
+    expect([...taken(9)]).toEqual([6])
+    expect([...taken(1)]).toEqual([1])
+  })
+
+  it('leaves no less than nothing', () => {
+    for (let blow = 0; blow < 20; blow++) hurtHero(run, 9)
+    expect(run.health).toBe(0)
+  })
+})
+
+describe('heal', () => {
+  it('fills the globe no further than his level holds', () => {
+    run.health = 5
+    heal(run, 8)
+    expect(run.health).toBe(13)
+    heal(run, 100)
+    expect(run.health).toBe(26)
+  })
+})
+
+describe('wound', () => {
+  const random = createRandom(1)
+  const zombie = () => ({ kind: 'zombie' as const, health: 28, hasRisen: false })
+
+  it('hurts, then kills', () => {
+    const rat = { kind: 'rat' as const, health: 9, hasRisen: false }
+    expect(wound(random, rat, 4, 'blow')).toBe('hurt')
+    expect(wound(random, rat, 9, 'blow')).toBe('dead')
+    expect(rat.health).toBe(0)
+  })
+
+  it('lets a zombie up once', () => {
+    const monster = zombie()
+    expect(wound(random, monster, 30, 'blow')).toBe('down')
+    monster.health = 9
+    expect(wound(random, monster, 30, 'blow')).toBe('dead')
+  })
+
+  it('lets a burned zombie up half the time', () => {
+    const fates = Array.from({ length: ROLLS }, () => wound(random, zombie(), 30, 'fire'))
+    expect(fates.filter((fate) => fate === 'down').length / ROLLS).toBeCloseTo(0.5, 1)
+  })
+})

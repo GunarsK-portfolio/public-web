@@ -1,20 +1,21 @@
 import { Textures, type GameObjects, type Scene } from 'phaser'
-import { cellOf, centreOf, distance, HALF_H, HALF_W, toScreen, type Point } from '../iso'
+import { rgbOf, TINTS, VOID } from '../art/palette'
+import { cellOf, centreOf, DEPTHS, FLATNESS, HALF_W, toScreen, type Point } from '../iso'
 import {
   brightnessAt,
+  HERO_LIGHT,
   MEMORY_SHADE,
-  MEMORY_TINT,
   shadeFor,
   staticLight,
   tintForUpright,
+  type Lamp,
 } from '../rules/light'
 import { look } from '../world/grid'
-import { indexAt, isFloor, pointAt, type Level } from '../world/level'
+import { cellIndexAt, indexAt, isFloor, pointAt, type Level } from '../world/level'
 import type { LevelView } from './level'
 
 const SIGHT = 13
 const SHADE_KEY = 'shade'
-const DARK = [5, 4, 10] as const
 // Pixels beyond the window's edge still drawn: a sprite's size and the way to the next cell
 const MARGIN = 96
 
@@ -22,7 +23,7 @@ const MARGIN = 96
 export class Light {
   readonly explored: Uint8Array
   readonly inSight: Uint8Array
-  readonly brightness: Float32Array
+  private readonly brightness: Float32Array
   private readonly still: Float32Array
   private readonly shade: Textures.CanvasTexture
   private readonly pixels: ImageData
@@ -46,7 +47,8 @@ export class Light {
     if (!shade) throw new Error('The shade could not be made')
     this.shade = shade
     this.pixels = shade.context.createImageData(width, height)
-    for (let cell = 0; cell < width * height; cell++) this.pixels.data.set([...DARK, 255], cell * 4)
+    const dark = [...rgbOf(VOID), 255]
+    for (let cell = 0; cell < width * height; cell++) this.pixels.data.set(dark, cell * 4)
 
     // One pixel a cell, turned and flattened onto the floor's diamonds
     const image = scene.add
@@ -54,22 +56,21 @@ export class Light {
       .setOrigin(0)
       .setRotation(Math.PI / 4)
       .setScale(HALF_W * Math.SQRT2)
-    scene.add
-      .container(0, 0, [image])
-      .setScale(1, HALF_H / HALF_W)
-      .setDepth(1)
+    scene.add.container(0, 0, [image]).setScale(1, FLATNESS).setDepth(DEPTHS.shade)
   }
 
-  update(hero: Point, flicker: number) {
+  // lamps: the lights that move, but the hero's own
+  update(hero: Point, flicker: number, lamps: readonly Lamp[]) {
     const origin = cellOf(hero)
     const from = indexAt(this.level, origin.x, origin.y)
     if (from !== this.from) {
       this.from = from
       this.lookAround(origin)
     }
+    const moving = [{ x: hero.x, y: hero.y, radius: HERO_LIGHT, power: 1 }, ...lamps]
     for (const cell of this.lit) {
-      const away = distance(centreOf(pointAt(this.level, cell)), hero)
-      const brightness = brightnessAt(this.still[cell] ?? 0, flicker, away)
+      const at = centreOf(pointAt(this.level, cell))
+      const brightness = brightnessAt((this.still[cell] ?? 0) * flicker, at, moving)
       this.brightness[cell] = brightness
       this.pixels.data[cell * 4 + 3] = shadeFor(brightness)
     }
@@ -78,6 +79,12 @@ export class Light {
     this.shade.context.putImageData(this.pixels, 0, 0)
     // refresh() goes back to nearest under pixelArt, which would draw the light in bands
     this.shade.refresh().setFilter(Textures.FilterMode.LINEAR)
+  }
+
+  // At a point in sight; nothing out of it
+  readonly brightnessAt = (point: Point): number | undefined => {
+    const cell = cellIndexAt(this.level, point)
+    return this.inSight[cell] ? this.brightness[cell] : undefined
   }
 
   // Has the next update look around again, as after the window changed its size
@@ -114,20 +121,19 @@ export class Light {
 
   // Draws what he sees or remembers, as far as the window reaches
   private show(origin: Point) {
-    const at = toScreen(origin.x, origin.y)
+    const at = toScreen(origin)
     const reachX = this.scene.scale.width / 2 + MARGIN
     const reachY = this.scene.scale.height / 2 + MARGIN
     this.uprights = []
     for (const [cell, arts] of this.view.cells) {
       if (!this.explored[cell]) continue
-      const { x, y } = pointAt(this.level, cell)
-      const there = toScreen(x, y)
+      const there = toScreen(pointAt(this.level, cell))
       const isNear = Math.abs(there.x - at.x) < reachX && Math.abs(there.y - at.y) < reachY
       const isLit = this.lit.has(cell)
       for (const { image, object, isGlow, isFlame } of arts) {
         image.setVisible(isNear && !object?.hidden && (isLit || !isGlow))
         if (!image.visible || isGlow) continue
-        if (!isLit) image.setTint(MEMORY_TINT)
+        if (!isLit) image.setTint(TINTS.memory)
         else if (isFlame) image.clearTint()
         else this.uprights.push([cell, image])
       }

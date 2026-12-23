@@ -1,15 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { startRun } from '../../__tests__/run'
 import { centreOf, type Point } from '../iso'
-import { createRun, type Run } from '../run'
-import type { MapView } from '../types'
+import type { Run } from '../run'
+import type { MapView, Vitals } from '../types'
 import { generate } from '../world/generate'
-import { indexAt, type LevelObject } from '../world/level'
-import { Report } from './report'
+import { indexAt } from '../world/level'
+import { Drop } from './loot'
+import { Monster } from './monster'
+import { Report, type Pointable } from './report'
 
 const level = generate(1, 'crypt', { projects: 3 })
 const CELLS = level.width * level.height
 
-const on = { hud: vi.fn(), target: vi.fn(), map: vi.fn(), card: vi.fn(), toast: vi.fn() }
+const on = {
+  hud: vi.fn(),
+  target: vi.fn(),
+  map: vi.fn(),
+  banner: vi.fn(),
+  toast: vi.fn(),
+  died: vi.fn(),
+}
 
 const roomOf = (role: string) => {
   const room = level.rooms.find((other) => other.role === role)
@@ -21,26 +31,27 @@ const objectOf = (kind: string) => {
   if (!object) throw new Error(`No ${kind}`)
   return object
 }
-const middleOf = ({ cx, cy }: { cx: number; cy: number }): Point => centreOf({ x: cx, y: cy })
 
-const HOME = middleOf(level.entrance)
+const HOME = centreOf({ x: level.entrance.cx, y: level.entrance.cy })
 
 let run: Run
 let explored: Uint8Array
 let inSight: Uint8Array
 let walls: Set<number>
 let report: Report
+let foes: Point[]
 
-const update = (hero: Point = HOME, target?: LevelObject, dt = 1) =>
+const update = (hero: Point = HOME, target?: Pointable, dt = 1) =>
   report.update(dt, run, hero, target)
 const lastMap = () => on.map.mock.lastCall?.[0] as MapView
 
 beforeEach(() => {
-  run = createRun({ cls: 'wizard', seed: 1, setting: 'crypt' })
+  run = startRun()
   explored = new Uint8Array(CELLS)
   inSight = new Uint8Array(CELLS)
   walls = new Set()
-  report = new Report(on, level, { explored, inSight, walls })
+  foes = []
+  report = new Report(on, level, { explored, inSight, walls }, () => foes)
 })
 
 describe('Report', () => {
@@ -48,7 +59,20 @@ describe('Report', () => {
     update()
     update()
     expect(on.hud.mock.calls).toEqual([
-      [{ health: 26, maxHealth: 26, resource: 20, maxResource: 20 }],
+      [
+        {
+          health: 26,
+          maxHealth: 26,
+          resource: 20,
+          maxResource: 20,
+          level: 1,
+          experience: 0,
+          potions: 2,
+          scrolls: 0,
+          second: 'missile',
+          rests: {},
+        },
+      ],
     ])
 
     run.health = 25.4
@@ -63,9 +87,58 @@ describe('Report', () => {
 
   it('tells the figures of another class', () => {
     update()
-    run = createRun({ ...run, cls: 'fighter' })
+    run = startRun('fighter')
     update()
     expect(on.hud).toHaveBeenLastCalledWith(expect.objectContaining({ health: 34, maxHealth: 34 }))
+  })
+
+  it('tells what helps him, for as long as it does', () => {
+    run.until.surge = 5
+    for (const time of [0, 4, 6]) {
+      run.time = time
+      update()
+    }
+    expect(on.hud.mock.calls.map(([vitals]) => (vitals as Vitals).aid)).toEqual([
+      'surge',
+      undefined,
+    ])
+  })
+
+  it('tells what the globes hold at another level', () => {
+    update()
+    run.level = 2
+    update()
+    expect(on.hud).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        health: 26,
+        maxHealth: 34,
+        resource: 20,
+        maxResource: 30,
+        level: 2,
+      })
+    )
+  })
+
+  it('tells when an ability starts to rest and when it is ready, and nothing in between', () => {
+    update()
+    on.hud.mockClear()
+    const rest = { from: 10, until: 10.5 }
+    run.rests.set('firebolt', rest)
+    for (const time of [10, 10.2, 10.4, 10.5, 10.7]) {
+      run.time = time
+      update()
+    }
+    const told = on.hud.mock.calls.map(([vitals]) => (vitals as Vitals).rests)
+    expect(told).toEqual([{ firebolt: rest }, {}])
+
+    // The next one starts in the picture that ends the last
+    run.rests.set('firebolt', { from: 11, until: 11.5 })
+    run.time = 11
+    update()
+    run.rests.set('firebolt', { from: 11.5, until: 12 })
+    run.time = 11.5
+    update()
+    expect(on.hud).toHaveBeenCalledTimes(4)
   })
 
   it('names the object the hero is at, and says when there is none', () => {
@@ -80,6 +153,51 @@ describe('Report', () => {
     expect(on.target).toHaveBeenLastCalledWith(undefined)
   })
 
+  it('calls a sleeping mimic what it calls a chest', () => {
+    const projects = level.objects.filter(({ content }) => content === 'project')
+    const mimic = projects.find((object) => object.mimic)
+    update(
+      HOME,
+      projects.find((object) => !object.mimic)
+    )
+    update()
+    update(HOME, mimic)
+    const [chest, , told] = on.target.mock.calls
+    expect(told).toEqual(chest)
+  })
+
+  it('names a monster with its health, again at every wound', () => {
+    const skeleton = new Monster({ kind: 'skel', x: 1, y: 1 }, run.random)
+    update(HOME, skeleton)
+    update(HOME, skeleton)
+    skeleton.health = 9
+    update(HOME, skeleton)
+    const told = { title: 'Legacy Code', about: 'Skeleton', maxHealth: 17 }
+    expect(on.target.mock.calls).toEqual([[{ ...told, health: 17 }], [{ ...told, health: 9 }]])
+  })
+
+  it('names what lies on the floor', () => {
+    update(HOME, new Drop('potion', HOME))
+    expect(on.target).toHaveBeenLastCalledWith({
+      title: 'Hotfix Potion',
+      about: 'Potion of Greater Healing',
+    })
+  })
+
+  it('shows the monsters he sees on the map, and sends it again as they move', () => {
+    const skeleton = new Monster({ kind: 'skel', x: 1, y: 1 }, run.random)
+    foes.push(skeleton)
+    update()
+    expect(lastMap().foes).toEqual([{ x: 1.5, y: 1.5 }])
+
+    on.map.mockClear()
+    update()
+    expect(on.map).not.toHaveBeenCalled()
+    skeleton.x += 0.2
+    update()
+    expect(lastMap().foes).toEqual([{ x: 1.7, y: 1.5 }])
+  })
+
   it('has a name for every object a visitor can read', () => {
     for (const object of level.objects.filter(({ content }) => content)) {
       update()
@@ -90,16 +208,56 @@ describe('Report', () => {
     }
   })
 
-  it('shows a card for a room found, once in a run, and none for a room without a name', () => {
-    update()
-    update(middleOf(roomOf('library')))
-    update(middleOf(roomOf('shrine')))
-    update()
-    expect(on.card.mock.calls).toEqual([
+  it('shows a banner for a room found, once in a run, and none for a room without a name', () => {
+    for (const role of ['entrance', 'library', 'shrine']) {
+      run.roomsFound.add(roomOf(role).index)
+      update(HOME, undefined, 5)
+      update(HOME, undefined, 5)
+    }
+    expect(on.banner.mock.calls).toEqual([
       [{ title: 'The descent', about: 'Who I am' }],
       [{ title: 'The library', about: 'About me' }],
     ])
-    expect(run.roomsFound.size).toBe(3)
+  })
+
+  it('shows the banners of a room and of the levels it brings one after another', () => {
+    run.roomsFound.add(roomOf('library').index)
+    run.level = 3
+    const seen = Array.from({ length: 60 }, () => {
+      update(HOME, undefined, 0.1)
+      return on.banner.mock.calls.length
+    })
+    expect(on.banner.mock.calls).toEqual([
+      [{ title: 'The library', about: 'About me' }],
+      [{ title: 'Level 2', about: 'Magic Missile learned' }],
+      [{ title: 'Level 3', about: 'Shield learned' }],
+    ])
+    // Each for as long as the page shows one
+    expect([1, 2, 3].map((count) => seen.indexOf(count))).toEqual([0, 22, 44])
+  })
+
+  it('says what a scroll does when he picks one up, not when he casts it', () => {
+    update()
+    run.scrolls = 1
+    update()
+    update()
+    run.scrolls = 0
+    update()
+    expect(on.toast.mock.calls).toEqual([
+      ['info', 'Scroll of Friday Deploy: Casts Fireball once. What could go wrong.'],
+    ])
+  })
+
+  it('tells of his death once he lies still, and of the next one', () => {
+    const lie = (downFor?: number) => report.update(0.1, run, { ...HOME, downFor }, undefined)
+    lie(1.2)
+    expect(on.died).not.toHaveBeenCalled()
+    lie(1.3)
+    lie(1.4)
+    expect(on.died).toHaveBeenCalledTimes(1)
+    lie()
+    lie(1.3)
+    expect(on.died).toHaveBeenCalledTimes(2)
   })
 
   it('says why the seal is closed each time the hero comes up to it', () => {
@@ -124,7 +282,8 @@ describe('Report', () => {
     report.tellShrine(run, true)
     expect(on.toast).toHaveBeenLastCalledWith('success', 'Fresh coffee. Health and mana restored.')
     report.tellShrine(run, false)
-    expect(on.toast).toHaveBeenLastCalledWith('info', 'The pot is empty. It refills in a minute.')
+    const empty = 'The pot is empty. It refills within 60 seconds.'
+    expect(on.toast).toHaveBeenLastCalledWith('info', empty)
   })
 
   it('draws the map as the hero knows it', () => {

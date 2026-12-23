@@ -1,14 +1,14 @@
-import type { Point } from '../iso'
-import { indexAt, isOpen, type Level } from './level'
+import { along, cellsAround, distance, towards, type Point } from '../iso'
+import { cellIndexAt, indexAt, isInside, isOpen, type Level, type Size } from './level'
 
 // Whether a cell can be walked on
 export type Walk = (x: number, y: number) => boolean
 
 // The seal closes the lair too, so a click on the gate, drawn over the lair's floor, leads up to it
-export function walkOn(level: Level, isSealOpen: () => boolean): Walk {
-  const sealed = new Set(level.seal.map(({ x, y }) => indexAt(level, x, y)))
+export function walkOn(level: Level, isSealOpen: () => boolean, canCross = isOpen): Walk {
+  const sealed = new Set(level.seal.map((cell) => cellIndexAt(level, cell)))
   const isSealed = (cell: number) => sealed.has(cell) || level.room[cell] === level.lair.index
-  return (x, y) => isOpen(level, x, y) && (isSealOpen() || !isSealed(indexAt(level, x, y)))
+  return (x, y) => canCross(level, x, y) && (isSealOpen() || !isSealed(indexAt(level, x, y)))
 }
 
 export function canStand(walk: Walk, { x, y }: Point, radius: number): boolean {
@@ -20,8 +20,55 @@ export function canStand(walk: Walk, { x, y }: Point, radius: number): boolean {
 
 // A body already caught on furniture may take any step onto open floor, or it could never leave
 export const canStep = (walk: Walk, from: Point, to: Point, radius: number) =>
-  canStand(walk, to, radius) ||
-  (!canStand(walk, from, radius) && walk(Math.floor(to.x), Math.floor(to.y)))
+  canStand(walk, to, radius) || (!canStand(walk, from, radius) && canStand(walk, to, 0))
+
+// Cells between two looks along a line, and how near its ends nothing counts as in the way
+const LOOK_EVERY = 0.1
+const AT_END = 0.35
+
+// Whether something this wide gets from one point to the other in a straight line
+export function hasClearWay(walk: Walk, from: Point, to: Point, radius: number): boolean {
+  const way = towards(from, to)
+  const end = distance(from, to) - AT_END
+  for (let far = AT_END; far < end; far += LOOK_EVERY)
+    if (!canStand(walk, along(from, way, far), radius)) return false
+  return true
+}
+
+const AROUND = cellsAround({ x: 0, y: 0 }, 1).filter(({ x, y }) => x || y)
+
+// The cells a step away, with no corner cut
+export const stepsFrom = (walk: Walk, { x, y }: Point): Point[] =>
+  AROUND.map((step) => ({ x: x + step.x, y: y + step.y })).filter(
+    (to) => walk(to.x, to.y) && (to.x === x || to.y === y || (walk(to.x, y) && walk(x, to.y)))
+  )
+
+// Where no way leads
+export const FAR = 0xffff
+
+// How many steps each cell is from the goal, up to the most asked for
+export function flowTo(
+  size: Pick<Level, 'width'>,
+  walk: Walk,
+  goal: Point,
+  steps: Uint16Array,
+  most: number
+) {
+  steps.fill(FAR)
+  steps[indexAt(size, goal.x, goal.y)] = 0
+  const queue = [goal]
+  // What is added on the way is walked too, the nearest first
+  for (const cell of queue) {
+    const next = (steps[indexAt(size, cell.x, cell.y)] ?? 0) + 1
+    if (next > most) return
+    for (const other of stepsFrom(walk, cell)) {
+      const index = indexAt(size, other.x, other.y)
+      if (steps[index] !== FAR) continue
+      steps[index] = next
+      queue.push(other)
+    }
+  }
+}
 
 const DIAGONAL = Math.SQRT2
 
@@ -54,16 +101,13 @@ export function findPath(walk: Walk, from: Point, to: Point): Point[] | null {
     }
     open.delete(key(node))
     done.add(key(node))
-    for (let dy = -1; dy <= 1; dy++)
-      for (let dx = -1; dx <= 1; dx++) {
-        const cell = { x: node.x + dx, y: node.y + dy }
-        const id = key(cell)
-        if (done.has(id) || !walk(cell.x, cell.y)) continue
-        if (dx && dy && !(walk(cell.x, node.y) && walk(node.x, cell.y))) continue
-        const cost = node.cost + (dx && dy ? DIAGONAL : 1)
-        if (cost < (open.get(id)?.cost ?? Infinity))
-          open.set(id, { ...cell, cost, guess: guess(cell), parent: node })
-      }
+    for (const cell of stepsFrom(walk, node)) {
+      const id = key(cell)
+      if (done.has(id)) continue
+      const cost = node.cost + (cell.x !== node.x && cell.y !== node.y ? DIAGONAL : 1)
+      if (cost < (open.get(id)?.cost ?? Infinity))
+        open.set(id, { ...cell, cost, guess: guess(cell), parent: node })
+    }
   }
   return null
 }
@@ -81,13 +125,7 @@ const OCTANTS = [
 ] as const
 
 // Recursive shadowcasting: marks in `seen` each cell in sight of the origin, the walls that stop it included
-export function look(
-  size: Pick<Level, 'width' | 'height'>,
-  isOpaque: Walk,
-  origin: Point,
-  radius: number,
-  seen: Uint8Array
-) {
+export function look(size: Size, isOpaque: Walk, origin: Point, radius: number, seen: Uint8Array) {
   seen.fill(0)
   seen[indexAt(size, origin.x, origin.y)] = 1
   for (const [xx, xy, yx, yy] of OCTANTS) {
@@ -103,7 +141,7 @@ export function look(
           if (end > left) break
           const x = origin.x + col * xx - row * xy
           const y = origin.y + col * yx - row * yy
-          const inside = x >= 0 && y >= 0 && x < size.width && y < size.height
+          const inside = isInside(size, x, y)
           if (inside && col * col + row * row < radius * radius) seen[indexAt(size, x, y)] = 1
           const opaque = !inside || isOpaque(x, y)
           if (opaque && !wasOpaque) cast(row + 1, start, left)

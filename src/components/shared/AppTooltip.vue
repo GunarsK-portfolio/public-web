@@ -1,7 +1,8 @@
 <template>
   <span
     class="app-tooltip"
-    @mouseenter="hovered = true"
+    @pointerenter="onPointerEnter"
+    @mouseenter="onMouseEnter"
     @mouseleave="hovered = false"
     @focusin="focused = true"
     @focusout="focused = false"
@@ -16,19 +17,26 @@
       class="app-tooltip__tip"
       :style="{ '--shift': `${shift}px`, '--edge': `${EDGE_PX}px` }"
     >
-      <span class="box app-tooltip__text">{{ text }}</span>
+      <span class="box app-tooltip__text">
+        <slot name="tip">{{ text }}</slot>
+      </span>
     </span>
   </span>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
+import { useTimer } from '../../composables/useTimer'
 
-const props = defineProps<{
-  text: string
-  // A tap shows it for a moment only, for a place where the browser never tells that the finger has left
-  brief?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    // Or the slot "tip"
+    text?: string
+    // How long a tap shows it: until the next one elsewhere, a moment where the browser never tells of that one, or not at all
+    tap?: 'lasting' | 'brief' | 'nothing'
+  }>(),
+  { text: '', tap: 'lasting' }
+)
 
 // The gap kept between the tip and the window's edge
 const EDGE_PX = 8
@@ -54,14 +62,23 @@ const onKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Escape') dismissed.value = true
 }
 
-let briefTimer: number | undefined
+let isTouch = false
+const { start: hideSoon } = useTimer(() => (hovered.value = false), BRIEF_MS)
+
+const onPointerEnter = ({ pointerType }: PointerEvent) => {
+  isTouch = pointerType !== 'mouse'
+}
+
+// The browser takes a tap for a mouse that comes
+const onMouseEnter = () => {
+  if (props.tap !== 'nothing' || !isTouch) hovered.value = true
+}
 
 const onPointerDown = ({ pointerType }: PointerEvent) => {
-  if (!props.brief || pointerType === 'mouse') return
+  if (props.tap !== 'brief' || pointerType === 'mouse') return
   // Only the finger's part ends, so a keyboard focus that came meanwhile keeps it open
   hovered.value = true
-  window.clearTimeout(briefTimer)
-  briefTimer = window.setTimeout(() => (hovered.value = false), BRIEF_MS)
+  hideSoon()
 }
 
 watch(shown, async (isShown) => {
@@ -78,16 +95,14 @@ watch(shown, async (isShown) => {
   if (box.left < EDGE_PX) shift.value = EDGE_PX - box.left
   else if (box.right > right) shift.value = right - box.right
 })
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onKeydown)
-  window.clearTimeout(briefTimer)
-})
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 </script>
 
 <style scoped>
 .app-tooltip {
   position: relative;
   display: inline-flex;
+  vertical-align: top;
 }
 
 /* Its padding bridges the gap to the trigger, so the pointer can move onto the text */

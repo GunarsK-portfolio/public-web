@@ -18,6 +18,14 @@ describe('light', () => {
     expect(at(torch.x, torch.y)).toBeGreaterThan(3 * (light[corridor] ?? 0))
   })
 
+  it('goes with what gave it', () => {
+    const seal = level.objects.find(({ kind }) => kind === 'seal')
+    if (!seal) throw new Error('The level has no seal')
+    seal.hidden = true
+    expect(staticLight(level)[indexAt(level, seal.x, seal.y)]).toBeLessThan(at(seal.x, seal.y))
+    seal.hidden = false
+  })
+
   it('falls off to the still light at the edge of what the hero carries', () => {
     const lamp = { x: 0, y: 0, radius: HERO_LIGHT, power: 1 }
     const lit = (x: number) => brightnessAt(0.2, { x, y: 0 }, [lamp])

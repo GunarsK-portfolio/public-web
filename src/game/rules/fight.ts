@@ -3,6 +3,7 @@ import {
   along,
   angleOf,
   cellOf,
+  cellsAround,
   centreOf,
   distance,
   nearest,
@@ -22,7 +23,9 @@ import {
   roomAt,
   type Level,
   type LevelObject,
+  type MonsterKind,
 } from '../world/level'
+import { SETTINGS } from '../world/settings'
 import {
   ABILITIES,
   abilitiesOf,
@@ -40,6 +43,7 @@ import {
 import { heal, hurtHero, wound, type Harm } from './combat'
 import { roll } from './dice'
 import { HERO_RADIUS, type Hero } from './hero'
+import { Lair } from './lair'
 import { FINDING, gain, readingOf } from './levels'
 import { canDrink, chestOf, dropsOf, healingOf, Loot } from './loot'
 import { Monster, type Surroundings } from './monster'
@@ -91,6 +95,8 @@ const SHARP_AT = 3
 const DAZES = 1.4
 const DAZES_KEEPER = 0.8
 const PUSHES_HEAVY = 1
+// How near the lair's keeper is while the readout stays with it, in cells
+const STAYS = 12
 // Cells between two looks along a leap or a push
 const LOOK_EVERY = 0.25
 // Pixels above the floor
@@ -112,6 +118,7 @@ export type BurstKind =
   | 'smoke'
   | 'bone'
   | 'jelly'
+  | 'rubble'
   | 'grave'
   | 'web'
   | 'potion'
@@ -144,6 +151,7 @@ export class Fight implements Surroundings {
   projectiles: Projectile[] = []
   readonly ways: Ways
   readonly loot: Loot
+  readonly lair: Lair
   // Darts fly over the furniture
   private readonly overhead: Walk
   private readonly mimics: LevelObject[]
@@ -160,22 +168,25 @@ export class Fight implements Surroundings {
     private readonly runOf: () => Run
   ) {
     const { random } = this.run
-    // The lair's keeper has no picture yet, and what is not seen is not fought
-    this.monsters = level.monsters
-      .filter(({ isFinal }) => !isFinal)
-      .map((spawn) => new Monster(spawn, random))
+    this.monsters = level.monsters.map((spawn) => new Monster(spawn, random))
     this.overhead = walkOn(level, () => this.run.isSealOpen, isFloor)
     this.mimics = level.objects.filter(({ mimic }) => mimic)
     this.ways = new Ways(level, walk, WIDEST)
     this.loot = new Loot(walk)
+    this.lair = new Lair(
+      level,
+      this.monsters.find(({ isFinal }) => isFinal),
+      show,
+      this.isSeen
+    )
   }
 
   get isHeroUp() {
     return this.run.health > 0
   }
 
-  get isInLair() {
-    return this.room === this.level.lair
+  get isSealOpen() {
+    return this.run.isSealOpen
   }
 
   // Whether more moves than a breath
@@ -190,9 +201,12 @@ export class Fight implements Surroundings {
     )
   }
 
-  // The living ones he sees
+  // The living ones he sees and could get to
   get seen(): Monster[] {
-    return this.monsters.filter((monster) => monster.isAlive && this.isSeen(monster))
+    const { isSealOpen } = this
+    return this.monsters.filter(
+      (monster) => monster.isAlive && this.isSeen(monster) && (isSealOpen || !monster.isFinal)
+    )
   }
 
   // The one he hit a moment ago
@@ -200,6 +214,13 @@ export class Fight implements Surroundings {
     const { lastFoe, run } = this
     const isFresh = lastFoe?.monster.isAlive && run.time - lastFoe.at < REMEMBERS
     return isFresh ? lastFoe.monster : undefined
+  }
+
+  // The lair's, while it is up and near
+  get keeper(): Monster | undefined {
+    const { keeper } = this.lair
+    if (!keeper?.isAwake) return undefined
+    return this.isSeen(keeper) || distance(keeper, this.hero) < STAYS ? keeper : undefined
   }
 
   private get run() {
@@ -225,6 +246,7 @@ export class Fight implements Surroundings {
       for (const { act } of due) act()
       this.find()
       this.wakeMimics((chest) => distance(chest, hero) < MIMIC_WAKES)
+      if (this.lair.update(dt, run)) this.ways.remake()
     }
     const awake = this.monsters.filter(({ isAwake }) => isAwake)
     if (awake.length)
@@ -356,6 +378,10 @@ export class Fight implements Surroundings {
   wake(monster: Monster) {
     if (monster.state !== 'asleep') return
     monster.enter('chasing')
+    if (monster.isFinal) {
+      this.show.play('roar')
+      this.show.shake(0.5, 1)
+    }
     for (const other of this.monsters)
       if (other.state === 'asleep' && !other.isFinal && distance(other, monster) < WAKES)
         other.enter('chasing')
@@ -377,6 +403,19 @@ export class Fight implements Surroundings {
     this.show.play('roar')
   }
 
+  // It has fallen, and breaks into others
+  split(monster: Monster) {
+    this.show.play('boom')
+    this.show.burst('smoke', monster, CHEST_HIGH)
+    this.gather(monster.rules.splits ?? [], monster, [0.5, 1.8], 'rubble')
+  }
+
+  // The ground breaks in front of it
+  slam(monster: Monster) {
+    this.show.shake(0.14, 1)
+    this.show.burst('rubble', along(monster, towards(monster, this.hero), 1.2), 4)
+  }
+
   fliesTo(kind: ProjectileKind, from: Point, to: Point) {
     return hasClearWay(this.walkOf(kind), from, to, FLIGHTS[kind].berth ?? 0.14)
   }
@@ -390,13 +429,43 @@ export class Fight implements Surroundings {
     chest.hidden = true
     this.level.blocked[cellIndexAt(this.level, chest)] = 0
     this.ways.remake()
-    const mimic = new Monster({ kind: 'mimic', x: chest.x, y: chest.y }, this.random)
-    mimic.face(this.hero)
-    this.monsters.push(mimic)
-    this.wake(mimic)
+    const mimic = this.join('mimic', chest)
     this.show.change()
     this.show.play('roar')
     return mimic
+  }
+
+  // One more, awake, in that cell
+  private join(kind: MonsterKind, { x, y }: Point) {
+    const monster = new Monster({ kind, x, y }, this.random)
+    monster.face(this.hero)
+    this.monsters.push(monster)
+    this.wake(monster)
+    return monster
+  }
+
+  // Several at once around another, so many cells away; in its own cell where there is no room
+  private gather(
+    kinds: readonly MonsterKind[],
+    from: Monster,
+    [least, most]: readonly [number, number],
+    burst: BurstKind
+  ) {
+    const isFree = (cell: Point) => {
+      const at = centreOf(cell)
+      const far = distance(at, from)
+      return (
+        far >= least &&
+        far <= most &&
+        this.walk(cell.x, cell.y) &&
+        hasClearWay(this.walk, from, at, 0)
+      )
+    }
+    const cells = this.random.shuffle(cellsAround(from, Math.ceil(most)).filter(isFree))
+    kinds.forEach((kind, i) => {
+      this.show.burst(burst, this.join(kind, cells[i] ?? cellOf(from)), CHEST_HIGH)
+    })
+    this.show.shake(0.4, 2)
   }
 
   // The type asks for one for each ability
@@ -611,6 +680,12 @@ export class Fight implements Surroundings {
     const fate = wound(this.random, monster, damage, harm)
     if (fate === 'down') monster.enter('down')
     if (fate === 'dead') this.kill(monster)
+    // Past half its health the lair's keeper calls for help, once
+    const isHalfDown = fate === 'hurt' && monster.health < monster.maxHealth / 2
+    if (!monster.isFinal || !isHalfDown || monster.hasCalled) return
+    monster.hasCalled = true
+    this.show.play('roar')
+    this.gather(SETTINGS[this.level.setting].helpers, monster, [2, 3.5], 'grave')
   }
 
   private kill(monster: Monster) {

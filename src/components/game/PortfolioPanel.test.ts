@@ -80,6 +80,8 @@ describe('PortfolioPanel', () => {
       'https://github.com/ada',
       '/contact',
     ])
+    await press(wrapper, 'New run')
+    expect(wrapper.emitted('newRun')).toHaveLength(1)
     wrapper.unmount()
   })
 

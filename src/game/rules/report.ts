@@ -11,11 +11,14 @@ import {
 } from '../types'
 import { cellIndexAt, isUsable, type Level, type LevelObject } from '../world/level'
 import { OBJECT_NAMES, ROOM_SUBJECTS, SUBJECTS } from '../world/names'
+import { SETTINGS } from '../world/settings'
 import { ABILITIES, abilitiesOf } from './abilities'
 import { CLASSES } from './classes'
+import { hoardOf } from './lair'
 import { SEAL_LEVEL } from './levels'
 import { Drop, LOOT } from './loot'
 import { Monster } from './monster'
+import { MONSTERS } from './monsters'
 
 // Seconds between two pictures of the map
 const MAP_EVERY = 0.2
@@ -38,8 +41,8 @@ function describe(target: Pointable | undefined): Target | undefined {
     return { title: name, about: base }
   }
   if (target instanceof Monster) {
-    const { name, rules, health, maxHealth } = target
-    return { title: name, about: rules.base, health, maxHealth }
+    const { name, rules, health, maxHealth, isFinal } = target
+    return { title: name, about: rules.base, health, maxHealth, isFinal }
   }
   const title = target && OBJECT_NAMES[target.kind]
   const about = target?.content && SUBJECTS[target.content]
@@ -76,6 +79,7 @@ export class Report {
     this.tellTarget(target)
     this.tellRooms(run)
     this.tellLevels(run)
+    this.tellLair(run)
     this.tellNextBanner(dt)
     this.tellScroll(run)
     this.tellSeal(run, hero)
@@ -139,6 +143,16 @@ export class Report {
     }
   }
 
+  private tellLair({ isSealOpen }: Run) {
+    const { lair, setting } = this.level
+    if (isSealOpen && this.isNews('seal', isSealOpen))
+      this.banners.push({ title: 'The seal breaks', about: lair.name })
+    if (!hoardOf(this.level)?.hidden && this.isNews('hoard', true)) {
+      const { name } = MONSTERS[SETTINGS[setting].keeper]
+      this.banners.push({ title: `${name} falls`, about: 'The hoard is open' })
+    }
+  }
+
   // A room can bring a level with it, and the page shows one banner at a time
   private tellNextBanner(dt: number) {
     this.bannerWait -= dt
@@ -161,21 +175,22 @@ export class Report {
     this.isDead = isDead
   }
 
-  private tellSeal({ cls, isSealOpen }: Run, hero: Point) {
+  private tellSeal({ cls, level }: Run, hero: Point) {
     const isNear = this.level.seal.some((cell) => distance(centreOf(cell), hero) < AT_SEAL)
-    if (isNear && !this.isAtSeal && !isSealOpen) {
+    if (isNear && !this.isAtSeal && level < SEAL_LEVEL) {
       const name = CLASSES[cls].name.toLowerCase()
       this.on.toast('info', `The seal holds. It opens for a level ${SEAL_LEVEL} ${name}.`)
     }
     this.isAtSeal = isNear
   }
 
-  // Nothing on it changes while all stand still and he reads nothing
+  // Nothing on it changes while all stand still, he reads nothing and the hoard stays hidden
   private tellMap(dt: number, { objectsRead }: Run, hero: Point) {
     this.mapWait -= dt
     if (this.mapWait > 0) return
     const foes = this.foesOf().map(({ x, y }) => ({ x, y }))
-    if (!this.isNews('map', [hero.x, hero.y, foes, objectsRead.size])) return
+    if (!this.isNews('map', [hero.x, hero.y, foes, objectsRead.size, hoardOf(this.level)?.hidden]))
+      return
     this.mapWait = MAP_EVERY
     this.on.map(this.mapFor(hero, foes, objectsRead))
   }

@@ -35,9 +35,9 @@ export class Orders {
     return this.fight.hero
   }
 
-  // The monster he is on his way to or hit a moment ago, else the object or the drop he is on his way to, else the object the key would use
+  // The monster he is on his way to or hit a moment ago, else the lair's keeper, else the object or the drop he is on his way to, else the object the key would use
   get target(): Pointable | undefined {
-    const { goal, foe = this.fight.foe } = this
+    const { goal, foe = this.fight.foe ?? this.fight.keeper } = this
     if (foe) return foe
     if (goal && 'object' in goal) return goal.object
     return goal && 'drop' in goal ? goal.drop : this.inReach()

@@ -20,7 +20,7 @@ import { LootView } from '../systems/loot'
 import { MonstersView } from '../systems/monsters'
 import { Particles } from '../systems/particles'
 import { ProjectilesView } from '../systems/projectiles'
-import { loadSheet, paintEffects } from '../systems/textures'
+import { hasSheet, loadSheet, paintEffects } from '../systems/textures'
 import type { ActionId, GameOptions, HeroClass } from '../types'
 import { generate } from '../world/generate'
 import { walkOn } from '../world/grid'
@@ -28,8 +28,9 @@ import type { Level, LevelObject } from '../world/level'
 
 // Pixels from the hero's feet up to where the camera looks
 const EYE_HEIGHT = 18
-// These sheets come once the game is on
+// These sheets come once the game is on, and the seconds until one that failed is asked for again
 const LATE = [MONSTER_SHEETS.monolith, MONSTER_SHEETS.micro]
+const LATE_EVERY = 5
 
 // Wires the systems together; the rules are theirs
 export class PlayScene extends Scene {
@@ -49,6 +50,7 @@ export class PlayScene extends Scene {
   private monstersView!: MonstersView
   private lootView!: LootView
   private projectilesView!: ProjectilesView
+  private lateIn = 0
 
   constructor(
     private readonly options: GameOptions,
@@ -72,6 +74,8 @@ export class PlayScene extends Scene {
   create() {
     const { projects, reducedMotion, on } = this.options
     const { seed, setting, cls } = this.run
+    // What fails from here on ends no game
+    this.load.removeAllListeners()
     paintEffects(this)
     this.level = generate(seed, setting, { projects })
     this.effects = new Effects(this, reducedMotion)
@@ -117,6 +121,7 @@ export class PlayScene extends Scene {
     const seconds = time / 1000
     const { effects, fight, heroSystem, light, particles, projectilesView } = this
     const { hero } = heroSystem
+    this.loadLate(dt)
     const steer = this.controls.update(dt)
     const steps = Math.ceil(dt / RULE_STEP)
     for (let step = 0; step < steps; step++) this.goOn(dt / steps, steer)
@@ -186,6 +191,17 @@ export class PlayScene extends Scene {
     this.heroSystem.update(dt, steer)
     // Until he starts, the crypt is a backdrop
     if (this.controls.isOn) this.fight.update(dt)
+  }
+
+  // The seal waits for them
+  private loadLate(dt: number) {
+    const missing = LATE.filter((sheet) => !hasSheet(this, sheet))
+    this.fight.lair.isReady = !missing.length
+    this.lateIn -= dt
+    if (!missing.length || this.lateIn > 0 || this.load.isLoading()) return
+    this.lateIn = LATE_EVERY
+    for (const sheet of missing) loadSheet(this, sheet)
+    this.load.start()
   }
 
   private use(object: LevelObject) {

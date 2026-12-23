@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { ada } from '../__tests__/content'
 import { addMain, press } from '../__tests__/dom'
 import { routerAt } from '../__tests__/router'
 import { VITALS } from '../__tests__/vitals'
@@ -32,7 +33,10 @@ vi.mock('../game', () => ({
 vi.mock('../utils/missingChunk', () => ({ reloadForMissingChunk: vi.fn(() => false) }))
 
 vi.mock('../services', () => ({
-  api: { getProjects: vi.fn(() => Promise.resolve([{ featured: true }, { featured: false }])) },
+  api: {
+    getProfile: () => Promise.resolve(ada),
+    getProjects: vi.fn(() => Promise.resolve([{ featured: true }, { featured: false }])),
+  },
 }))
 
 const { save, updateSave } = useGameSave()
@@ -228,6 +232,17 @@ describe('Play', () => {
     await press(wrapper.get('dialog[open]'), 'Close')
     expect(wrapper.find('dialog[open]').exists()).toBe(false)
     expect(handle.resume).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('leaves the hoard for a new run', async () => {
+    const wrapper = await render()
+    const on = await playing(wrapper)
+    on.panel('contact')
+    await vi.waitFor(() => expect(wrapper.find('dialog[open]').text()).toContain('New run'))
+    await press(wrapper.get('dialog[open]'), 'New run')
+    expect(handle.newRun).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
     wrapper.unmount()
   })
 

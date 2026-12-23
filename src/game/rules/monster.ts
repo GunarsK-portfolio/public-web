@@ -1,6 +1,6 @@
-import { centreOf, distance, towards, type Point } from '../iso'
+import { along, centreOf, distance, towards, type Point } from '../iso'
 import { fallOf, impactOf, MONSTER_SHEETS } from '../art/sheets'
-import type { Walk } from '../world/grid'
+import { canStand, type Walk } from '../world/grid'
 import type { ChampionId, MonsterKind, Spawn } from '../world/level'
 import type { Random } from '../world/rng'
 import { HERO_RADIUS } from './hero'
@@ -17,6 +17,8 @@ const LENIENT = 0.7
 const DOWN = 1.6
 const FLINCH = 0.15
 const FLASH = 0.09
+// How much tougher the lair's keeper is than its kind
+const KEEPER_HEALTH = 1.8
 
 type MonsterState = 'asleep' | 'chasing' | 'attacking' | 'stunned' | 'down' | 'dead'
 
@@ -24,7 +26,7 @@ type MonsterState = 'asleep' | 'chasing' | 'attacking' | 'stunned' | 'down' | 'd
 export interface Surroundings {
   readonly hero: Point
   readonly isHeroUp: boolean
-  readonly isInLair: boolean
+  readonly isSealOpen: boolean
   readonly walk: Walk
   readonly ways: Ways
   readonly monsters: readonly Monster[]
@@ -37,6 +39,8 @@ export interface Surroundings {
   strikeHero: (monster: Monster) => void
   shoot: (monster: Monster, kind: ProjectileKind) => void
   rise: (monster: Monster) => void
+  slam: (monster: Monster) => void
+  split: (monster: Monster) => void
 }
 
 export class Monster extends Body {
@@ -46,6 +50,7 @@ export class Monster extends Body {
   readonly maxHealth: number
   health: number
   hasRisen = false
+  hasCalled = false
   state: MonsterState = 'asleep'
   // Seconds in its state
   time = 0
@@ -66,7 +71,8 @@ export class Monster extends Body {
     this.kind = kind
     this.champion = champion
     this.isFinal = isFinal ?? false
-    this.maxHealth = Math.round(this.rules.health * (this.title?.health ?? 1))
+    const toughness = this.isFinal ? KEEPER_HEALTH : (this.title?.health ?? 1)
+    this.maxHealth = Math.round(this.rules.health * toughness)
     this.health = this.maxHealth
     this.rest = random.int(3, 10) / 10
   }
@@ -153,11 +159,13 @@ export class Monster extends Body {
   }
 
   update(dt: number, around: Surroundings) {
+    const { isFalling } = this
     this.time += dt
     this.flash = Math.max(0, this.flash - dt)
     this.flinch = Math.max(0, this.flinch - dt)
     switch (this.state) {
       case 'dead':
+        if (this.rules.splits && isFalling && !this.isFalling) around.split(this)
         return
       case 'asleep':
         if (around.isHeroUp && this.notices(around)) around.wake(this)
@@ -184,18 +192,30 @@ export class Monster extends Body {
     this.health = Math.round(this.maxHealth / 3)
   }
 
-  // The one that keeps the lair waits for him to come in
+  // The one that keeps the lair sleeps for as long as the seal holds
   private notices(around: Surroundings) {
-    if (this.isFinal) return around.isInLair
+    if (this.isFinal && !around.isSealOpen) return false
     return around.isSeen(this) && distance(this, around.hero) < WAKES_AT
   }
 
-  private begin(hero: Point, isThrowing: boolean) {
+  private begin({ hero, walk }: Surroundings, isThrowing: boolean) {
     this.enter('attacking')
+    if (this.rules.isTwoArmed) this.changeArm(hero, walk)
     this.hasStruck = false
     this.isThrowing = isThrowing
     this.rest = this.rules.cooldown
     this.face(hero)
+  }
+
+  // The one with more room beside it, else the other one in turn
+  private changeArm(hero: Point, walk: Walk) {
+    const { x, y } = towards(this, hero)
+    const ahead = along(this, { x, y }, 0.6)
+    const roomTo = (side: Point) =>
+      [1, 1.6, 2.2].filter((far) => canStand(walk, along(ahead, side, far), 0)).length
+    const first = roomTo({ x: -y, y: x })
+    const second = roomTo({ x: y, y: -x })
+    this.isSecondArm = first === second ? !this.isSecondArm : second > first
   }
 
   private attack(around: Surroundings) {
@@ -204,6 +224,7 @@ export class Monster extends Body {
     this.face(around.hero)
     if (!this.hasStruck && this.time >= impact * attackTime) {
       this.hasStruck = true
+      if (this.rules.isTwoArmed) around.slam(this)
       if (throws && this.isThrowing) around.shoot(this, throws)
       else if (around.canStrike(this, reach + LENIENT)) around.strikeHero(this)
     }
@@ -222,10 +243,10 @@ export class Monster extends Body {
     const isShooter = throws !== undefined && !throwsEvery
     const canHit = isShooter && hasShot ? !isBacking : around.canStrike(this, reach + EAGER)
 
-    if (canHit && this.rest <= 0) return this.begin(hero, isShooter)
+    if (canHit && this.rest <= 0) return this.begin(around, isShooter)
     if (throwsEvery && hasShot && away > bitesAt && this.throwRest <= 0) {
       this.throwRest = throwsEvery
-      return this.begin(hero, true)
+      return this.begin(around, true)
     }
 
     let way: Point | undefined

@@ -454,11 +454,6 @@ describe('monsters', () => {
     expect(one()).toMatchObject({ state: 'chasing', isWalking: false })
   })
 
-  it('keep one that guards the lair out of the fight while it has no picture', () => {
-    start('wizard', [{ ...put('monolith', 14, 6), isFinal: true }])
-    expect(fight.monsters).toHaveLength(0)
-  })
-
   it('strike over the furniture, and through no wall', () => {
     for (const [mark, isHit] of [
       ['o', true],
@@ -592,7 +587,7 @@ describe('monsters', () => {
     const { blast = 0 } = FLIGHTS.fireball
     // Its middle is out of the blast, and its body is not
     const away = blast + 0.1
-    start('wizard', [{ ...put('mimic', 14, 3) }], { objects: [chest(14, 9)] })
+    start('wizard', [put('mimic', 14, 3)], { objects: [chest(14, 9)] })
     hero.moveTo({ x: 3.5, y: 6.5 })
     const monster = dummy()
     monster.y = 6.5 - away

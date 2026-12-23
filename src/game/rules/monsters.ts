@@ -1,3 +1,4 @@
+import type { SOFT } from '../art/effects'
 import { TINTS } from '../art/palette'
 import type { ChampionId, MonsterKind } from '../world/level'
 import type { ProjectileKind } from './projectiles'
@@ -43,10 +44,12 @@ interface MonsterRules {
   isJelly?: boolean
   // Always leaves something, and a scroll to who can read it
   isHoarder?: boolean
-  // Breaks into this many Microservices
-  splits?: number
-  // Swings with either arm, the one that has room
+  // Breaks into these once it has fallen, and is gone
+  splits?: readonly MonsterKind[]
+  // Swings with either arm, the one that has room, and breaks the ground
   isTwoArmed?: boolean
+  // What its fire throws on the floor around it
+  glow?: { key: keyof typeof SOFT; scale: number; alpha: number }
 }
 
 export const MONSTERS: Record<MonsterKind, MonsterRules> = {
@@ -181,11 +184,12 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
     attackTime: 1.05,
     radius: 0.7,
     girth: 0.8,
-    box: [118, 136],
+    box: [92, 84],
     shadow: 4.4,
     isHeavy: true,
-    splits: 3,
+    splits: ['micro', 'micro', 'micro'],
     isTwoArmed: true,
+    glow: { key: 'glow', scale: 2.4, alpha: 0.42 },
   },
   micro: {
     name: 'Microservice',
@@ -201,6 +205,7 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
     radius: 0.3,
     box: [26, 24],
     shadow: 0.9,
+    glow: { key: 'glowBlue', scale: 0.7, alpha: 0.35 },
   },
 }
 

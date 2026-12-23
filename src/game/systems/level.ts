@@ -196,8 +196,11 @@ export class LevelView {
     const cell = this.cellOf(object)
     const middle = centreOf(object)
     const at = toScreen(along(middle, leanOf(object), 1))
-    // The second frame faces the other wall
-    const frame = rangeOf(PROPS.meta.index, kind)[0] + (wall === 'west' ? 1 : 0)
+    // The second frame faces the other wall, or a way in from the west or the east
+    const { lair } = this.level
+    const isBeside = object.x < lair.x || object.x >= lair.x + lair.w
+    const isTurned = kind === 'seal' ? isBeside : wall === 'west'
+    const frame = rangeOf(PROPS.meta.index, kind)[0] + Number(isTurned)
     // What hangs or lies there is under whoever stands in its cell
     const layer = FLAT.includes(kind) ? 'flat' : isHung(object) ? 'hung' : 'prop'
     const foot = layer === 'prop' ? middle : object
@@ -225,7 +228,7 @@ export class LevelView {
     if (glow) {
       const { key, height, scale, alpha } = glow
       const image = this.effects.glow(at.x, at.y - height, key, scale, alpha)
-      this.add(cell, { image, isGlow: true })
+      this.add(cell, { image, object, isGlow: true })
     }
   }
 }

@@ -1,5 +1,5 @@
 <template>
-  <div class="target-readout" role="status">
+  <div class="target-readout" :class="{ 'target-readout--final': target?.isFinal }" role="status">
     <template v-if="target">
       <p class="heading">{{ target.title }}</p>
       <p v-if="target.about" class="small-text">{{ target.about }}</p>
@@ -26,6 +26,10 @@ defineProps<{ target: Target | undefined }>()
 .target-readout {
   text-align: center;
   text-shadow: var(--shadow-text);
+}
+
+.target-readout--final {
+  --readout-width: 21rem;
 }
 
 .target-readout__health {

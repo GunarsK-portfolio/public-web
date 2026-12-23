@@ -101,8 +101,13 @@ export interface Box {
   bottom: number
 }
 
+const boxes = new Map<string, Box>()
+
 // The box around what a frame draws, from the point it stands on
 export function boxOf({ textures }: Scene, sheet: Sheet, i: number): Box {
+  const id = `${sheet.name}-${i}`
+  const known = boxes.get(id)
+  if (known) return known
   const { fw, fh, ax, ay } = sheet.meta
   const { cutX, cutY, source } = textures.getFrame(...frameAt(sheet, i))
   const pen = penOn(fw, fh)
@@ -111,12 +116,14 @@ export function boxOf({ textures }: Scene, sheet: Sheet, i: number): Box {
   const drawn = Array.from({ length: fw * fh }, (_, pixel) => pixel).filter((p) => data[p * 4 + 3])
   const xs = drawn.map((pixel) => pixel % fw)
   const ys = drawn.map((pixel) => Math.floor(pixel / fw))
-  return {
+  const box = {
     left: Math.min(...xs) - ax,
     top: Math.min(...ys) - ay,
     right: Math.max(...xs) + 1 - ax,
     bottom: Math.max(...ys) + 1 - ay,
   }
+  boxes.set(id, box)
+  return box
 }
 
 // The pictures drawn in code; they outlive a new run

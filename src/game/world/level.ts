@@ -3,28 +3,56 @@ import type { RoomRole, SettingId } from './settings'
 
 export type PropKind =
   | 'anvil'
+  | 'armor'
   | 'banner'
+  | 'bannerpole'
   | 'barrel'
+  | 'board'
+  | 'boat'
   | 'bones'
+  | 'boulder'
+  | 'bush'
+  | 'campfire'
+  | 'cart'
   | 'chest'
   | 'chestOpen'
   | 'cobweb'
   | 'crate'
+  | 'crystal'
+  | 'deadtree'
   | 'diplomas'
   | 'drafting'
+  | 'dummy'
+  | 'fountain'
+  | 'gate'
   | 'gold'
+  | 'haycart'
+  | 'lamp'
+  | 'lantern'
   | 'lectern'
+  | 'log'
   | 'minis'
+  | 'mushroom'
   | 'pillar'
   | 'rack'
+  | 'reeds'
+  | 'sacks'
   | 'seal'
   | 'shelf'
   | 'shrine'
   | 'sign'
   | 'stairs'
+  | 'stall'
+  | 'stocks'
+  | 'stump'
   | 'table'
   | 'tapestry'
+  | 'timber'
   | 'torch'
+  | 'tree'
+  | 'trough'
+  | 'wagon'
+  | 'well'
 
 // Lies on the floor: walked over, and drawn under all else
 export const FLAT: readonly PropKind[] = ['gold', 'bones']
@@ -59,6 +87,7 @@ export interface LevelObject {
   blocks?: boolean
   // May go when it walls off a pocket of floor
   loose?: boolean
+  // It burns, also when its kind has no light of its own
   brazier?: boolean
   hidden?: boolean
   content?: ContentId
@@ -119,7 +148,7 @@ export interface Level {
   setting: SettingId
   width: number
   height: number
-  // By cell, row after row: the floor's kind, or null for rock
+  // By cell, row after row: the floor's kind, water among them, or null for rock
   floor: (string | null)[]
   // The room's index, or -1
   room: Int16Array
@@ -158,6 +187,13 @@ export const roomAt = (level: Carved, point: Point): Room | undefined =>
 export const isFloor = (level: Carved, x: number, y: number) =>
   isInside(level, x, y) && level.floor[indexAt(level, x, y)] !== null
 
+// Floor to see and shoot across, and blocked for whoever walks
+export const WATER = 'water'
+export const isWater = (level: Carved, x: number, y: number) =>
+  isInside(level, x, y) && level.floor[indexAt(level, x, y)] === WATER
+export const isLand = (level: Carved, x: number, y: number) =>
+  isFloor(level, x, y) && !isWater(level, x, y)
+
 // Rock is drawn tall unless floor lies behind it, which a tall wall would hide
 export const isTall = (level: Carved, x: number, y: number) =>
   !isFloor(level, x, y) &&
@@ -168,8 +204,16 @@ export const isTall = (level: Carved, x: number, y: number) =>
 export const isOpen = (level: Carved, x: number, y: number) =>
   isFloor(level, x, y) && !level.blocked[indexAt(level, x, y)]
 
+// What a shot crosses
+export const isOpenOrWater = (level: Carved, x: number, y: number) =>
+  isOpen(level, x, y) || isWater(level, x, y)
+
 export const isOpenIn = (level: Carved, room: Room, x: number, y: number) =>
   level.room[indexAt(level, x, y)] === room.index && isOpen(level, x, y)
+
+// Row after row, those that are no floor of its own among them
+export const cellsOf = ({ x, y, w, h }: Room): Point[] =>
+  Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }))
 
 // The middle stays clear for the portfolio's object and the hero
 export const isMiddle = ({ cx, cy }: Room, x: number, y: number) =>

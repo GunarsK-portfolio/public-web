@@ -16,7 +16,7 @@ task test:coverage
 
 ## Test Files
 
-54 test files, 465 tests. Every path is under `src/` except the last.
+54 test files, 587 tests. Every path is under `src/` except the last.
 
 | File                                        | Tests | Covers                                                         |
 | ------------------------------------------- | ----- | -------------------------------------------------------------- |
@@ -44,25 +44,25 @@ task test:coverage
 | `composables/useTheme.test.ts`              | 15    | stored choice, system theme, toggle, `public/theme.js`         |
 | `composables/useToast.test.ts`              | 5     | repeated texts, timeout, one passing text, errors kept         |
 | `game/art/orb.test.ts`                      | 4     | a globe's shape, level and colours                             |
-| `game/art/sheets.test.ts`                   | 15    | every sheet registered with its pages                          |
+| `game/art/sheets.test.ts`                   | 21    | every sheet registered with its pages, each place's art there  |
 | `game/iso.test.ts`                          | 8     | screen to cell and back, drawing order                         |
 | `game/rules/abilities.test.ts`              | 4     | one for each level, its animation in the sheet                 |
 | `game/rules/combat.test.ts`                 | 8     | hits, damage, healing, the zombie that gets up                 |
 | `game/rules/dice.test.ts`                   | 4     | range, average, the same for a seed                            |
 | `game/rules/eye.test.ts`                    | 12    | the camera trails, turns and settles                           |
-| `game/rules/fight.test.ts`                  | 74    | abilities, projectiles, monsters, death, experience, coffee    |
+| `game/rules/fight.test.ts`                  | 80    | abilities, projectiles, monsters, death, experience, coffee    |
 | `game/rules/hero.test.ts`                   | 11    | walking by click and by key, walls                             |
 | `game/rules/lair.test.ts`                   | 8     | the seal, The Monolith, the hoard                              |
 | `game/rules/levels.test.ts`                 | 2     | experience and levels                                          |
-| `game/rules/light.test.ts`                  | 7     | torches, falloff, tint                                         |
+| `game/rules/light.test.ts`                  | 14    | which lights leave a room, falloff, tint                       |
 | `game/rules/loot.test.ts`                   | 8     | what drops, where it lands, picking it up                      |
-| `game/rules/orders.test.ts`                 | 19    | walking up, waiting orders, targets                            |
+| `game/rules/orders.test.ts`                 | 22    | walking up, waiting orders, targets                            |
 | `game/rules/pace.test.ts`                   | 13    | pictures a second, moving and still                            |
-| `game/rules/report.test.ts`                 | 21    | what the HUD is told, and when                                 |
-| `game/rules/steering.test.ts`               | 7     | monsters find the way and never walk on the spot               |
+| `game/rules/report.test.ts`                 | 22    | what the HUD is told, and when                                 |
+| `game/rules/steering.test.ts`               | 11    | monsters find the way and never walk on the spot               |
 | `game/run.test.ts`                          | 5     | a new run, coffee shrines                                      |
 | `game/sfx.test.ts`                          | 5     | sound unlocked by a press, off, asleep, missing                |
-| `game/world/generate.test.ts`               | 21    | 150 seeds: all in reach, nothing overlaps, chests, monsters    |
+| `game/world/generate.test.ts`               | 113   | six places, 150 seeds: all in reach, lights, monsters          |
 | `game/world/grid.test.ts`                   | 9     | paths, bodies, the seal, sight                                 |
 | `mock/index.test.ts`                        | 7     | 404 and 400 like public-api, slugs, themes and miniatures      |
 | `router/recovery.test.ts`                   | 4     | one reload for a page that fails to load, then a toast         |
@@ -71,7 +71,7 @@ task test:coverage
 | `utils/missingChunk.test.ts`                | 3     | one reload per missing file, none without a connection         |
 | `utils/validation.test.ts`                  | 5     | required, email, minLength, maxLength, emoji length            |
 | `views/Contact.test.ts`                     | 2     | field errors, sending with the honeypot empty                  |
-| `views/Play.test.ts`                        | 22    | title card, start, menu, panels, death, new run, failures      |
+| `views/Play.test.ts`                        | 25    | title card, start, menu, panels, death, new run, failures      |
 | `views/Resume.test.ts`                      | 3     | shown once loaded, PDF button, links and fields, order         |
 | `scripts/sitemap.test.ts`                   | 2     | valid XML, fixed pages always, API pages with their dates      |
 

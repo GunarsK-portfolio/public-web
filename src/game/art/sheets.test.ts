@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { CUBE_INSIDE, HERO_SHEETS, MONSTER_SHEETS, PROPS, TILES, type Sheet } from './sheets'
 import type { FrameRange } from '../types'
+import { WATER } from '../world/level'
+import { SETTING_IDS, SETTINGS } from '../world/settings'
 
 const FILES = import.meta.glob<string>('./sheets/*.png', {
   eager: true,
@@ -22,7 +24,7 @@ const SHEETS: [Sheet, FrameRange[]][] = [
   [
     TILES,
     Object.values(TILES.meta.index).flatMap(({ wall, floor }) => [
-      ...Object.values(wall),
+      ...Object.values(wall ?? {}),
       ...Object.values(floor),
     ]),
   ],
@@ -60,4 +62,24 @@ describe('sheets', () => {
       expect(last).toBeLessThanOrEqual(perPage * (pages - 1) + lastRows * cols)
     }
   )
+
+  it.each(SETTING_IDS)('hold the walls, the floors and the props of the %s', (id) => {
+    const { floors, courtyard, hasWater, entrance, light, lairLight, stone, clutter } = SETTINGS[id]
+    const tiles = TILES.meta.index[id]
+    const ground = [...Object.values(floors), courtyard?.floor, hasWater && WATER]
+    expect(Object.keys(tiles?.floor ?? {})).toEqual(
+      expect.arrayContaining(ground.filter((kind) => kind))
+    )
+    expect(Object.keys(tiles?.wall ?? {})).toEqual(hasWater ? [] : ['tall', 'low'])
+    expect(Object.keys(PROPS.meta.index)).toEqual(
+      expect.arrayContaining([
+        entrance,
+        light,
+        lairLight,
+        stone,
+        ...clutter,
+        ...(courtyard?.clutter ?? []),
+      ])
+    )
+  })
 })

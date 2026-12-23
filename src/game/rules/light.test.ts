@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { brightnessAt, HERO_LIGHT, multiplyTints, shadeFor, staticLight, tintFor } from './light'
+import {
+  brightnessAt,
+  createTintFor,
+  HERO_LIGHT,
+  multiplyTints,
+  shadeFor,
+  staticLight,
+} from './light'
+import type { Point } from '../iso'
 import { generate } from '../world/generate'
-import { indexAt } from '../world/level'
+import { indexAt, pointAt, type PropKind } from '../world/level'
+import { SETTINGS, type SettingId } from '../world/settings'
 
 describe('light', () => {
   const level = generate(1, 'crypt', { projects: 3 })
@@ -24,6 +33,41 @@ describe('light', () => {
     seal.hidden = true
     expect(staticLight(level)[indexAt(level, seal.x, seal.y)]).toBeLessThan(at(seal.x, seal.y))
     seal.hidden = false
+  })
+
+  // The cells all props of a kind light, and those of them that are in no room and no wall around one
+  const litBy = (id: SettingId, kind: PropKind) => {
+    const place = generate(1, id, { projects: 3 })
+    const all = staticLight(place)
+    const props = place.objects.filter((object) => object.kind === kind)
+    expect(props).not.toHaveLength(0)
+    for (const object of props) object.hidden = true
+    const without = staticLight(place)
+    const lit = [...all.keys()]
+      .filter((cell) => all[cell] !== without[cell])
+      .map((cell) => pointAt(place, cell))
+    const isOutside = ({ x, y }: Point) =>
+      place.rooms.every((r) => x < r.x - 1 || y < r.y - 1 || x > r.x + r.w || y > r.y + r.h)
+    return { lit: lit.length, outside: lit.filter(isOutside).length }
+  }
+
+  it.each([
+    ['forest', 'campfire'],
+    ['swamp', 'lantern'],
+    ['city', 'lamp'],
+    ['mines', 'crystal'],
+  ] as const)('leaves the room: the %s has a %s', (id, kind) => {
+    expect(litBy(id, kind).outside).toBeGreaterThan(0)
+  })
+
+  it.each(['torch', 'pillar'] as const)('stays in the room: a %s', (kind) => {
+    const { lit, outside } = litBy('crypt', kind)
+    expect(lit).toBeGreaterThan(0)
+    expect(outside).toBe(0)
+  })
+
+  it('does not come from a mushroom, which only glows', () => {
+    expect(litBy('forest', 'mushroom').lit).toBe(0)
   })
 
   it('falls off to the still light at the edge of what the hero carries', () => {
@@ -49,8 +93,11 @@ describe('light', () => {
     expect(shadeFor(1.3)).toBe(0)
   })
 
-  it('tints from black to a warm white', () => {
-    expect(tintFor(0)).toBe(0)
-    expect(tintFor(1)).toBe(0xfff0e1)
+  it('tints from black to a warm white, and bluer in the forest', () => {
+    const [crypt, forest] = [SETTINGS.crypt, SETTINGS.forest].map(({ tint }) => createTintFor(tint))
+    expect(crypt?.(0)).toBe(0)
+    expect(crypt?.(1)).toBe(0xfff0e1)
+    // 255 * 0.84, 240 * 0.92 and 225 * 1.12
+    expect(forest?.(1)).toBe(0xd6ddfc)
   })
 })

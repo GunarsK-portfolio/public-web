@@ -8,7 +8,7 @@ import GameHud from './GameHud.vue'
 const map: MapView = {
   width: 3,
   height: 2,
-  cells: [null, 'wall', null, 'lit', 'floor', null],
+  cells: [null, 'wall', null, 'lit', 'floor', 'water'],
   hero: { x: 0.5, y: 1.5 },
   marks: [
     { x: 1.5, y: 1.5, isRead: false },
@@ -171,9 +171,11 @@ describe('GameHud', () => {
       [1, -1, 4, 4],
       [-1, 1, 4, 4],
       [1, 1, 4, 4],
+      [3, 1, 4, 4],
       [2, 0, 2, 2],
       [0, 2, 2, 2],
       [2, 2, 2, 2],
+      [4, 2, 2, 2],
       [2, 0, 3, 3],
       [2, 2, 3, 3],
       [4, 2, 3, 3],
@@ -182,7 +184,7 @@ describe('GameHud', () => {
 
     painted.length = 0
     await wrapper.setProps({ map: { ...map, marks: [], foes: [] } })
-    expect(painted).toHaveLength(7)
+    expect(painted).toHaveLength(9)
     wrapper.unmount()
   })
 

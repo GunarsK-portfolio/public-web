@@ -4,7 +4,7 @@ import { centreOf, type Point } from '../iso'
 import type { Run } from '../run'
 import type { MapView, Vitals } from '../types'
 import { generate } from '../world/generate'
-import { indexAt } from '../world/level'
+import { indexAt, WATER } from '../world/level'
 import { Drop } from './loot'
 import { Monster } from './monster'
 import { Report, type Pointable } from './report'
@@ -315,6 +315,15 @@ describe('Report', () => {
     expect(hero).toEqual(HOME)
     expect([cells[corner - 1], cells[corner], cells[corner + 1]]).toEqual(['wall', 'lit', 'floor'])
     expect(cells.filter(Boolean)).toHaveLength(3)
+  })
+
+  it('draws water as such, in sight or not', () => {
+    const swamp = generate(1, 'swamp', { projects: 3 })
+    const water = swamp.floor.flatMap((kind, cell) => (kind === WATER ? [cell] : [])).slice(0, 2)
+    for (const cell of water) explored[cell] = 1
+    inSight[water[0] ?? 0] = 1
+    new Report(on, swamp, { explored, inSight, walls }, () => foes).update(1, run, HOME, undefined)
+    expect(water.map((cell) => lastMap().cells[cell])).toEqual(['water', 'water'])
   })
 
   it('marks the objects found, dimmer once read, and never the hidden hoard', () => {

@@ -4,6 +4,7 @@ import { CUBE_INSIDE, HERO_SHEETS, MONSTER_SHEETS, PROPS, TILES } from '../art/s
 import { Eye } from '../rules/eye'
 import { Fight, RULE_STEP } from '../rules/fight'
 import { Hero } from '../rules/hero'
+import { createTintFor } from '../rules/light'
 import { Orders } from '../rules/orders'
 import { MAX_STEP } from '../rules/pace'
 import { Report } from '../rules/report'
@@ -25,6 +26,7 @@ import type { ActionId, GameOptions, HeroClass } from '../types'
 import { generate } from '../world/generate'
 import { walkOn } from '../world/grid'
 import type { Level, LevelObject } from '../world/level'
+import { SETTINGS } from '../world/settings'
 
 // Pixels from the hero's feet up to where the camera looks
 const EYE_HEIGHT = 18
@@ -80,14 +82,15 @@ export class PlayScene extends Scene {
     this.level = generate(seed, setting, { projects })
     this.effects = new Effects(this, reducedMotion)
     this.view = new LevelView(this, this.level, this.effects)
-    this.light = new Light(this, this.level, this.view)
+    const tintFor = createTintFor(SETTINGS[setting].tint)
+    this.light = new Light(this, this.level, this.view, tintFor)
     this.particles = new Particles(this)
-    this.monstersView = new MonstersView(this, reducedMotion)
-    this.lootView = new LootView(this)
+    this.monstersView = new MonstersView(this, tintFor, reducedMotion)
+    this.lootView = new LootView(this, tintFor)
     this.projectilesView = new ProjectilesView(this, this.particles)
     const { explored, inSight } = this.light
     this.fight = this.buildFight(cls)
-    this.heroView = new HeroView(this, this.fight.hero, this.runOf, reducedMotion)
+    this.heroView = new HeroView(this, this.fight.hero, this.runOf, tintFor, reducedMotion)
     this.heroSystem = new Orders(this.level, this.fight, this.runOf, (object) => this.use(object))
     const hover = new Hover(this.view, explored, this.fight)
     this.controls = new Input(this, this.heroSystem, hover)

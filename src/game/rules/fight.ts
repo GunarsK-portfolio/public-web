@@ -15,11 +15,14 @@ import {
 } from '../iso'
 import { drink, fill, lasts, limitsOf, noEffects, type Run } from '../run'
 import type { SoundId } from '../sfx'
-import { canStand, hasClearWay, walkOn, type Walk } from '../world/grid'
+import { canStand, FAR, flowTo, hasClearWay, walkOn, type Walk } from '../world/grid'
 import {
   cellIndexAt,
+  indexAt,
   isFloor,
+  isOpenOrWater,
   isUsable,
+  isWater,
   roomAt,
   type Level,
   type LevelObject,
@@ -42,7 +45,7 @@ import {
 } from './abilities'
 import { heal, hurtHero, wound, type Harm } from './combat'
 import { roll } from './dice'
-import { HERO_RADIUS, type Hero } from './hero'
+import { ARRIVED, HERO_RADIUS, type Hero } from './hero'
 import { Lair } from './lair'
 import { FINDING, gain, readingOf } from './levels'
 import { canDrink, chestOf, dropsOf, healingOf, Loot } from './loot'
@@ -65,8 +68,9 @@ const HIDDEN = 6
 const DART_FINDS = 6
 // Radians between two darts as they set off
 const DART_SPREAD = 0.55
-// Cells to each side at which a shot finds a body
+// Cells to each side at which a shot finds a body, and that its way must have clear
 const SHOT_HITS = 0.2
+const BERTH = 0.14
 // In front of him, when there is nothing to aim at
 const AHEAD = 4
 // A monster wakes those around it, and a bolt on a wall those that hear it
@@ -152,8 +156,9 @@ export class Fight implements Surroundings {
   readonly ways: Ways
   readonly loot: Loot
   readonly lair: Lair
-  // Darts fly over the furniture
+  // Darts fly over the furniture, and all that is thrown over water
   private readonly overhead: Walk
+  private readonly overWater: Walk
   private readonly mimics: LevelObject[]
   private lastFoe: { monster: Monster; at: number } | undefined
   // What is still to come, by the run's time
@@ -170,6 +175,7 @@ export class Fight implements Surroundings {
     const { random } = this.run
     this.monsters = level.monsters.map((spawn) => new Monster(spawn, random))
     this.overhead = walkOn(level, () => this.run.isSealOpen, isFloor)
+    this.overWater = walkOn(level, () => this.run.isSealOpen, isOpenOrWater)
     this.mimics = level.objects.filter(({ mimic }) => mimic)
     this.ways = new Ways(level, walk, WIDEST)
     this.loot = new Loot(walk)
@@ -315,14 +321,15 @@ export class Fight implements Surroundings {
   // The one an ability takes when it is pointed at nothing: the nearest, sooner one with nothing in between
   foeFor(id: AbilityId): Monster | undefined {
     const { hero } = this
-    // What stops a bolt is in his way on foot too
-    const { aim, throws = 'bolt' } = ABILITIES[id]
+    const { aim, throws } = ABILITIES[id]
     if (aim !== 'monster') return undefined
+    const isFree = (monster: Monster) =>
+      throws
+        ? this.fliesTo(throws, hero, monster)
+        : this.canReach(id, monster) || hasClearWay(this.walk, hero, monster, BERTH)
     return nearest(
       this.seen.filter((monster) => distance(monster, hero) < FINDS),
-      (monster) =>
-        distance(monster, hero) +
-        (this.canReach(id, monster) || this.fliesTo(throws, hero, monster) ? 0 : HIDDEN)
+      (monster) => distance(monster, hero) + (isFree(monster) ? 0 : HIDDEN)
     )
   }
 
@@ -332,6 +339,24 @@ export class Fight implements Surroundings {
     if (reach) return this.canHit(monster, reach)
     if (!throws) return true
     return distance(monster, this.hero) < range && this.fliesTo(throws, this.hero, monster)
+  }
+
+  // Where he goes to use an ability on a monster: what he throws needs only the nearest spot with a clear way, across water too
+  spotFor(id: AbilityId, monster: Monster): Point {
+    const { throws, range = FINDS } = ABILITIES[id]
+    if (!throws) return monster
+    const { level, walk, hero } = this
+    const steps = new Uint16Array(level.width * level.height)
+    flowTo(level, walk, hero.cell, steps, Infinity)
+    const stepsTo = (cell: Point) => steps[indexAt(level, cell.x, cell.y)] ?? FAR
+    const spots = cellsAround(monster, Math.ceil(range))
+      .filter((cell) => walk(cell.x, cell.y) && stepsTo(cell) < FAR)
+      .sort((a, b) => stepsTo(a) - stepsTo(b))
+      .map(centreOf)
+    // He stops a hair beside it, and must get there from that point too
+    const isGood = (at: Point) =>
+      distance(at, monster) < range - ARRIVED && this.fliesTo(throws, at, monster, ARRIVED)
+    return spots.find(isGood) ?? monster
   }
 
   // Rested, and he has his hands free
@@ -416,8 +441,9 @@ export class Fight implements Surroundings {
     this.show.burst('rubble', along(monster, towards(monster, this.hero), 1.2), 4)
   }
 
-  fliesTo(kind: ProjectileKind, from: Point, to: Point) {
-    return hasClearWay(this.walkOf(kind), from, to, FLIGHTS[kind].berth ?? 0.14)
+  // spare: cells its way must have clear on top of its own
+  fliesTo(kind: ProjectileKind, from: Point, to: Point, spare = 0) {
+    return hasClearWay(this.walkOf(kind), from, to, (FLIGHTS[kind].berth ?? BERTH) + spare)
   }
 
   canStrike(monster: Monster, reach: number) {
@@ -576,7 +602,7 @@ export class Fight implements Surroundings {
   // Where a shot starts: an arm's length ahead, unless that is past its end or inside a wall
   private inFrontOf(from: Point, angle: number, end?: Point): Point {
     const at = along(from, stepAt(angle), end ? Math.min(0.45, distance(from, end)) : 0.45)
-    return canStand(this.walk, at, 0) ? at : { x: from.x, y: from.y }
+    return canStand(this.overWater, at, 0) ? at : { x: from.x, y: from.y }
   }
 
   // The furthest spot that way he sees, fits on and has to himself
@@ -611,7 +637,7 @@ export class Fight implements Surroundings {
 
   // What lets that kind through
   private walkOf(kind: ProjectileKind) {
-    return FLIGHTS[kind].isOverFurniture ? this.overhead : this.walk
+    return FLIGHTS[kind].isOverFurniture ? this.overhead : this.overWater
   }
 
   private gapTo(body: Struck, from: Point) {
@@ -785,13 +811,16 @@ export class Fight implements Surroundings {
   }
 
   private explode(shot: Projectile, blast: number) {
-    const { show } = this
+    const { show, level } = this
+    const { x, y } = cellOf(shot)
+    // In rock it burns what lies at its foot
+    const burnt = cellsAround(shot, isFloor(level, x, y) ? 0 : 1)
     show.play('boom')
     show.shake(0.26, 2)
     show.burst('blast', shot, CHEST_HIGH)
     show.burst('smoke', shot, CHEST_HIGH)
     show.flare(shot, 6, 1.6, 0.55)
-    show.scorch(shot)
+    if (!burnt.some((cell) => isWater(level, cell.x, cell.y))) show.scorch(shot)
     const isBurned = (body: Struck) => this.gapTo(body, shot) < blast
     this.wakeMimics(isBurned)
     for (const monster of this.monsters.filter(isBurned))

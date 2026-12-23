@@ -14,6 +14,8 @@ import { canStand, canStep, findPath, type Walk } from '../world/grid'
 export const HERO_RADIUS = 0.28
 // Cells a second
 const SPEED = 3.1
+// How near the end of his way he stops
+export const ARRIVED = 0.02
 // How far from a click on a wall the hero looks for floor
 const NEAR = 2
 // Seconds before an ability's end that the next one may start
@@ -163,7 +165,7 @@ export class Hero {
   private wayAlongPath(): Point | null {
     for (let next = this.path[0]; next; next = this.path[0]) {
       const isLast = this.path.length === 1
-      if (distance(this, next) > (isLast ? 0.02 : 0.35))
+      if (distance(this, next) > (isLast ? ARRIVED : 0.35))
         return { x: next.x - this.x, y: next.y - this.y }
       this.path.shift()
     }

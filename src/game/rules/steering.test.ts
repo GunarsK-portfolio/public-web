@@ -70,20 +70,23 @@ describe('Ways', () => {
   })
 })
 
-// As the prototype's check: the hero stands in the lair and a monster comes to him from 40 places, five seconds each
 describe('Body', () => {
-  const level = generate(1, 'crypt', { projects: 3 })
-  const walk = walkOn(level, () => true)
-  const { cx, cy } = level.lair
-  const hero = centreOf({ x: cx - 3, y: cy })
-
   it('goes on facing where it struck, whichever way it came', () => {
+    const hero = { x: 5.5, y: 5.5 }
     const body = new Body(hero, 0.3, 0)
     for (let i = 0; i < 9; i++) body.move(FRAME, { x: -2, y: 0 }, 2, () => true, hero)
     body.face({ x: body.x + 1, y: body.y })
     body.move(FRAME, { x: 2, y: 0 }, 2, () => true, hero)
     expect(body.direction).toBe(2)
   })
+})
+
+// As the prototype's check: the hero stands in the lair and a monster comes to him from 40 places, five seconds each
+describe.each(['crypt', 'city', 'mines'] as const)('Body in the %s', (id) => {
+  const level = generate(1, id, { projects: 3 })
+  const walk = walkOn(level, () => true)
+  const { cx, cy } = level.lair
+  const hero = centreOf({ x: cx - 3, y: cy })
 
   it.each(['skel', 'monolith'] as const)(
     'a %s gets on, never walks on the spot and does not twitch',

@@ -16,10 +16,11 @@ export const BLADE = '#d8dee6'
 // Where nothing is: the page's own dark, --page in tokens.css
 export const VOID = '#050408'
 
-// The small map: its floor, what is lit now and the walls, then the marks on it
+// The small map: its floor, what is lit now, water and the walls, then the marks on it
 export const MAP = {
   floor: 'rgb(58 48 46 / 0.8)',
   lit: 'rgb(92 76 60 / 0.8)',
+  water: 'rgb(36 62 84 / 0.8)',
   wall: 'rgb(196 160 108)',
   unread: 'rgb(255 214 110)',
   read: 'rgb(120 110 90)',

@@ -55,6 +55,12 @@
     "deadtree": [90, 2],
     "reeds": [92, 2],
     "armor": [94, 2],
-    "boat": [96, 2]
+    "boat": [96, 2],
+    "haycart": [98, 2],
+    "trough": [100, 2],
+    "dummy": [102, 2],
+    "fountain": [104, 2],
+    "stocks": [106, 2],
+    "sacks": [108, 2]
   }
 }

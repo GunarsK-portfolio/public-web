@@ -183,7 +183,7 @@ export class Orders {
       this.followIn -= dt
       if (this.followIn > 0) return
       this.followIn = FOLLOW_EVERY
-      this.hero.goTo(monster)
+      this.hero.goTo(this.fight.spotFor(ability, monster))
       if (!this.hero.isOnTheMove) this.goal = undefined
     }
   }

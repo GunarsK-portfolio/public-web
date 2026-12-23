@@ -1,5 +1,5 @@
-import type { Level, Room, Spawn } from '../game/world/level'
 import { walkOn, type Walk } from '../game/world/grid'
+import { WATER, type Level, type Room, type Spawn } from '../game/world/level'
 
 // A level drawn in text: '#' stops both the walk and the sight
 export function map(...rows: string[]) {
@@ -7,7 +7,7 @@ export function map(...rows: string[]) {
   return { walk, size: { width: rows[0]?.length ?? 0, height: rows.length } }
 }
 
-// The same as one room of a crypt, with 'o' for furniture that a shot does not pass but the sight does
+// The same as one room of a crypt, with 'o' for furniture that a shot does not pass but the sight does, and '~' for water
 export function crypt(rows: string[], monsters: Spawn[] = []) {
   const { size } = map(...rows)
   const cells = rows.join('')
@@ -27,9 +27,9 @@ export function crypt(rows: string[], monsters: Spawn[] = []) {
     seed: 1,
     setting: 'crypt',
     ...size,
-    floor: [...cells].map((cell) => (cell === '#' ? null : 'stone')),
+    floor: [...cells].map((cell) => (cell === '#' ? null : cell === '~' ? WATER : 'stone')),
     room: new Int16Array(cells.length),
-    blocked: Uint8Array.from(cells, (cell) => Number(cell === 'o')),
+    blocked: Uint8Array.from(cells, (cell) => Number('o~'.includes(cell))),
     rooms: [room],
     entrance: room,
     lair: room,

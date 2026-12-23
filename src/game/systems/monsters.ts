@@ -2,7 +2,7 @@ import { TintModes, type GameObjects, type Scene } from 'phaser'
 import { GLEAMS, TINTS } from '../art/palette'
 import { CUBE_INSIDE, FALL_FPS, fallOf, MONSTER_SHEETS } from '../art/sheets'
 import { depthAt, FLATNESS, pixelAt } from '../iso'
-import { multiplyTints, tintFor } from '../rules/light'
+import { multiplyTints, type TintFor } from '../rules/light'
 import type { Monster } from '../rules/monster'
 import {
   addFrame,
@@ -43,6 +43,7 @@ export class MonstersView {
 
   constructor(
     private readonly scene: Scene,
+    private readonly tintFor: TintFor,
     private readonly isStill: boolean
   ) {}
 
@@ -116,7 +117,7 @@ export class MonstersView {
     inside
       ?.setPosition(image.x, image.y)
       .setDepth(depthAt(monster, 'inside'))
-      .setTint(tintFor(brightness))
+      .setTint(this.tintFor(brightness))
 
     const isHit = flash > 0
     // White all over, one that fills the window would flicker
@@ -124,7 +125,7 @@ export class MonstersView {
       image.setTint(TINTS.none).setTintMode(TintModes.FILL)
       return
     }
-    const tint = tintFor(brightness)
+    const tint = this.tintFor(brightness)
     image.setTint(title ? multiplyTints(tint, title.tint) : tint)
     // Under the mouse it gleams already, so there a hit puts that out
     lightUp(image, isPointedAt !== isHit ? GLEAMS.foe : undefined)

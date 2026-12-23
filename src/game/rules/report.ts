@@ -9,7 +9,7 @@ import {
   type Titled,
   type Vitals,
 } from '../types'
-import { cellIndexAt, isUsable, type Level, type LevelObject } from '../world/level'
+import { cellIndexAt, isUsable, WATER, type Level, type LevelObject } from '../world/level'
 import { OBJECT_NAMES, ROOM_SUBJECTS, SUBJECTS } from '../world/names'
 import { SETTINGS } from '../world/settings'
 import { ABILITIES, abilitiesOf } from './abilities'
@@ -211,7 +211,9 @@ export class Report {
   }
 
   private cellAt(cell: number): MapCell {
-    if (this.level.floor[cell] !== null) return this.sight.inSight[cell] ? 'lit' : 'floor'
+    const kind = this.level.floor[cell]
+    if (kind === WATER) return 'water'
+    if (kind !== null) return this.sight.inSight[cell] ? 'lit' : 'floor'
     return this.sight.walls.has(cell) ? 'wall' : null
   }
 }

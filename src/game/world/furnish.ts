@@ -1,14 +1,18 @@
-import { cellsAround, type Point } from '../iso'
+import { cellsAround, distance, nearest, type Point } from '../iso'
 import { FAR, flowTo } from './grid'
 import {
   cellIndexAt,
+  cellsOf,
   FLAT,
   indexAt,
+  isLand,
   isMiddle,
   isOpen,
   isOpenIn,
   isTall,
   MOST_CHESTS,
+  pointAt,
+  WATER,
   type Carved,
   type LevelObject,
   type PropKind,
@@ -25,6 +29,19 @@ const LOOSE = { blocks: true, loose: true }
 // Along a back wall: the cell of its first torch, and the cells from one to the next
 const FIRST_TORCH = 2
 const TORCH_EVERY = 4
+// Where nothing hangs, a room with more cells than this has a third light
+const TWO_LIGHTS = 90
+// How much of the water has something in it: beside a bank reeds, further out drowned trees
+const REEDS = 0.3
+const DROWNED = 0.06
+
+// The four a cell shares a side with
+const beside = ({ x, y }: Point): Point[] => [
+  { x: x + 1, y },
+  { x: x - 1, y },
+  { x, y: y + 1 },
+  { x, y: y - 1 },
+]
 
 export function furnish(
   random: Random,
@@ -34,6 +51,7 @@ export function furnish(
 ): LevelObject[] {
   const { rooms, seal } = level
   const objects: LevelObject[] = []
+  const taken = new Set<number>()
 
   const put = (
     kind: PropKind,
@@ -41,23 +59,36 @@ export function furnish(
     rest: Omit<LevelObject, 'kind' | 'x' | 'y'> = {}
   ) => {
     // A torch gives way to what hangs in its place
-    const torch = objects.findIndex(
-      (o) => o.kind === 'torch' && o.wall === rest.wall && o.x === x && o.y === y
-    )
-    if (torch >= 0) objects.splice(torch, 1)
+    if (rest.wall) {
+      const torch = objects.findIndex(
+        (o) => o.kind === setting.light && o.wall === rest.wall && o.x === x && o.y === y
+      )
+      if (torch >= 0) objects.splice(torch, 1)
+    }
     objects.push({ kind, x, y, ...rest })
+    taken.add(indexAt(level, x, y))
     if (rest.blocks) level.blocked[indexAt(level, x, y)] = 1
   }
 
+  const isDry = ({ x, y }: Point) => isLand(level, x, y)
+  const isEmpty = ({ x, y }: Point) => !taken.has(indexAt(level, x, y))
+  const emptyCells = (room: Room) =>
+    cellsOf(room).filter((cell) => isOpenIn(level, room, cell.x, cell.y) && isEmpty(cell))
+  // A ragged room may have no floor at the place meant
+  const emptyNear = (room: Room, place: Point) =>
+    nearest(emptyCells(room), (cell) => distance(cell, place)) ?? place
+
+  const canHang = (x: number, y: number) => Boolean(setting.hasBackWalls) && isTall(level, x, y)
   // The room's cells along its back walls, where the wall is tall enough to hang things on
   const north = ({ x, y, w }: Room): Point[] =>
     Array.from({ length: w - 2 }, (_, i) => ({ x: x + 1 + i, y })).filter((cell) =>
-      isTall(level, cell.x, y - 1)
+      canHang(cell.x, y - 1)
     )
   const west = ({ x, y, h }: Room): Point[] =>
     Array.from({ length: h - 2 }, (_, i) => ({ x, y: y + 1 + i })).filter((cell) =>
-      isTall(level, x - 1, cell.y)
+      canHang(x - 1, cell.y)
     )
+  const middleOf = (cells: Point[]) => cells[Math.floor(cells.length / 2)]
   // Both walls' cells, each with its wall and how far along it is
   const backWalls = (room: Room) => [
     ...north(room).map((cell) => ({ cell, wall: 'north' as const, offset: cell.x - room.x })),
@@ -79,15 +110,33 @@ export function furnish(
   }
   // Under the ceiling, where the two back walls meet
   const cobweb = ({ x, y }: Room) => {
-    const isFree = !objects.some((o) => o.x === x && o.y === y)
-    if (isFree && isTall(level, x - 1, y) && isTall(level, x, y - 1)) put('cobweb', { x, y })
+    if (isEmpty({ x, y }) && canHang(x - 1, y) && canHang(x, y - 1)) put('cobweb', { x, y })
   }
   const clutter = (room: Room, count: number, margin: number) => {
+    const { courtyard } = setting
+    const kinds = room.floor === courtyard?.floor ? courtyard.clutter : setting.clutter
     for (let i = 0; i < count; i++) {
-      const kind = random.pick(setting.clutter)
+      const kind = random.pick(kinds)
       if (kind === 'cobweb') cobweb(room)
       else scatter(kind, room, margin, FLAT.includes(kind) ? {} : LOOSE)
     }
+  }
+  // Lights that stand on the floor: a fire inside the room, or posts at its rim, far from each other
+  const light = (room: Room) => {
+    if (setting.light === 'campfire') {
+      const isLit = room.role !== 'filler' || random.chance(0.6)
+      // Off the walls where the room is large enough
+      const place = isLit && (spot(room, 2) ?? spot(room, 1))
+      if (place) put('campfire', place, LOOSE)
+      return
+    }
+    const rim = random.shuffle(emptyCells(room).filter((cell) => !beside(cell).every(isDry)))
+    const posts = rim.slice(0, 1)
+    const awayOf = (cell: Point) => Math.min(...posts.map((post) => distance(cell, post)))
+    const count = room.w * room.h > TWO_LIGHTS ? 3 : 2
+    while (posts.length < Math.min(count, rim.length))
+      posts.push(nearest(rim, (cell) => -awayOf(cell)) as Point)
+    for (const post of posts) put(setting.light, post, LOOSE)
   }
 
   for (const room of rooms) {
@@ -96,7 +145,7 @@ export function furnish(
     const onTorch = (offset: number) => offset % TORCH_EVERY === FIRST_TORCH
     if (room.role !== 'lair')
       for (const { cell, wall, offset } of backWalls(room))
-        if (onTorch(offset)) put('torch', cell, { wall })
+        if (onTorch(offset)) put(setting.light, cell, { wall })
 
     switch (room.role) {
       case 'entrance': {
@@ -105,7 +154,8 @@ export function furnish(
         const stairs =
           spots.find(({ offset }) => offset === FIRST_TORCH + TORCH_EVERY / 2) ??
           spots.find(({ offset }) => !onTorch(offset))
-        if (stairs) put('stairs', stairs.cell, { wall: stairs.wall, blocks: true })
+        if (stairs) put(setting.entrance, stairs.cell, { wall: stairs.wall, blocks: true })
+        else put(setting.entrance, emptyNear(room, { x, y }), { blocks: true })
         const banner = north(room).find((cell) => cell.x === x + FIRST_TORCH)
         if (banner) put('banner', banner, { wall: 'north' })
         put('sign', at(2, 0), { content: 'intro', blocks: true })
@@ -116,6 +166,7 @@ export function furnish(
           if (!onTorch(offset)) put('shelf', cell, { wall, blocks: true })
         put('lectern', at(0, 0), { content: 'about', blocks: true })
         put('table', at(2, 2), LOOSE)
+        if (!setting.hasBackWalls) clutter(room, 2, 1)
         break
       case 'armory':
         north(room).forEach((cell, i) => {
@@ -127,14 +178,17 @@ export function furnish(
         scatter('crate', room, 1, LOOSE)
         break
       case 'records': {
-        const wall = north(room)
-        const middle = wall[Math.floor(wall.length / 2)]
+        const middle = middleOf(north(room))
         if (middle) put('tapestry', middle, { wall: 'north', content: 'experience' })
+        else {
+          put('bannerpole', at(0, -2), { content: 'experience', blocks: true })
+          for (const dx of [-3, 3]) put('bannerpole', at(dx, -1), { blocks: true })
+        }
         for (const cell of west(room))
           if ((cell.y - y) % 3 === 1) put('banner', cell, { wall: 'west' })
         for (const dy of [2, -1])
           for (const dx of [-3, 3])
-            if (isOpen(level, cx + dx, cy + dy)) put('pillar', at(dx, dy), { blocks: true })
+            if (isOpen(level, cx + dx, cy + dy)) put(setting.stone, at(dx, dy), { blocks: true })
         break
       }
       case 'treasury': {
@@ -150,9 +204,10 @@ export function furnish(
       case 'workshop': {
         const [first, shelf = first] = north(room)
         if (shelf) put('minis', shelf, { wall: 'north', content: 'miniatures', blocks: true })
-        const wall = west(room)
-        const middle = wall[Math.floor(wall.length / 2)]
+        else put('stall', at(-2, -1), { content: 'miniatures', blocks: true })
+        const middle = middleOf(west(room))
         if (middle) put('diplomas', middle, { wall: 'west', content: 'certifications' })
+        else put('board', at(2, -1), { content: 'certifications', blocks: true })
         put('table', at(0, 1), LOOSE)
         put('anvil', at(2, 2), LOOSE)
         break
@@ -166,20 +221,23 @@ export function furnish(
         put('shrine', at(0, 0), { content: 'shrine', blocks: true })
         break
       case 'lair':
-        put(
-          'chestOpen',
-          { x: cx + 1, y: y + 1 },
-          { content: 'contact', hidden: true, blocks: true }
-        )
-        for (const cell of [
+        put('chestOpen', emptyNear(room, { x: cx + 1, y: y + 1 }), {
+          content: 'contact',
+          hidden: true,
+          blocks: true,
+        })
+        for (const place of [
           { x: cx - 3, y: y + 2 },
           { x: cx + 3, y: y + 2 },
           { x: cx, y: y + 1 },
         ])
-          put('gold', cell)
+          put('gold', emptyNear(room, place))
         for (const dx of [2, w - 3])
           for (const dy of [2, h - 3])
-            put('pillar', { x: x + dx, y: y + dy }, { blocks: true, brazier: true })
+            put(setting.lairLight, emptyNear(room, { x: x + dx, y: y + dy }), {
+              blocks: true,
+              brazier: true,
+            })
         for (let i = 0; i < 5; i++) scatter('bones', room, 2)
         break
       case 'filler':
@@ -187,8 +245,16 @@ export function furnish(
         if (random.chance(0.6)) scatter('chest', room, 1, { content: 'loot', blocks: true })
         break
     }
+    // After the furniture, whose places are given
+    if (!setting.hasBackWalls && room.role !== 'lair') light(room)
   }
   for (const cell of seal) put('seal', cell)
+  level.floor.forEach((kind, index) => {
+    if (kind !== WATER) return
+    const cell = pointAt(level, index)
+    const isAtBank = beside(cell).some(isDry)
+    if (random.chance(isAtBank ? REEDS : DROWNED)) put(isAtBank ? 'reeds' : 'deadtree', cell)
+  })
   return clearPockets(level, objects)
 }
 

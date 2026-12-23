@@ -344,6 +344,20 @@ describe('Play', () => {
     wrapper.unmount()
   })
 
+  it.each([
+    ['/?seed=1&setting=forest', 'forest'],
+    ['/?seed=1&setting=moon', 'crypt'],
+    ['/?setting=forest', 'crypt'],
+  ])('at %s plays in the %s', async (path, setting) => {
+    const wrapper = await render(path)
+    await loaded()
+    expect(createGame).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ setting })
+    )
+    wrapper.unmount()
+  })
+
   describe('when the engine does not load', () => {
     const wanted = vi.mocked(reloadForMissingChunk)
 

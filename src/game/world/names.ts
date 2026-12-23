@@ -1,4 +1,4 @@
-import type { ContentId, PanelId, PropKind } from './level'
+import type { ContentId, MonsterKind, PanelId, PropKind } from './level'
 import type { RoomRole } from './settings'
 
 // What of the portfolio each object holds
@@ -20,12 +20,20 @@ export const OBJECT_NAMES: Partial<Record<PropKind, string>> = {
   lectern: 'Lectern',
   rack: 'Weapon rack',
   tapestry: 'Tapestry',
+  bannerpole: 'Banner',
   minis: 'Painted miniatures',
+  stall: 'Painted miniatures',
   diplomas: 'Framed diplomas',
+  board: 'Notice board',
   drafting: 'Drafting table',
   chest: 'Chest',
   chestOpen: 'The hoard',
   shrine: 'Coffee shrine',
+}
+
+// By its keeper
+export const LAIRS: Partial<Record<MonsterKind, string>> = {
+  monolith: "The Monolith's hall",
 }
 
 export const ROOM_SUBJECTS: Partial<Record<RoomRole, string>> = {

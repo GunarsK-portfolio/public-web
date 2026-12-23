@@ -3,7 +3,7 @@ import { TINTS } from '../art/palette'
 import { FALL_FPS, HERO_SHEETS } from '../art/sheets'
 import { depthAt, pixelAt } from '../iso'
 import type { Hero } from '../rules/hero'
-import { tintFor } from '../rules/light'
+import type { TintFor } from '../rules/light'
 import { aidOf, type Aid, type Run } from '../run'
 import { addFrame, addShape, frameAt, frameIn, IDLE_FPS, originOf, rangeOf } from './textures'
 
@@ -22,6 +22,7 @@ export class HeroView {
     scene: Scene,
     private readonly hero: Hero,
     private readonly runOf: () => Run,
+    private readonly tintFor: TintFor,
     private readonly isStill: boolean
   ) {
     this.shadow = addShape(scene, 'shadow')
@@ -45,7 +46,7 @@ export class HeroView {
     this.idleTime = hero.isWalking || hero.action ? 0 : this.idleTime + dt
     // Rounded as the camera rounds them
     const at = pixelAt(hero)
-    const tint = tintFor(Math.max(MIN_BRIGHTNESS, brightness))
+    const tint = this.tintFor(Math.max(MIN_BRIGHTNESS, brightness))
     this.image
       .setTexture(...frameAt(this.sheet, this.frame()))
       .setPosition(at.x, at.y)

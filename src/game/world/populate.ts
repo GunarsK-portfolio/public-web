@@ -1,9 +1,9 @@
 import { distance, nearest, type Point } from '../iso'
 import {
+  cellsOf,
   CHAMPION_IDS,
   isMiddle,
   isOpenIn,
-  pointAt,
   type Carved,
   type MonsterKind,
   type Room,
@@ -48,10 +48,7 @@ export function populate(random: Random, setting: Setting, level: Carved): Spawn
   const deepest = setting.monsters.at(-1) ?? common
 
   const freeCells = (room: Room): Point[] =>
-    Array.from({ length: room.w * room.h }, (_, i) => {
-      const { x, y } = pointAt({ width: room.w }, i)
-      return { x: room.x + x, y: room.y + y }
-    }).filter(({ x, y }) => isOpenIn(level, room, x, y) && !isMiddle(room, x, y))
+    cellsOf(room).filter(({ x, y }) => isOpenIn(level, room, x, y) && !isMiddle(room, x, y))
 
   const settle = (room: Room, extra: number): Spawn[] => {
     const pool = setting.monsters[Math.floor(room.depth / 2)] ?? deepest
@@ -70,7 +67,8 @@ export function populate(random: Random, setting: Setting, level: Carved): Spawn
     for (let i = 0; i < count; i++) {
       const drawn = random.pick(pool)
       const isTooMany = habitsOf(drawn).isAlone && here.some(({ kind }) => kind === drawn)
-      const kind = isFull(drawn) || isTooMany ? random.pick(common) : drawn
+      const kind =
+        isFull(drawn) || isTooMany ? random.pick(common.filter((other) => !isFull(other))) : drawn
       const [cell] = cells
       stand(kind, cell)
       if (cell && habitsOf(kind).inPairs)

@@ -215,7 +215,8 @@ on, until the visitor enters the game again (`public/theme.js`, `useGameSave`).
 
 `/?seed=1` makes the same level each time, for the same number of featured
 projects: each has a chest, up to three, and there are three when the API does
-not answer. `&class=fighter` picks the class. Such a run shows its load time and
+not answer. `&class=fighter` picks the class, and `&setting=` the place: `crypt`,
+`castle`, `mines`, `forest`, `city` or `swamp`. Such a run shows its load time and
 frame rate in the corner and puts the scene on `window.__game`.
 
 The sprite sheets in `src/game/art/sheets/` are baked in the `sprite-tools` repo.

@@ -37,7 +37,8 @@ export interface PropsMeta extends SheetMeta {
 }
 
 export interface TilesMeta extends SheetMeta {
-  index: Record<string, { wall: Record<string, FrameRange>; floor: Record<string, FrameRange> }>
+  // A place in water has no walls
+  index: Record<string, { wall?: Record<string, FrameRange>; floor: Record<string, FrameRange> }>
 }
 
 // What a button of the HUD does
@@ -79,7 +80,7 @@ export interface Target extends Titled {
 export const BANNER_SECONDS = 2.2
 
 // What the hero knows of a cell: null is nothing, lit is floor in sight
-export type MapCell = 'floor' | 'lit' | 'wall' | null
+export type MapCell = 'floor' | 'lit' | 'water' | 'wall' | null
 
 export interface MapView {
   width: number

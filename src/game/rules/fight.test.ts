@@ -8,7 +8,7 @@ import { HERO_CLASSES } from './classes'
 import { MIMIC_WAKES, RULE_STEP as STEP, type Fight } from './fight'
 import { EARLY, HERO_RADIUS, type Hero } from './hero'
 import type { Monster } from './monster'
-import { FLIGHTS } from './projectiles'
+import { FLIGHTS, type ProjectileKind } from './projectiles'
 
 // The hall with one mark in a row's column
 const withMark = (mark: string, column: number, isMarked: (y: number) => boolean = () => true) =>
@@ -345,6 +345,18 @@ describe('abilities', () => {
     expect(fight.foeFor('firebolt')).toBe(behind)
   })
 
+  it('finds a monster on his own bank before a nearer one across the water, unless he throws', () => {
+    for (const [cls, isAcross] of [
+      ['fighter', false],
+      ['wizard', true],
+    ] as const) {
+      start(cls, [put('skel', 14, 6), put('skel', 5, 6)], { rows: withMark('~', 13) })
+      const [across, beside] = fight.monsters
+      const [first] = abilitiesOf(cls)
+      expect(fight.foeFor(first as AbilityId)).toBe(isAcross ? across : beside)
+    }
+  })
+
   it('knows what is within its reach', () => {
     const thrown = ['firebolt', 'missile', 'fireball'] as const
     for (const [mark, isReached] of [
@@ -389,6 +401,63 @@ describe('projectiles', () => {
         expect(lostBy(monster), `at ${x} from ${10 + shift}`).toBeGreaterThan(0)
       }
     }
+  })
+
+  it('cross water, which neither he nor a monster does', () => {
+    start('wizard', [put('skel', 16, 6)], { rows: withMark('~', 13) })
+    const behind = dummy()
+    fight.use('firebolt', behind)
+    play(1)
+    expect(lostBy(behind)).toBeGreaterThan(0)
+
+    start('wizard', [put('archer', 16, 6), put('skel', 16, 8)], { rows: withMark('~', 13) })
+    const [, skeleton] = fight.monsters
+    expect(hero.goTo({ x: 15.5, y: 6.5 })).toBe(false)
+    playFor(8, { run, fight }, (dt) => hero.update(dt, { x: 1, y: 0 }))
+    expect(hero.x).toBeGreaterThan(HERO.x + 1)
+    expect(hero.x).toBeLessThan(13)
+    expect(skeleton).toMatchObject({ isAwake: true })
+    expect(skeleton?.x).toBeGreaterThan(14)
+    expect(show.number).toHaveBeenCalledWith('taken', expect.any(Number), hero, expect.any(Number))
+  })
+
+  it('pass no closed seal, over water either', () => {
+    start('wizard', [], { rows: withMark('~', 13) })
+    // The lair begins behind the water
+    hall.room.forEach((_, cell) => {
+      if (cell % hall.width <= 13) hall.room[cell] = -1
+    })
+    const kinds = Object.keys(FLIGHTS) as ProjectileKind[]
+    for (const isOpen of [true, false]) {
+      run.isSealOpen = isOpen
+      const flying = kinds.filter((kind) => fight.fliesTo(kind, hero, { x: 16.5, y: 6.5 }))
+      expect(flying).toEqual(isOpen ? kinds : [])
+    }
+  })
+
+  it('burn a mark into the floor, and none into water', () => {
+    start('wizard', [], { rows: withMark('~', 13) })
+    for (const [x, marks] of [
+      [13.5, 0],
+      [15.5, 1],
+    ] as const) {
+      fight.use('fireball', { x, y: 6.5 })
+      play(2)
+      expect(show.scorch).toHaveBeenCalledTimes(marks)
+    }
+    expect(show.burst.mock.calls.filter(([burst]) => burst === 'blast')).toHaveLength(2)
+  })
+
+  it.each([
+    ['.', 1],
+    ['~', 0],
+  ])('stopped by rock behind %s leave %i marks', (mark, marks) => {
+    const rows = withMark(mark, 13).map((row) => `${row.slice(0, 14)}#${row.slice(15)}`)
+    start('wizard', [], { rows })
+    fight.use('fireball', { x: 16.5, y: 6.5 })
+    play(2)
+    expect(show.burst).toHaveBeenCalledWith('blast', expect.anything(), expect.any(Number))
+    expect(show.scorch).toHaveBeenCalledTimes(marks)
   })
 
   it('wake those who hear a bolt hit a wall', () => {

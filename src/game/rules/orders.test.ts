@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { dummyOf, HERO, lostBy, playFor, put, show, startFight } from '../../__tests__/fight'
-import type { Point } from '../iso'
+import { dummyOf, HALL, HERO, lostBy, playFor, put, show, startFight } from '../../__tests__/fight'
+import { distance, type Point } from '../iso'
 import type { LevelObject } from '../world/level'
 import { RULE_STEP as STEP, type Aim } from './fight'
 import { spanOf } from './levels'
@@ -146,6 +146,27 @@ describe('an ability', () => {
     monster.x += 3
     hold(3, HERO)
     expect(lostBy(monster)).toBeGreaterThan(lost)
+  })
+
+  it.each([
+    ['across the water', '~'],
+    ['round the furniture', 'o'],
+  ])('thrown at a monster out of range takes him only as far as it flies from: %s', (_, mark) => {
+    // One way leads past it, at the far end of the hall
+    const rows = HALL.map((row, y) => (y < 12 ? `${row.slice(0, 8)}${mark}${row.slice(9)}` : row))
+    start('wizard', [put('skel', 13, 1)], { rows })
+    game.hero.moveTo({ x: 2.5, y: 1.5 })
+    const monster = dummyOf(game.fight.monsters[0])
+    orders.act('firebolt', monster)
+    const { hero } = game
+    let walked = 0
+    playFor(9, game, (dt) => {
+      const from = { x: hero.x, y: hero.y }
+      orders.update(dt, null)
+      walked += distance(from, hero)
+    })
+    expect(lostBy(monster)).toBeGreaterThan(0)
+    if (mark === '~') expect(walked).toBeLessThan(3)
   })
 
   it('has him stop when the monster he walks up to dies', () => {

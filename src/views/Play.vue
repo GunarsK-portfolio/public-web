@@ -71,6 +71,7 @@ import { isHeroClass } from '../game/rules/classes'
 import { randomSeed } from '../game/run'
 import type { GameHandle, GameStats, MapView, Target, Titled, Vitals } from '../game/types'
 import { MOST_CHESTS, type PanelId } from '../game/world/level'
+import { isSettingId } from '../game/world/settings'
 import { SITE } from '../site'
 import { focusMain, returnFocus } from '../utils/focus'
 import { reloadForMissingChunk } from '../utils/missingChunk'
@@ -83,10 +84,11 @@ const toast = useToast()
 // All of it, so a panel opens at once
 const { projects } = usePortfolioContent()
 
-// ?seed= makes a test run, which may name its class too
+// ?seed= makes a test run, which may name its class and its place too
 const { query } = useRoute()
 const isTest = 'seed' in query
 const cls = ref(isTest && isHeroClass(query.class) ? query.class : save.value.cls)
+const setting = isTest && isSettingId(query.setting) ? query.setting : 'crypt'
 
 const stage = useTemplateRef('stage')
 const progress = ref(0)
@@ -150,7 +152,7 @@ const load = async () => {
   if (!engine || !stage.value) return
   game = engine.createGame(stage.value, {
     cls: cls.value,
-    setting: 'crypt',
+    setting,
     seed: query.seed ? Number(query.seed) : randomSeed(),
     projects: chests,
     reducedMotion: prefersReducedMotion(),

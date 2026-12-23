@@ -7,8 +7,9 @@ import {
   MEMORY_SHADE,
   shadeFor,
   staticLight,
-  tintForUpright,
+  uprightFor,
   type Lamp,
+  type TintFor,
 } from '../rules/light'
 import { look } from '../world/grid'
 import { cellIndexAt, indexAt, isFloor, pointAt, type Level } from '../world/level'
@@ -35,7 +36,8 @@ export class Light {
   constructor(
     private readonly scene: Scene,
     private readonly level: Level,
-    private readonly view: LevelView
+    private readonly view: LevelView,
+    private readonly tintFor: TintFor
   ) {
     const { width, height } = level
     this.explored = new Uint8Array(width * height)
@@ -75,7 +77,7 @@ export class Light {
       this.pixels.data[cell * 4 + 3] = shadeFor(brightness)
     }
     for (const [cell, image] of this.uprights)
-      image.setTint(tintForUpright(this.brightness[cell] ?? 0))
+      image.setTint(this.tintFor(uprightFor(this.brightness[cell] ?? 0)))
     this.shade.context.putImageData(this.pixels, 0, 0)
     // refresh() goes back to nearest under pixelArt, which would draw the light in bands
     this.shade.refresh().setFilter(Textures.FilterMode.LINEAR)

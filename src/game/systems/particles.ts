@@ -147,6 +147,14 @@ const RECIPES: Record<BurstKind | TrailKind, Recipe> = {
     size: [3, 0],
     gravity: 80,
   },
+  rubble: {
+    count: 14,
+    colours: tints(STEEL[1], STEEL[0], BONE[0]),
+    speed: [30, 110],
+    life: [0.3, 0.7],
+    size: [3, 1],
+    gravity: 120,
+  },
   grave: {
     count: 10,
     colours: tints(GRAVE[1], GRAVE[0]),

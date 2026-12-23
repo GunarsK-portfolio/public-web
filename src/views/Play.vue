@@ -39,6 +39,7 @@
       :content="panel.content"
       :project="panel.project"
       @close="panel = undefined"
+      @new-run="newRun"
     />
     <p v-if="stats" class="play__stats small-text">{{ stats.loadMs }} ms, {{ stats.fps }} fps</p>
   </div>
@@ -187,6 +188,7 @@ const rise = () => {
 const newRun = () => {
   isMenuOpen.value = false
   isDead.value = false
+  panel.value = undefined
   isStarted.value = false
   isReady.value = false
   // The new level tells of an object, and its first room, only once there is one

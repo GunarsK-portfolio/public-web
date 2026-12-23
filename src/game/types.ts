@@ -71,6 +71,8 @@ export interface Titled {
 export interface Target extends Titled {
   health?: number
   maxHealth?: number
+  // The lair's keeper
+  isFinal?: boolean
 }
 
 // How long the page shows a banner
@@ -98,9 +100,9 @@ export interface GameEvents {
   hud: (vitals: Vitals) => void
   // Now and then, while something on it changes
   map: (map: MapView) => void
-  // What is pointed at, else the monster he is on his way to or hit a moment ago, else what he is on his way to or could use
+  // What is pointed at, else the monster he is on his way to or hit a moment ago, else the lair's keeper, else what he is on his way to or could use
   target: (target: Target | undefined) => void
-  // The hero finds a room, or reaches a level; one after another
+  // The hero finds a room, reaches a level or opens the lair or the hoard; one after another
   banner: (banner: Titled) => void
   toast: (kind: 'success' | 'info', text: string) => void
   // The hero reads an object; project is the chest's

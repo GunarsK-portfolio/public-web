@@ -24,7 +24,7 @@ export class Light {
   readonly explored: Uint8Array
   readonly inSight: Uint8Array
   private readonly brightness: Float32Array
-  private readonly still: Float32Array
+  private still: Float32Array
   private readonly shade: Textures.CanvasTexture
   private readonly pixels: ImageData
   private lit = new Set<number>()
@@ -87,8 +87,9 @@ export class Light {
     return this.inSight[cell] ? this.brightness[cell] : undefined
   }
 
-  // Has the next update look around again, as after the window changed its size
+  // Has the next update look around again, as after the window changed its size or a light came or went
   readonly lookAgain = () => {
+    this.still = staticLight(this.level)
     this.from = -1
   }
 

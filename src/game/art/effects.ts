@@ -104,6 +104,14 @@ function soft(width: number, height: number, stops: Stop[]) {
   return pen.canvas
 }
 
+// A round glow, from its middle to its edge
+const halo = (core: string, rim: string, edge: string) => () =>
+  soft(64, 64, [
+    [0, core],
+    [0.4, rim],
+    [1, edge],
+  ])
+
 // Each soft picture by the key its texture gets
 export const SOFT = {
   glow: () =>
@@ -112,18 +120,9 @@ export const SOFT = {
       [0.35, 'rgba(255,140,60,0.35)'],
       [1, 'rgba(255,120,40,0)'],
     ]),
-  glowBlue: () =>
-    soft(64, 64, [
-      [0, 'rgba(150,200,255,0.9)'],
-      [0.4, 'rgba(90,150,255,0.3)'],
-      [1, 'rgba(60,100,255,0)'],
-    ]),
-  glowRed: () =>
-    soft(64, 64, [
-      [0, 'rgba(255,90,60,0.95)'],
-      [0.4, 'rgba(220,40,30,0.35)'],
-      [1, 'rgba(200,20,20,0)'],
-    ]),
+  glowBlue: halo('rgba(150,200,255,0.9)', 'rgba(90,150,255,0.3)', 'rgba(60,100,255,0)'),
+  glowRed: halo('rgba(255,90,60,0.95)', 'rgba(220,40,30,0.35)', 'rgba(200,20,20,0)'),
+  glowGold: halo('rgba(255,230,140,0.9)', 'rgba(240,190,70,0.3)', 'rgba(240,180,40,0)'),
   scorch: () =>
     soft(48, 24, [
       [0, 'rgba(8,4,4,0.85)'],

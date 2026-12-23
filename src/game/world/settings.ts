@@ -24,6 +24,8 @@ export interface Setting {
   monsters: readonly [Pool, Pool, ...Pool[]]
   // The one that waits in the lair
   keeper: MonsterKind
+  // Those it calls
+  helpers: Pool
   // Light with no torch near: everywhere, and what a room and the lair add to it
   ambient: { all: number; room: number; lair: number }
   roomNames: Partial<Record<RoomRole, string>>
@@ -49,6 +51,7 @@ export const SETTINGS: Record<SettingId, Setting> = {
       ['spider', 'zombie', 'archer', 'cube'],
     ],
     keeper: 'monolith',
+    helpers: ['zombie', 'zombie', 'archer', 'spider'],
     ambient: { all: 0.12, room: 0.1, lair: 0.14 },
     roomNames: {
       entrance: 'The descent',

@@ -41,6 +41,12 @@ const SHINES: Partial<Record<PropKind, Shine>> = {
     glow: { key: 'glowBlue', height: 18, scale: 0.9, alpha: 0.5 },
   },
   seal: { radius: 2.5, power: 0.5, glow: { key: 'glowRed', height: 22, scale: 1, alpha: 0.45 } },
+  // The hoard
+  chestOpen: {
+    radius: 3.2,
+    power: 0.55,
+    glow: { key: 'glowGold', height: 10, scale: 1.1, alpha: 0.6 },
+  },
 }
 const BRAZIER: Shine = { radius: 5.5, power: 0.9, flame: { height: 47, scale: 1.6 } }
 
@@ -49,7 +55,7 @@ export const shineOf = ({ kind, brazier }: LevelObject) => (brazier ? BRAZIER : 
 const lampsOf = (level: Level): FixedLamp[] =>
   level.objects.flatMap((object) => {
     const shine = shineOf(object)
-    if (!shine) return []
+    if (!shine || object.hidden) return []
     const { radius, power } = shine
     const lean = leanOf(object)
     return [

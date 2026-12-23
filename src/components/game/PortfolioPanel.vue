@@ -26,9 +26,12 @@
           v-else-if="content === 'certifications'"
           :certifications="portfolio.certifications.data ?? []"
         />
-        <ProfileLinks v-else-if="content === 'contact' && profile" :profile="profile">
-          <li><RouterLink :to="{ name: 'Contact' }">Contact form</RouterLink></li>
-        </ProfileLinks>
+        <div v-else-if="content === 'contact' && profile" class="stack">
+          <ProfileLinks :profile="profile">
+            <li><RouterLink :to="{ name: 'Contact' }">Contact form</RouterLink></li>
+          </ProfileLinks>
+          <div><AppButton @click="emit('newRun')">New run</AppButton></div>
+        </div>
         <div v-else-if="shown && isCaseStudy" class="stack">
           <ProjectLinks :project="shown" />
           <ProjectContent :project="shown" />
@@ -72,7 +75,7 @@ const props = defineProps<{
   project?: number | undefined
 }>()
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; newRun: [] }>()
 
 // The portfolio's own page about itself is "How this was built"
 const OWN_SLUG = 'portfolio'

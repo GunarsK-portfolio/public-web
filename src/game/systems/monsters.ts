@@ -1,10 +1,19 @@
 import { TintModes, type GameObjects, type Scene } from 'phaser'
 import { GLEAMS, TINTS } from '../art/palette'
 import { CUBE_INSIDE, FALL_FPS, fallOf, MONSTER_SHEETS } from '../art/sheets'
-import { depthAt, pixelAt } from '../iso'
+import { depthAt, FLATNESS, pixelAt } from '../iso'
 import { multiplyTints, tintFor } from '../rules/light'
 import type { Monster } from '../rules/monster'
-import { addFrame, addShape, frameAt, frameIn, hasSheet, IDLE_FPS, lightUp } from './textures'
+import {
+  addFrame,
+  addGlow,
+  addShape,
+  frameAt,
+  frameIn,
+  hasSheet,
+  IDLE_FPS,
+  lightUp,
+} from './textures'
 
 // How much of what floats in the cube its jelly hides
 const JELLY = 0.78
@@ -14,6 +23,8 @@ interface Look {
   shadow: GameObjects.Image
   // What floats in the cube
   inside?: GameObjects.Image | undefined
+  // The light of its fire on the floor
+  glow?: GameObjects.Image | undefined
   // So that no two of a kind move as one
   phase: number
 }
@@ -48,8 +59,8 @@ export class MonstersView {
       const isGone = this.sinkOf(monster) >= 1
       const isSeen = brightness !== undefined && !isGone
       look.image.setVisible(isSeen)
-      look.shadow.setVisible(isSeen && monster.isAlive)
-      look.inside?.setVisible(isSeen && monster.isAlive)
+      for (const part of [look.shadow, look.inside, look.glow])
+        part?.setVisible(isSeen && monster.isAlive)
       if (isSeen) this.draw(monster, look, time, brightness, monster === pointedAt)
     }
   }
@@ -59,9 +70,16 @@ export class MonstersView {
     const { kind, scale, rules, title } = monster
     const sheet = MONSTER_SHEETS[kind]
     if (!hasSheet(this.scene, sheet)) return undefined
+    const { glow } = rules
     const look: Look = {
       shadow: addShape(this.scene, 'shadow').setScale(rules.shadow * scale),
       inside: rules.isJelly ? addFrame(this.scene, CUBE_INSIDE, 0, 0, 0) : undefined,
+      glow:
+        glow &&
+        addGlow(this.scene, 0, 0, glow.key, glow.scale, glow.alpha).setScale(
+          glow.scale,
+          glow.scale * FLATNESS
+        ),
       image: addFrame(this.scene, sheet, 0, 0, 0)
         .setScale(scale)
         .setAlpha(rules.isJelly ? JELLY : (title?.opacity ?? 1)),
@@ -71,10 +89,10 @@ export class MonstersView {
     return look
   }
 
-  // How far one without a picture of its fall has sunk away, from 0 to 1
-  private sinkOf({ kind, state, time }: Monster) {
-    const isSinking = state === 'dead' && !MONSTER_SHEETS[kind].meta.anims.die
-    return isSinking ? Math.min(1, time / fallOf(kind)) : 0
+  // How far one that leaves no body has gone, from 0 to 1: without a picture of its fall it sinks away
+  private sinkOf({ kind, state, time, rules }: Monster) {
+    const isGoing = state === 'dead' && (rules.splits || !MONSTER_SHEETS[kind].meta.anims.die)
+    return isGoing ? Math.min(1, time / fallOf(kind)) : 0
   }
 
   private draw(
@@ -92,20 +110,24 @@ export class MonstersView {
       .setTexture(...frameAt(MONSTER_SHEETS[kind], this.frameOf(monster, clock)))
       .setPosition(at.x, at.y)
       .setDepth(depthAt(monster, isAlive ? 'body' : 'fallen'))
-    shadow.setPosition(at.x, at.y + 1).setDepth(depthAt(monster, 'shadow'))
+    for (const under of [shadow, look.glow])
+      under?.setPosition(at.x, at.y + 1).setDepth(depthAt(monster, 'shadow'))
     if (rules.isJelly) this.wobble(monster, look, clock)
     inside
       ?.setPosition(image.x, image.y)
       .setDepth(depthAt(monster, 'inside'))
       .setTint(tintFor(brightness))
 
-    if (flash > 0) {
+    const isHit = flash > 0
+    // White all over, one that fills the window would flicker
+    if (isHit && !monster.isWide) {
       image.setTint(TINTS.none).setTintMode(TintModes.FILL)
       return
     }
     const tint = tintFor(brightness)
     image.setTint(title ? multiplyTints(tint, title.tint) : tint)
-    lightUp(image, isPointedAt ? GLEAMS.foe : undefined)
+    // Under the mouse it gleams already, so there a hit puts that out
+    lightUp(image, isPointedAt !== isHit ? GLEAMS.foe : undefined)
   }
 
   private frameOf(monster: Monster, clock: number): number {

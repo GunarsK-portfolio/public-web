@@ -172,7 +172,7 @@ describe('Report', () => {
     update(HOME, skeleton)
     skeleton.health = 9
     update(HOME, skeleton)
-    const told = { title: 'Legacy Code', about: 'Skeleton', maxHealth: 17 }
+    const told = { title: 'Legacy Code', about: 'Skeleton', maxHealth: 17, isFinal: false }
     expect(on.target.mock.calls).toEqual([[{ ...told, health: 17 }], [{ ...told, health: 9 }]])
   })
 
@@ -272,10 +272,25 @@ describe('Report', () => {
     update(centreOf(cell))
     expect(on.toast).toHaveBeenCalledTimes(2)
 
+    // Its pictures may still be on their way then
     update()
-    run.isSealOpen = true
+    run.level = 4
     update(centreOf(cell))
     expect(on.toast).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows a banner when the seal breaks and when the hoard opens', () => {
+    const hoard = objectOf('chestOpen')
+    run.isSealOpen = true
+    update()
+    hoard.hidden = false
+    update(HOME, undefined, 5)
+    update(HOME, undefined, 5)
+    hoard.hidden = true
+    expect(on.banner.mock.calls).toEqual([
+      [{ title: 'The seal breaks', about: "The Monolith's hall" }],
+      [{ title: 'The Monolith falls', about: 'The hoard is open' }],
+    ])
   })
 
   it('says what a cup at the shrine filled, or that the pot is empty', () => {

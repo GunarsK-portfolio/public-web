@@ -2,7 +2,7 @@
   <AppDialog open :title="title" @update:open="emit('close')">
     <div ref="body" @click.capture="openInNewTab">
       <AppButton v-if="content === 'miniatures'" :to="{ name: 'Miniatures' }">
-        Open the gallery
+        Open the miniatures
       </AppButton>
       <LoadState
         v-else
@@ -63,6 +63,7 @@ import { featuredOf, usePortfolioContent } from '../../composables/usePortfolioC
 import type { PanelId } from '../../game/world/level'
 import { SUBJECTS } from '../../game/world/names'
 import { focusRegion } from '../../utils/focus'
+import { NEW_TAB } from '../../utils/newTab'
 
 // What an object of the crypt holds of the portfolio
 const props = defineProps<{
@@ -119,8 +120,9 @@ const readCaseStudy = async () => {
 
 // Leaving this page would end the run, so its links and the texts' own all stay clear of it
 const openInNewTab = ({ target }: Event) => {
-  // An attribute, since a link in a diagram is SVG and has no such property to set
-  if (target instanceof Element)
-    target.closest('a:not([href^="mailto:"])')?.setAttribute('target', '_blank')
+  if (!(target instanceof Element)) return
+  const link = target.closest('a:not([href^="mailto:"])')
+  // Attributes, since a link in a diagram is SVG and has no such properties to set
+  for (const [name, value] of Object.entries(NEW_TAB)) link?.setAttribute(name, value)
 }
 </script>

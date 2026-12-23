@@ -16,6 +16,9 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 })
 
+// jsdom animates nothing
+Element.prototype.animate = vi.fn()
+
 // jsdom's dialog has no showModal or close
 HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
   this.open = true
@@ -25,16 +28,25 @@ HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
   this.dispatchEvent(new Event('close'))
 }
 
-// jsdom has no canvas; a test reads what was painted from the calls
-const pen = {
+// jsdom has no canvas; a test reads what was painted on one from the calls of its pen
+const blank = (width: number, height: number) => ({
+  data: new Uint8ClampedArray(width * height * 4),
+})
+const penFor = (canvas: HTMLCanvasElement) => ({
+  canvas,
   clearRect: vi.fn(),
   fillRect: vi.fn(),
-  createImageData: (width: number, height: number) => ({
-    data: new Uint8ClampedArray(width * height * 4),
-  }),
+  drawImage: vi.fn(),
+  createImageData: blank,
+  getImageData: (_x: number, _y: number, width: number, height: number) => blank(width, height),
   putImageData: vi.fn(),
-}
-HTMLCanvasElement.prototype.getContext = (() => pen) as never
+})
+const pens = new WeakMap<HTMLCanvasElement, ReturnType<typeof penFor>>()
+HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
+  const pen = pens.get(this) ?? penFor(this)
+  pens.set(this, pen)
+  return pen
+} as never
 
 // Mock @unhead/vue for SEO composable
 vi.mock('@unhead/vue', () => ({

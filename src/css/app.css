@@ -1,4 +1,23 @@
-/* Global element styles and the classes components share; every media query but print's lives here */
+/* Global element styles and the classes components share; every media query but print's and hover's lives here */
+
+/* In the pixel font a 5 reads as an S, so its digits come from the text font */
+@font-face {
+  font-family: Digits;
+  src: url('@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-400-normal.woff2')
+    format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+30-39;
+}
+
+@font-face {
+  font-family: Digits;
+  src: url('@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-700-normal.woff2')
+    format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+30-39;
+}
 
 *,
 *::before,
@@ -172,16 +191,6 @@ a {
   border-radius: var(--radius);
   background: var(--page);
   color: var(--ink);
-}
-
-/* A photo in its 4:3 frame */
-.photo {
-  display: block;
-  width: 100%;
-  /* Beats the height attribute, which would otherwise override the aspect ratio */
-  height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
 }
 
 /* An ionicons SVG, which carries no size of its own */

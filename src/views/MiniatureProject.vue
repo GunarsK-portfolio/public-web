@@ -66,6 +66,7 @@ import { api } from '../services'
 import { useApiItem } from '../composables/useApiData'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { sortByHue } from '../utils/color'
+import { counted } from '../utils/counted'
 import { formatDate } from '../utils/date'
 import { hasValue } from '../utils/fields'
 import { addSourceToFileUrl } from '../utils/fileUrl'
@@ -95,7 +96,7 @@ const facts = computed(() => {
     { label: 'Completed', value: formatDate(m.completedDate) },
     {
       label: 'Time spent',
-      value: m.timeSpent && `${m.timeSpent} ${m.timeSpent === 1 ? 'hour' : 'hours'}`,
+      value: m.timeSpent && counted(m.timeSpent, 'hour'),
     },
     { label: 'Difficulty', value: m.difficulty },
   ]

@@ -16,10 +16,13 @@
   --main-ink: light-dark(#ffffff, #fbe9c8);
   --good: light-dark(#2e7d4a, #9fd3a8);
   --bad: light-dark(#b3141f, #e8806a);
+  /* What helps the hero: Shield, and Action Surge */
+  --ward: #8ec4ff;
+  --surge: #ffb050;
   --backdrop: rgb(5 3 3 / 0.6);
 
   /* Fonts */
-  --font-ui: 'Pixelify Sans', monospace;
+  --font-ui: 'Digits', 'Pixelify Sans', monospace;
   --font-text: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
 
   /* Type scale */
@@ -44,15 +47,18 @@
   --choice-width: 14rem;
   --choices-width: 57rem;
   --dialog-width: 45rem;
-  --dialog-height: 86vh;
-  /* Whole under its dialog's head in a low window too */
-  --enlarged-photo-height: min(70vh, var(--dialog-height) - 8rem);
+  --dialog-height: 86dvh;
+  /* With a title of three lines */
+  --dialog-head: calc(var(--space-5) + 3 * var(--leading-tight) * var(--text-lg) + var(--space-4));
+  --enlarged-photo-height: calc(var(--dialog-height) - var(--dialog-head) - var(--space-6));
   --toast-width: 35rem;
   --tooltip-width: 16rem;
   --thumb-width: 6rem;
   --textarea-height: 9rem;
   --hud-width: 41.25rem;
-  --orb-size: 6rem;
+  --ability-size: 3.25rem;
+  --bar-height: 0.75rem;
+  --readout-width: 14rem;
   --map-width: 14.5rem;
   --text-width: 68ch;
   /* Side padding of the page and of a frame's content; app.css narrows both on a phone */
@@ -67,11 +73,16 @@
   --border-frame: 3px solid var(--control);
   --shadow-press: inset 0 -3px 0 rgb(0 0 0 / 0.25);
   --shadow-frame: inset 0 0 0 var(--border-width) var(--line);
+  /* Around a globe; its colour follows */
+  --glow: 0 0 14px 3px;
   /* A dark edge that keeps bare text readable over the game */
   --shadow-text: 0 0 2px var(--page), 0 0 4px var(--page), 0 0 8px var(--page);
+  /* An underline, as the current page's link has, so a hovered one never looks chosen */
+  --shadow-chosen: 0 var(--space-1) 0 var(--accent);
   --control-size: 44px;
-  /* Clear of the bar at the game's top */
-  --below-bar: calc(var(--control-size) + var(--space-5));
+  /* The bar at the game's top, and clear of it */
+  --bar-top: var(--space-3);
+  --below-bar: calc(var(--control-size) + 2 * var(--bar-top));
   --focus-ring: 3px solid var(--accent);
   --focus-offset: 3px;
 

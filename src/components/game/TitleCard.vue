@@ -14,11 +14,11 @@
           {{ enterText }}
         </AppButton>
         <ul class="inline-list title-card__keys small-text mouse-only">
-          <li><kbd>Click</kbd> walk or read</li>
-          <li><kbd>W A S D</kbd> walk</li>
-          <li><kbd>E</kbd> read</li>
+          <li v-for="(does, key) in KEYS" :key="key">
+            <kbd>{{ key }}</kbd> {{ does }}
+          </li>
         </ul>
-        <p class="small-text touch-only">Tap to walk or read</p>
+        <p class="small-text touch-only">Tap to walk, read or attack</p>
       </template>
 
       <SiteLinks class="title-card__links" />
@@ -34,7 +34,8 @@ import { computed } from 'vue'
 import AppButton from '../shared/AppButton.vue'
 import ChoiceGroup from '../shared/ChoiceGroup.vue'
 import SiteLinks from '../shared/SiteLinks.vue'
-import { CLASSES } from '../../game/rules/classes'
+import { ABILITY_KEYS, DRINK, USE } from '../../game/controls'
+import { CLASSES, HERO_CLASSES } from '../../game/rules/classes'
 import type { HeroClass } from '../../game/types'
 import { SITE } from '../../site'
 
@@ -49,11 +50,18 @@ const cls = defineModel<HeroClass>('cls', { required: true })
 
 const emit = defineEmits<{ enter: [] }>()
 
-const classes = Object.entries(CLASSES).map(([value, { name, blurb }]) => ({
-  value: value as HeroClass,
-  name,
-  text: blurb,
-}))
+const KEYS = {
+  Click: 'walk, read or attack',
+  'Right click': 'last ability',
+  'W A S D': 'walk',
+  [USE.name]: 'read',
+  [`1 - ${ABILITY_KEYS.length}`]: 'abilities',
+  [DRINK.name]: 'potion',
+}
+const classes = HERO_CLASSES.map((value) => {
+  const { name, blurb } = CLASSES[value]
+  return { value, name, text: blurb }
+})
 
 // The engine comes first and tells no progress
 const enterText = computed(() => {
@@ -111,7 +119,7 @@ const enterText = computed(() => {
 
 .title-card__keys {
   justify-content: center;
-  column-gap: var(--space-5);
+  column-gap: var(--space-3);
 }
 
 /* The links are taller than their text, so the card's gaps stay even */
@@ -124,6 +132,6 @@ const enterText = computed(() => {
   border: var(--border-line);
   border-radius: var(--radius);
   color: var(--ink);
-  font-family: var(--font-ui);
+  font-family: var(--font-text);
 }
 </style>

@@ -5,8 +5,9 @@
       class="photo-gallery__main"
       aria-haspopup="dialog"
       @click="enlarged = true"
+      @keydown.enter="ignoreHeldKey"
     >
-      <img class="photo" :src="currentUrl" :alt="altOf(current)" width="400" height="300" />
+      <AppPhoto :url="current.url" :alt="altOf(current)" />
     </button>
     <!-- Every caption in one cell, so the tallest sets the height and the thumbnails never move -->
     <div v-if="photos.some((photo) => photo.caption)" class="photo-gallery__captions">
@@ -28,17 +29,11 @@
         :aria-pressed="index === selected"
         @click="selected = index"
       >
-        <img
-          class="photo"
-          :src="addSourceToFileUrl(photo.url)"
-          :alt="altOf(photo)"
-          width="400"
-          height="300"
-        />
+        <AppPhoto :url="photo.url" :alt="altOf(photo)" />
       </button>
     </div>
     <AppDialog v-model:open="enlarged" :title="altOf(current)">
-      <img class="photo-gallery__large" :src="currentUrl" alt="" />
+      <img class="photo-gallery__large" :src="addSourceToFileUrl(current.url)" alt="" />
     </AppDialog>
   </div>
 </template>
@@ -47,7 +42,9 @@
 import { computed, ref, watch } from 'vue'
 import type { MiniatureImage } from '../../types/api'
 import { addSourceToFileUrl } from '../../utils/fileUrl'
+import { ignoreHeldKey } from '../../utils/keys'
 import AppDialog from './AppDialog.vue'
+import AppPhoto from './AppPhoto.vue'
 
 const props = defineProps<{
   photos: MiniatureImage[]
@@ -59,7 +56,6 @@ const selected = ref(0)
 const enlarged = ref(false)
 
 const current = computed(() => props.photos[selected.value])
-const currentUrl = computed(() => addSourceToFileUrl(current.value?.url))
 
 watch(
   () => props.photos,
@@ -82,7 +78,7 @@ const altOf = (photo: MiniatureImage) => photo.caption || props.name
   cursor: zoom-in;
 }
 
-.photo-gallery__main .photo {
+.photo-gallery__main > img {
   object-fit: contain;
 }
 
@@ -120,10 +116,9 @@ const altOf = (photo: MiniatureImage) => photo.caption || props.name
   cursor: pointer;
 }
 
-/* Underlined, as the current page's link is, so a hovered one never looks chosen */
 .photo-gallery__thumb[aria-pressed='true'] {
   border-color: var(--accent);
-  box-shadow: 0 var(--space-1) 0 var(--accent);
+  box-shadow: var(--shadow-chosen);
 }
 
 .photo-gallery__large {

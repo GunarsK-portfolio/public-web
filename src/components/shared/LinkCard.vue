@@ -1,15 +1,7 @@
 <template>
   <article class="link-card frame">
     <!-- The title names the photo -->
-    <img
-      v-if="image"
-      class="photo"
-      :src="addSourceToFileUrl(image)"
-      alt=""
-      width="400"
-      height="300"
-      loading="lazy"
-    />
+    <AppPhoto v-if="image" class="link-card__photo" :url="image" alt="" loading="lazy" />
     <div class="link-card__body frame-body">
       <h2>
         <RouterLink :to="to" class="link-card__link">{{ title }}</RouterLink>
@@ -21,7 +13,7 @@
 
 <script setup lang="ts">
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
-import { addSourceToFileUrl } from '../../utils/fileUrl'
+import AppPhoto from './AppPhoto.vue'
 
 defineProps<{ to: RouteLocationRaw; title: string; image?: string | undefined }>()
 </script>
@@ -40,7 +32,7 @@ defineProps<{ to: RouteLocationRaw; title: string; image?: string | undefined }>
 }
 
 /* Inside the frame's inner line, which the photo would otherwise cover */
-.link-card > .photo {
+.link-card .link-card__photo {
   width: calc(100% - 2 * var(--border-width));
   margin: var(--border-width) var(--border-width) 0;
 }

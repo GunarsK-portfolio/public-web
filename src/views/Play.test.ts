@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { addMain, press } from '../__tests__/dom'
 import { routerAt } from '../__tests__/router'
+import { VITALS } from '../__tests__/vitals'
 import { useGameSave } from '../composables/useGameSave'
 import { useToast } from '../composables/useToast'
 import type { GameEvents, GameHandle, GameOptions } from '../game/types'
+import { MOST_CHESTS } from '../game/world/level'
 import { api } from '../services'
 import type { Project } from '../types/api'
 import { reloadForMissingChunk } from '../utils/missingChunk'
@@ -14,8 +16,10 @@ const handle = {
   start: vi.fn(),
   setClass: vi.fn(),
   setSound: vi.fn(),
+  use: vi.fn(),
   pause: vi.fn(),
   resume: vi.fn(),
+  rise: vi.fn(),
   newRun: vi.fn(),
   destroy: vi.fn(),
 }
@@ -37,6 +41,9 @@ const render = async (path = '/') =>
   mount(Play, { global: { plugins: [await routerAt(path)] }, attachTo: document.body })
 
 type Wrapper = Awaited<ReturnType<typeof render>>
+
+// Longer than the title card takes to paint, so what was not called by then never is
+const pastPaint = () => new Promise((resolve) => setTimeout(resolve, 50))
 
 // The page loads the game once its card has painted
 const loaded = async (): Promise<GameEvents> => {
@@ -63,7 +70,7 @@ describe('Play', () => {
     await loaded()
     expect(createGame).toHaveBeenLastCalledWith(
       expect.any(HTMLElement),
-      expect.objectContaining({ projects: 3 })
+      expect.objectContaining({ projects: MOST_CHESTS })
     )
     without.unmount()
     createGame.mockClear()
@@ -75,7 +82,7 @@ describe('Play', () => {
       })
     )
     const wrapper = await render()
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await pastPaint()
     expect(createGame).not.toHaveBeenCalled()
     answer([{ featured: true }, { featured: false }] as Project[])
     await loaded()
@@ -140,15 +147,28 @@ describe('Play', () => {
   it('shows in play what the game tells', async () => {
     const wrapper = await render()
     const on = await playing(wrapper)
-    on.hud({ health: 12, maxHealth: 26, resource: 20, maxResource: 20 })
+    on.hud({ ...VITALS, health: 12 })
     on.target({ title: 'Lectern', about: 'About me' })
-    on.card({ title: 'The library' })
+    on.banner({ title: 'The library' })
     on.toast('info', 'The seal holds.')
     await flushPromises()
     expect(wrapper.get('[role="meter"]').attributes('aria-valuenow')).toBe('12')
     expect(wrapper.get('.target-readout').text()).toContain('Lectern')
     expect(wrapper.get('.title-banner').text()).toBe('The library')
     expect(useToast().toasts.value.map(({ text }) => text)).toEqual(['The seal holds.'])
+    wrapper.unmount()
+  })
+
+  it('hands an ability pressed in the HUD to the game, and shows that the globe lacks for one', async () => {
+    const wrapper = await render()
+    const on = await playing(wrapper)
+    on.hud(VITALS)
+    await flushPromises()
+    await wrapper.get('button[aria-label="Fire Bolt"]').trigger('pointerdown', { button: 0 })
+    expect(handle.use).toHaveBeenCalledWith('firebolt')
+    on.refused()
+    await flushPromises()
+    expect(Element.prototype.animate).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 
@@ -159,10 +179,42 @@ describe('Play', () => {
     expect(handle.pause).toHaveBeenCalledTimes(1)
     expect(handle.resume).not.toHaveBeenCalled()
 
-    await wrapper.get('button[aria-label="Close"]').trigger('click')
-    await flushPromises()
+    await press(wrapper, 'Close')
     expect(handle.resume).toHaveBeenCalledTimes(1)
     wrapper.unmount()
+  })
+
+  it.each(['Rise again', 'Close'])('raises the hero on "%s"', async (name) => {
+    const wrapper = await render()
+    const on = await playing(wrapper)
+    on.died()
+    await flushPromises()
+    expect(wrapper.get('dialog[open] h2').text()).toBe('You died')
+    expect(handle.pause).toHaveBeenCalledTimes(1)
+
+    await press(wrapper.get('dialog[open]'), name)
+    expect(handle.rise).toHaveBeenCalledTimes(1)
+    expect(handle.resume).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('leaves the dead hero for a new run, and the focus with the page', async () => {
+    const main = addMain()
+    const wrapper = await render()
+    const on = await playing(wrapper)
+    on.hud(VITALS)
+    await flushPromises()
+    wrapper.get<HTMLElement>('.resource-orb').element.focus()
+    on.died()
+    await flushPromises()
+    await press(wrapper.get('dialog[open]'), 'New run')
+    expect(handle.newRun).toHaveBeenCalledTimes(1)
+    expect(handle.rise).not.toHaveBeenCalled()
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(document.activeElement).toBe(main)
+    wrapper.unmount()
+    main.remove()
   })
 
   it('opens what the hero reads, with the game paused until it closes', async () => {
@@ -173,8 +225,7 @@ describe('Play', () => {
     expect(wrapper.get('dialog[open] h2').text()).toBe('Miniatures')
     expect(handle.pause).toHaveBeenCalledTimes(1)
 
-    await wrapper.get('dialog[open] button[aria-label="Close"]').trigger('click')
-    await flushPromises()
+    await press(wrapper.get('dialog[open]'), 'Close')
     expect(wrapper.find('dialog[open]').exists()).toBe(false)
     expect(handle.resume).toHaveBeenCalledTimes(1)
     wrapper.unmount()
@@ -197,6 +248,8 @@ describe('Play', () => {
     const wrapper = await render()
     const on = await playing(wrapper)
     on.target({ title: 'Lectern' })
+    on.banner({ title: 'The library' })
+    on.toast('info', 'Casts Fireball once.')
     await press(wrapper, 'Menu')
     await press(wrapper, 'New run')
     expect(handle.newRun).toHaveBeenCalledWith(expect.any(Number))
@@ -213,6 +266,8 @@ describe('Play', () => {
     expect(createGame).toHaveBeenCalledTimes(1)
     await vi.waitFor(() => expect(wrapper.find('.game-hud').exists()).toBe(true))
     expect(wrapper.get('.target-readout').text()).toBe('')
+    expect(wrapper.get('.title-banner').text()).toBe('')
+    expect(useToast().toasts.value).toEqual([])
     wrapper.unmount()
     main.remove()
   })
@@ -257,7 +312,7 @@ describe('Play', () => {
   it('creates no game for a visitor who has left', async () => {
     const wrapper = await render()
     wrapper.unmount()
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await pastPaint()
     expect(createGame).not.toHaveBeenCalled()
   })
 
@@ -302,7 +357,7 @@ describe('Play', () => {
     it('leaves alone a visitor who has left', async () => {
       const wrapper = await render()
       wrapper.unmount()
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      await pastPaint()
       expect(wanted).not.toHaveBeenCalled()
       expect(console.error).not.toHaveBeenCalled()
     })

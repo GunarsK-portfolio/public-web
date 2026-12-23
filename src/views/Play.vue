@@ -2,7 +2,7 @@
   <div>
     <div class="play__bar">
       <AppButton
-        :variant="failed ? 'main' : 'default'"
+        :variant="hasFailed ? 'main' : 'default'"
         :to="{ name: 'Resume' }"
         @click="updateSave({ plain: true })"
       >
@@ -17,7 +17,7 @@
         v-model:cls="cls"
         :progress="progress"
         :ready="isReady"
-        :failed="failed"
+        :failed="hasFailed"
         @enter="enter"
       />
       <GameHud
@@ -26,11 +26,14 @@
         :vitals="vitals"
         :map="map"
         :target="target"
-        :card="card"
+        :banner="banner"
         :paused="isPaused"
+        :refusals="refusals"
+        @use="(id) => game?.use(id)"
       />
     </Transition>
     <GameMenu v-model:open="isMenuOpen" v-model:sound="sound" @new-run="newRun" />
+    <DeathDialog :open="isDead" @update:open="rise" @new-run="newRun" />
     <PortfolioPanel
       v-if="panel"
       :content="panel.content"
@@ -54,6 +57,7 @@ import {
   watch,
 } from 'vue'
 import { useRoute } from 'vue-router'
+import DeathDialog from '../components/game/DeathDialog.vue'
 import GameHud from '../components/game/GameHud.vue'
 import GameMenu from '../components/game/GameMenu.vue'
 import TitleCard from '../components/game/TitleCard.vue'
@@ -64,10 +68,10 @@ import { useSeoMeta } from '../composables/useSeoMeta'
 import { useToast } from '../composables/useToast'
 import { isHeroClass } from '../game/rules/classes'
 import { randomSeed } from '../game/run'
-import type { GameHandle, GameStats, MapView, Titled, Vitals } from '../game/types'
-import type { PanelId } from '../game/world/level'
+import type { GameHandle, GameStats, MapView, Target, Titled, Vitals } from '../game/types'
+import { MOST_CHESTS, type PanelId } from '../game/world/level'
 import { SITE } from '../site'
-import { returnFocus } from '../utils/focus'
+import { focusMain, returnFocus } from '../utils/focus'
 import { reloadForMissingChunk } from '../utils/missingChunk'
 import { prefersReducedMotion } from '../utils/motion'
 
@@ -88,15 +92,17 @@ const progress = ref(0)
 const isReady = ref(false)
 const isStarted = ref(false)
 const isMenuOpen = ref(false)
+const isDead = ref(false)
 const panel = shallowRef<{ content: PanelId; project?: number | undefined }>()
-const failed = ref(false)
+const hasFailed = ref(false)
 const stats = ref<GameStats>()
 
 // What the HUD shows, as the game tells it
 const vitals = shallowRef<Vitals>()
 const map = shallowRef<MapView>()
-const target = shallowRef<Titled>()
-const card = shallowRef<Titled>()
+const target = shallowRef<Target>()
+const banner = shallowRef<Titled>()
+const refusals = ref(0)
 
 let game: GameHandle | undefined
 
@@ -109,7 +115,7 @@ const fail = (error: unknown) => {
   console.error(error)
   // The class picker and "Enter" go away, and the focus may be in them
   const focused = document.activeElement as HTMLElement | null
-  failed.value = true
+  hasFailed.value = true
   destroy()
   void nextTick(() => returnFocus(focused))
 }
@@ -131,10 +137,10 @@ const loadEngine = () =>
     }
   )
 
-// A chest for each project, so the level waits for the answer; three when there is none
+// A chest for each project, so the level waits for the answer; all of them when there is none
 const countChests = async () => {
   if (projects.loading.value) await projects.load()
-  return projects.data.value ? featuredOf(projects.data.value).length : 3
+  return projects.data.value ? featuredOf(projects.data.value).length : MOST_CHESTS
 }
 
 const load = async () => {
@@ -156,9 +162,11 @@ const load = async () => {
       hud: (now) => (vitals.value = now),
       map: (now) => (map.value = now),
       target: (now) => (target.value = now),
-      card: (now) => (card.value = now),
+      banner: (now) => (banner.value = now),
       toast: (kind, text) => toast[kind](text),
       panel: (content, project) => (panel.value = { content, project }),
+      refused: () => refusals.value++,
+      died: () => (isDead.value = true),
       stats: (now) => (stats.value = now),
     },
   })
@@ -170,14 +178,24 @@ const enter = () => {
   game?.start()
 }
 
+const rise = () => {
+  isDead.value = false
+  game?.rise()
+}
+
 // Back to the title card, in front of another crypt
 const newRun = () => {
   isMenuOpen.value = false
+  isDead.value = false
   isStarted.value = false
   isReady.value = false
-  // The new level tells of an object only once there is one
+  // The new level tells of an object, and its first room, only once there is one
   target.value = undefined
+  banner.value = undefined
+  toast.clearPassing()
   game?.newRun(randomSeed())
+  // The dialog may have handed it back to the HUD, which goes away
+  void nextTick(() => focusMain())
 }
 
 const sound = computed({
@@ -193,12 +211,15 @@ watch(cls, (chosen) => {
 })
 
 // An open dialog means paused
-const isPaused = computed(() => isMenuOpen.value || Boolean(panel.value))
+const isPaused = computed(() => isMenuOpen.value || isDead.value || Boolean(panel.value))
 watch(isPaused, (isNow) => (isNow ? game?.pause() : game?.resume()))
 
 onMounted(() => load().catch(fail))
 
-onBeforeUnmount(destroy)
+onBeforeUnmount(() => {
+  destroy()
+  toast.clearPassing()
+})
 </script>
 
 <style scoped>
@@ -211,7 +232,7 @@ onBeforeUnmount(destroy)
 
 .play__bar {
   position: fixed;
-  top: var(--space-3);
+  top: var(--bar-top);
   right: var(--gutter);
   z-index: var(--layer-float);
   display: flex;
@@ -223,7 +244,8 @@ onBeforeUnmount(destroy)
 
 .play__stats {
   position: fixed;
-  top: var(--space-2);
+  pointer-events: none;
+  top: 50%;
   left: var(--space-2);
 }
 </style>

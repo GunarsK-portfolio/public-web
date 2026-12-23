@@ -6,7 +6,7 @@
     @close="onClose"
     @pointerdown="onPointerDown"
     @click="onBackdropClick"
-    @keydown.enter="onEnter"
+    @keydown.enter="ignoreHeldKey"
   >
     <div class="frame-body app-dialog__body">
       <div class="app-dialog__head">
@@ -24,6 +24,7 @@
 import { onMounted, useId, useTemplateRef, watch } from 'vue'
 import { CloseOutline } from '@vicons/ionicons5'
 import { returnFocus } from '../../utils/focus'
+import { ignoreHeldKey } from '../../utils/keys'
 import AppButton from './AppButton.vue'
 
 defineProps<{ title: string }>()
@@ -75,11 +76,6 @@ const onBackdropClick = (event: MouseEvent) => {
   if (pressedOutside && event.target === dialog.value) close()
 }
 
-// Enter still held from the button that opened it must not press Close
-const onEnter = (event: KeyboardEvent) => {
-  if (event.repeat) event.preventDefault()
-}
-
 watch(open, sync)
 onMounted(() => sync(open.value))
 </script>
@@ -96,10 +92,8 @@ onMounted(() => sync(open.value))
   padding: 0;
   background: var(--face);
   color: var(--ink);
-  /* What takes the focus never lies under the head, whose title may need three lines */
-  scroll-padding-top: calc(
-    var(--space-5) + 3 * var(--leading-tight) * var(--text-lg) + var(--space-4)
-  );
+  /* What takes the focus never lies under the head */
+  scroll-padding-top: var(--dialog-head);
 }
 
 .app-dialog::backdrop {

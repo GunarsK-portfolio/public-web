@@ -8,6 +8,7 @@ import RendererEvents from 'phaser-src/renderer/events'
 import ScaleEvents from 'phaser-src/scale/events'
 import ScaleModes from 'phaser-src/scale/const/SCALE_MODE_CONST'
 import SceneEvents from 'phaser-src/scene/events'
+import TintModes from 'phaser-src/renderer/TintModes'
 import { WEBGL } from 'phaser-src/const'
 
 // Each registers itself with the engine
@@ -35,4 +36,4 @@ export const Renderer = { Events: RendererEvents }
 export const Scale = { Events: ScaleEvents, ...ScaleModes }
 export const Scenes = { Events: SceneEvents }
 export const Textures = { FilterMode }
-export { BlendModes, WEBGL }
+export { BlendModes, TintModes, WEBGL }

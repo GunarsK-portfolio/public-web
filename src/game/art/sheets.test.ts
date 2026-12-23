@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HEROES, PROPS, TILES, type Sheet } from './sheets'
+import { CUBE_INSIDE, HERO_SHEETS, MONSTER_SHEETS, PROPS, TILES, type Sheet } from './sheets'
 import type { FrameRange } from '../types'
 
 const FILES = import.meta.glob<string>('./sheets/*.png', {
@@ -8,12 +8,16 @@ const FILES = import.meta.glob<string>('./sheets/*.png', {
   import: 'default',
 })
 
-const heroRanges = Object.values(HEROES).map((sheet): [Sheet, FrameRange[]] => [
+// What every graphics card takes in one picture, and the bake tools keep to
+const MOST_PIXELS = 4096
+
+const actors = [...Object.values(HERO_SHEETS), ...Object.values(MONSTER_SHEETS), CUBE_INSIDE]
+const actorRanges = actors.map((sheet): [Sheet, FrameRange[]] => [
   sheet,
   Object.values(sheet.meta.anims).map(([first, count]) => [first, count * sheet.meta.dirs]),
 ])
 const SHEETS: [Sheet, FrameRange[]][] = [
-  ...heroRanges,
+  ...actorRanges,
   [PROPS, Object.values(PROPS.meta.index)],
   [
     TILES,
@@ -48,7 +52,7 @@ describe('sheets', () => {
       for (const { width, height } of sizes) {
         expect(width).toBe(fw * cols)
         expect(height % fh).toBe(0)
-        expect(Math.max(width, height)).toBeLessThanOrEqual(4096)
+        expect(Math.max(width, height)).toBeLessThanOrEqual(MOST_PIXELS)
       }
       const lastRows = (sizes.at(-1)?.height ?? 0) / fh
       const last = Math.max(...ranges.map(([first, count]) => first + count))

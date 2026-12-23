@@ -2,7 +2,7 @@ import { indexAt, isFloor, type Carved, type Room } from './level'
 import type { Random } from './rng'
 import type { RoomRole, Setting } from './settings'
 
-// Twelve rooms, each somewhere inside its own slot
+// Each room stands somewhere inside its own slot
 const COLS = 4
 const ROWS = 3
 const SLOT = 18
@@ -62,22 +62,36 @@ function plan(random: Random) {
   return { links, lair, between: byDepth.slice(1) }
 }
 
-// The content rooms spread over the whole depth; two shrines and two plain rooms fill the rest
+// How many rooms each slot is from the entrance, the loops included
+export function depthOf(links: Link[]) {
+  const depth = new Map([[START, 0]])
+  // What is added on the way is walked too, the nearest first
+  for (const [slot, rooms] of depth)
+    for (const other of links.filter((link) => link.includes(slot)).flat())
+      if (!depth.has(other)) depth.set(other, rooms + 1)
+  return depth
+}
+
+// The content rooms spread evenly over the whole depth; shrines and plain rooms fill the rest
 function assignRoles(random: Random, lair: number, between: number[]) {
   const roles = new Map<number, RoomRole>([
     [START, 'entrance'],
     [lair, 'lair'],
   ])
-  const spread = [0, 2, 4, 5, 7, 9]
+  const step = (between.length - 1) / (CONTENT_ROLES.length - 1)
   random.shuffle(CONTENT_ROLES).forEach((role, i) => {
-    roles.set(between[spread[i] as number] as number, role)
+    roles.set(between[Math.round(i * step)] as number, role)
   })
   const rest = random.shuffle(between.filter((slot) => !roles.has(slot)))
   rest.forEach((slot, i) => roles.set(slot, i < 2 ? 'shrine' : 'filler'))
   return roles
 }
 
-function placeRoom(random: Random, setting: Setting, index: number, role: RoomRole): Room {
+function placeRoom(
+  random: Random,
+  setting: Setting,
+  { index, role, depth }: Pick<Room, 'index' | 'role' | 'depth'>
+): Room {
   const [w, h] = SIZES[role] ?? [random.int(6, 11), random.int(6, 11)]
   const x = 1 + (index % COLS) * SLOT + random.int(1, SLOT - w - 1)
   const y = 1 + Math.floor(index / COLS) * SLOT + random.int(1, SLOT - h - 1)
@@ -90,6 +104,7 @@ function placeRoom(random: Random, setting: Setting, index: number, role: RoomRo
     h,
     cx: x + Math.floor(w / 2),
     cy: y + Math.floor(h / 2),
+    depth,
     floor: setting.floors[role] ?? setting.floors.room,
     name: setting.roomNames[role],
   }
@@ -121,8 +136,13 @@ export function carve(random: Random, setting: Setting): Carved {
   const height = ROWS * SLOT + 2
   const { links, lair: lairSlot, between } = plan(random)
   const roles = assignRoles(random, lairSlot, between)
-  const rooms = Array.from({ length: SLOTS }, (_, slot) =>
-    placeRoom(random, setting, slot, roles.get(slot) as RoomRole)
+  const depth = depthOf(links)
+  const rooms = Array.from({ length: SLOTS }, (_, index) =>
+    placeRoom(random, setting, {
+      index,
+      role: roles.get(index) as RoomRole,
+      depth: depth.get(index) as number,
+    })
   )
   const lair = rooms[lairSlot] as Room
   const level: Carved = {

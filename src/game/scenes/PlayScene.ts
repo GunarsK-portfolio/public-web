@@ -1,37 +1,54 @@
 import { Loader, Renderer, Scale, Scene, Scenes } from 'phaser'
-import { HEROES, PROPS, TILES } from '../art/sheets'
+import { VOID } from '../art/palette'
+import { CUBE_INSIDE, HERO_SHEETS, MONSTER_SHEETS, PROPS, TILES } from '../art/sheets'
 import { Eye } from '../rules/eye'
+import { Fight, RULE_STEP } from '../rules/fight'
+import { Hero } from '../rules/hero'
+import { Orders } from '../rules/orders'
+import { MAX_STEP } from '../rules/pace'
 import { Report } from '../rules/report'
-import { createRun, drink, type Run } from '../run'
+import { centreOf, toScreen, type Point } from '../iso'
+import { createRun, type Run } from '../run'
 import type { Sfx } from '../sfx'
 import { Effects } from '../systems/effects'
-import { HeroSystem } from '../systems/hero'
+import { HeroView } from '../systems/hero'
 import { Hover } from '../systems/hover'
 import { Input } from '../systems/input'
 import { LevelView } from '../systems/level'
 import { Light } from '../systems/light'
+import { LootView } from '../systems/loot'
+import { MonstersView } from '../systems/monsters'
+import { Particles } from '../systems/particles'
+import { ProjectilesView } from '../systems/projectiles'
 import { loadSheet, paintEffects } from '../systems/textures'
-import type { GameOptions, HeroClass } from '../types'
+import type { ActionId, GameOptions, HeroClass } from '../types'
 import { generate } from '../world/generate'
 import { walkOn } from '../world/grid'
-import { indexAt, type Level, type LevelObject } from '../world/level'
+import type { Level, LevelObject } from '../world/level'
 
 // Pixels from the hero's feet up to where the camera looks
 const EYE_HEIGHT = 18
-// A picture after a hitch covers no more than this many seconds; six pictures a second still cover their whole time
-const MAX_STEP = 0.2
+// These sheets come once the game is on
+const LATE = [MONSTER_SHEETS.monolith, MONSTER_SHEETS.micro]
 
 // Wires the systems together; the rules are theirs
 export class PlayScene extends Scene {
   run: Run
   level!: Level
-  heroSystem!: HeroSystem
+  // The E2E tests know it by this name
+  heroSystem!: Orders
   private effects!: Effects
   private view!: LevelView
   private light!: Light
   private controls!: Input
   private eye!: Eye
   private report!: Report
+  private fight!: Fight
+  private particles!: Particles
+  private heroView!: HeroView
+  private monstersView!: MonstersView
+  private lootView!: LootView
+  private projectilesView!: ProjectilesView
 
   constructor(
     private readonly options: GameOptions,
@@ -47,7 +64,9 @@ export class PlayScene extends Scene {
     this.load.once(Loader.Events.FILE_LOAD_ERROR, ({ key }: Loader.File) =>
       on.error(new Error(`The art did not load: ${key}`))
     )
-    for (const sheet of [...Object.values(HEROES), PROPS, TILES]) loadSheet(this, sheet)
+    const monsters = Object.values(MONSTER_SHEETS).filter((sheet) => !LATE.includes(sheet))
+    for (const sheet of [...Object.values(HERO_SHEETS), ...monsters, CUBE_INSIDE, PROPS, TILES])
+      loadSheet(this, sheet)
   }
 
   create() {
@@ -58,15 +77,21 @@ export class PlayScene extends Scene {
     this.effects = new Effects(this, reducedMotion)
     this.view = new LevelView(this, this.level, this.effects)
     this.light = new Light(this, this.level, this.view)
-    const walk = walkOn(this.level, () => this.run.isSealOpen)
-    this.heroSystem = new HeroSystem(this, this.level, walk, cls, (object) => this.use(object))
-    const hover = new Hover(this.view, this.light.explored)
+    this.particles = new Particles(this)
+    this.monstersView = new MonstersView(this, reducedMotion)
+    this.lootView = new LootView(this)
+    this.projectilesView = new ProjectilesView(this, this.particles)
+    const { explored, inSight } = this.light
+    this.fight = this.buildFight(cls)
+    this.heroView = new HeroView(this, this.fight.hero, this.runOf, reducedMotion)
+    this.heroSystem = new Orders(this.level, this.fight, this.runOf, (object) => this.use(object))
+    const hover = new Hover(this.view, explored, this.fight)
     this.controls = new Input(this, this.heroSystem, hover)
     this.eye = new Eye()
-    const { explored, inSight } = this.light
-    this.report = new Report(on, this.level, { explored, inSight, walls: this.view.walls })
+    const sight = { explored, inSight, walls: this.view.walls }
+    this.report = new Report(on, this.level, sight, () => this.fight.seen)
 
-    this.cameras.main.setBackgroundColor('#050408')
+    this.cameras.main.setBackgroundColor(VOID)
     this.scale.on(Scale.Events.RESIZE, this.light.lookAgain)
     this.renderer.on(Renderer.Events.RESTORE_WEBGL, this.view.drawFloor)
     this.events.once(Scenes.Events.SHUTDOWN, this.tidy)
@@ -77,26 +102,52 @@ export class PlayScene extends Scene {
   // Whether something moves, or loads; the torches alone need few pictures
   get isLively() {
     if (!this.eye) return true
-    return this.controls.isBusy || this.heroSystem.hero.isOnTheMove || !this.eye.isSettled
+    return (
+      this.controls.isLively ||
+      this.fight.hero.isOnTheMove ||
+      !this.eye.isSettled ||
+      this.fight.isLively ||
+      this.particles.isLively ||
+      this.effects.isLively
+    )
   }
 
   override update(time: number, delta: number) {
     const dt = Math.min(MAX_STEP, delta / 1000)
     const seconds = time / 1000
-    const { hero } = this.heroSystem
-    this.run.time += dt
-    this.heroSystem.update(dt, this.controls.update(dt))
-    this.effects.update(seconds)
-    this.light.update(hero, this.effects.flickerAt(seconds))
+    const { effects, fight, heroSystem, light, particles, projectilesView } = this
+    const { hero } = heroSystem
+    const steer = this.controls.update(dt)
+    const steps = Math.ceil(dt / RULE_STEP)
+    for (let step = 0; step < steps; step++) this.goOn(dt / steps, steer)
+
+    effects.update(seconds, dt)
+    projectilesView.update(dt, fight.projectiles, fight.isSeen)
+    particles.update(dt)
+    const lamps = [...effects.lamps, ...projectilesView.lampsOf(fight.projectiles)]
+    light.update(hero, effects.flickerAt(seconds), lamps)
     this.view.update(hero)
-    const { x, y } = hero.cell
-    this.heroSystem.draw(this.light.brightness[indexAt(this.level, x, y)] ?? 1)
+    const pointedAt = this.controls.hovered
+    this.monstersView.update(seconds, fight.monsters, light.brightnessAt, pointedAt)
+    this.lootView.update(fight.loot.drops, light.brightnessAt, pointedAt)
+    this.view.pointAt(pointedAt)
+    this.heroView.update(seconds, dt, light.brightnessAt(hero))
     this.look(dt)
-    this.report.update(dt, this.run, hero, this.controls.hovered ?? this.heroSystem.target)
+    this.report.update(dt, this.run, hero, pointedAt ?? heroSystem.target)
   }
 
   start() {
     this.controls.isOn = true
+  }
+
+  act(id: ActionId) {
+    this.heroSystem.act(id)
+  }
+
+  rise() {
+    this.fight.revive()
+    // There at once, not across the whole crypt
+    this.eye = new Eye()
   }
 
   newRun(seed: number) {
@@ -106,31 +157,58 @@ export class PlayScene extends Scene {
 
   setClass(cls: HeroClass) {
     this.run = createRun({ ...this.run, cls })
-    this.heroSystem?.setClass(cls)
+    this.heroView?.changeClass()
+  }
+
+  private readonly runOf = () => this.run
+
+  private buildFight(cls: HeroClass) {
+    const { entrance } = this.level
+    const walk = walkOn(this.level, () => this.run.isSealOpen)
+    const home = centreOf({ x: entrance.cx, y: entrance.cy + 1 })
+    const hero = new Hero(home, walk, HERO_SHEETS[cls].meta.stride)
+    const { number, flare, shake } = this.effects
+    const show = {
+      number,
+      flare,
+      shake,
+      burst: this.particles.burst,
+      scorch: this.view.scorch,
+      play: this.sfx.play,
+      change: this.light.lookAgain,
+      refuse: this.options.on.refused,
+    }
+    return new Fight(this.level, hero, walk, this.light.inSight, show, this.runOf)
+  }
+
+  private goOn(dt: number, steer: Point | null) {
+    this.run.time += dt
+    this.heroSystem.update(dt, steer)
+    // Until he starts, the crypt is a backdrop
+    if (this.controls.isOn) this.fight.update(dt)
   }
 
   private use(object: LevelObject) {
     const { kind, content, project } = object
     if (!content) return
     if (content === 'shrine') {
-      const isFilled = drink(this.run, object)
-      if (isFilled) this.sfx.heal()
-      this.report.tellShrine(this.run, isFilled)
+      this.report.tellShrine(this.run, this.fight.drinkAt(object))
       return
     }
-    if (kind === 'chest' && !this.run.objectsRead.has(object)) {
+    if (this.fight.read(object) && kind === 'chest') {
       this.view.openChest(object)
-      this.sfx.open()
+      this.sfx.play('open')
     }
-    this.run.objectsRead.add(object)
-    this.options.on.panel(content, project)
+    if (content !== 'loot') this.options.on.panel(content, project)
   }
 
   private look(dt: number) {
-    this.eye.follow(this.heroSystem.at, dt)
+    const { hero } = this.fight
+    this.eye.follow(toScreen(hero), dt)
+    const { x, y } = this.effects.tremble
     this.cameras.main.setScroll(
-      this.eye.x - Math.floor(this.scale.width / 2),
-      this.eye.y - EYE_HEIGHT - Math.floor(this.scale.height / 2)
+      this.eye.x + x - Math.floor(this.scale.width / 2),
+      this.eye.y + y - EYE_HEIGHT - Math.floor(this.scale.height / 2)
     )
   }
 

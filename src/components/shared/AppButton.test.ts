@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
+import { takesEnter } from '../../__tests__/dom'
 import AppButton from './AppButton.vue'
 
 const render = (props: InstanceType<typeof AppButton>['$props']) =>
@@ -54,6 +55,14 @@ describe('AppButton', () => {
     expect(onSubmit).toHaveBeenCalledOnce()
     wrapper.unmount()
     form.remove()
+  })
+
+  it('is pressed once by an Enter held down, link or button', () => {
+    for (const props of [{}, { to: '/projects' }, { href: 'https://github.com' }]) {
+      const { element } = render(props)
+      expect(takesEnter(element)).toBe(true)
+      expect(takesEnter(element, true)).toBe(false)
+    }
   })
 
   it('names an icon-only button', () => {

@@ -1,0 +1,12 @@
+{
+  "fw": 50,
+  "fh": 46,
+  "cols": 81,
+  "perPage": 7209,
+  "pages": 1,
+  "ax": 25,
+  "ay": 33,
+  "dirs": 8,
+  "anims": { "closed": [0, 1], "attack": [8, 6], "walk": [56, 4], "die": [88, 3] },
+  "impact": { "attack": [0.667] }
+}

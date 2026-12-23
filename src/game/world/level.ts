@@ -26,6 +26,15 @@ export type PropKind =
   | 'tapestry'
   | 'torch'
 
+// Lies on the floor: walked over, and drawn under all else
+export const FLAT: readonly PropKind[] = ['gold', 'bones']
+
+export type MonsterKind =
+  'rat' | 'skel' | 'archer' | 'zombie' | 'spider' | 'mimic' | 'cube' | 'monolith' | 'micro'
+
+export const CHAMPION_IDS = ['spaghetti', 'nda'] as const
+export type ChampionId = (typeof CHAMPION_IDS)[number]
+
 // What a visitor reads at an object
 export type PanelId =
   | 'intro'
@@ -38,8 +47,8 @@ export type PanelId =
   | 'built'
   | 'contact'
 
-// The shrine is drunk from
-export type ContentId = PanelId | 'shrine'
+// The shrine is drunk from, and some chests hold loot
+export type ContentId = PanelId | 'shrine' | 'loot'
 
 export interface LevelObject {
   kind: PropKind
@@ -55,9 +64,39 @@ export interface LevelObject {
   content?: ContentId
   // Which project a chest holds
   project?: number
+  // A monster that passes for a chest until it wakes
+  mimic?: boolean
 }
 
-// Whether a visitor can use it now
+// Where a monster stands when the run starts
+export interface Spawn {
+  kind: MonsterKind
+  x: number
+  y: number
+  champion?: ChampionId
+  // The one that keeps the lair
+  isFinal?: boolean
+}
+
+// Cells from the middle of its cell to where a prop at a wall stands or hangs
+const TO_WALL: Partial<Record<PropKind, number>> = {
+  torch: 0.46,
+  banner: 0.46,
+  tapestry: 0.47,
+  diplomas: 0.47,
+  shelf: 0.3,
+  rack: 0.36,
+  minis: 0.28,
+}
+export const leanOf = ({ kind, wall }: LevelObject): Point => {
+  const off = wall ? (TO_WALL[kind] ?? 0) : 0
+  return wall === 'west' ? { x: -off, y: 0 } : { x: 0, y: -off }
+}
+
+// The projects that get a chest
+export const MOST_CHESTS = 3
+
+// Whether it holds something for a visitor, and is there now
 export const isUsable = ({ content, hidden }: LevelObject) => Boolean(content) && !hidden
 
 export interface Room {
@@ -69,6 +108,8 @@ export interface Room {
   h: number
   cx: number
   cy: number
+  // How many rooms it is from the entrance
+  depth: number
   floor: string
   name?: string | undefined
 }
@@ -89,25 +130,33 @@ export interface Level {
   // The cells that close the lair's only way in
   seal: Point[]
   objects: LevelObject[]
+  monsters: Spawn[]
 }
 
-export type Carved = Omit<Level, 'seed' | 'setting' | 'objects'>
+export type Carved = Omit<Level, 'seed' | 'setting' | 'objects' | 'monsters'>
 
-type Size = Pick<Level, 'width'>
+type Width = Pick<Level, 'width'>
+export type Size = Pick<Level, 'width' | 'height'>
 
 // Where a cell stands in the arrays by cell, and back
-export const indexAt = ({ width }: Size, x: number, y: number) => y * width + x
-export const pointAt = ({ width }: Size, index: number): Point => ({
+export const indexAt = ({ width }: Width, x: number, y: number) => y * width + x
+export const pointAt = ({ width }: Width, index: number): Point => ({
   x: index % width,
   y: Math.floor(index / width),
 })
+// The same for the cell a point is in
+export const cellIndexAt = (size: Width, { x, y }: Point) =>
+  indexAt(size, Math.floor(x), Math.floor(y))
+
+export const isInside = ({ width, height }: Size, x: number, y: number) =>
+  x >= 0 && y >= 0 && x < width && y < height
+
+// The room a point is in, if it is no corridor
+export const roomAt = (level: Carved, point: Point): Room | undefined =>
+  level.rooms[level.room[cellIndexAt(level, point)] ?? -1]
 
 export const isFloor = (level: Carved, x: number, y: number) =>
-  x >= 0 &&
-  y >= 0 &&
-  x < level.width &&
-  y < level.height &&
-  level.floor[indexAt(level, x, y)] !== null
+  isInside(level, x, y) && level.floor[indexAt(level, x, y)] !== null
 
 // Rock is drawn tall unless floor lies behind it, which a tall wall would hide
 export const isTall = (level: Carved, x: number, y: number) =>
@@ -118,3 +167,10 @@ export const isTall = (level: Carved, x: number, y: number) =>
 
 export const isOpen = (level: Carved, x: number, y: number) =>
   isFloor(level, x, y) && !level.blocked[indexAt(level, x, y)]
+
+export const isOpenIn = (level: Carved, room: Room, x: number, y: number) =>
+  level.room[indexAt(level, x, y)] === room.index && isOpen(level, x, y)
+
+// The middle stays clear for the portfolio's object and the hero
+export const isMiddle = ({ cx, cy }: Room, x: number, y: number) =>
+  Math.abs(x - cx) <= 2 && Math.abs(y - cy) <= 1

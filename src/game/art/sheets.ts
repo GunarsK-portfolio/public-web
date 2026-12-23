@@ -1,4 +1,5 @@
-import type { ActorMeta, HeroClass, PropsMeta, SheetMeta, TilesMeta } from '../types'
+import type { ActorMeta, HeroClass, HeroMeta, PropsMeta, SheetMeta, TilesMeta } from '../types'
+import type { MonsterKind } from '../world/level'
 
 export interface Sheet<Meta extends SheetMeta = SheetMeta> {
   name: string
@@ -25,9 +26,35 @@ function sheet<Meta extends SheetMeta>(name: string): Sheet<Meta> {
   return { name, meta, urls }
 }
 
-export const HEROES: Record<HeroClass, Sheet<ActorMeta>> = {
+export const HERO_SHEETS: Record<HeroClass, Sheet<HeroMeta>> = {
   wizard: sheet('wizard'),
   fighter: sheet('fighter'),
 }
+export const MONSTER_SHEETS: Record<MonsterKind, Sheet<ActorMeta>> = {
+  rat: sheet('rat'),
+  skel: sheet('skel'),
+  archer: sheet('archer'),
+  zombie: sheet('zombie'),
+  spider: sheet('spider'),
+  mimic: sheet('mimic'),
+  cube: sheet('cube'),
+  monolith: sheet('monolith'),
+  micro: sheet('micro'),
+}
+
+// How far through an attack its first blow lands, from 0 to 1, where the sheet says
+export const impactOf = ({ meta }: Sheet<ActorMeta>, animation: string) =>
+  meta.impact?.[animation]?.[0]
+
+// Pictures a second of a body that falls
+export const FALL_FPS = 8
+// How long a monster's fall is seen; one without pictures of it sinks away
+export const fallOf = (kind: MonsterKind) => {
+  const { die } = MONSTER_SHEETS[kind].meta.anims
+  return die ? die[1] / FALL_FPS : 0.7
+}
+
+// What floats inside the cube
+export const CUBE_INSIDE = sheet<ActorMeta>('cubein')
 export const PROPS = sheet<PropsMeta>('props')
 export const TILES = sheet<TilesMeta>('tiles')

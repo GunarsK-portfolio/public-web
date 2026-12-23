@@ -1,13 +1,12 @@
 <template>
   <div class="stack">
     <!-- The title names the photo -->
-    <img
+    <AppPhoto
       v-if="project.imageFile?.url"
-      :src="addSourceToFileUrl(project.imageFile.url)"
+      class="project-content__image"
+      :url="project.imageFile.url"
       alt=""
-      width="1200"
-      height="400"
-      class="photo project-content__image"
+      ratio="3 / 1"
     />
 
     <ul v-if="project.category || project.featured" class="inline-list">
@@ -43,9 +42,9 @@ import { computed } from 'vue'
 import type { Project } from '../../types/api'
 import { formatDateRange } from '../../utils/date'
 import { hasValue } from '../../utils/fields'
-import { addSourceToFileUrl } from '../../utils/fileUrl'
 import AppFields from '../shared/AppFields.vue'
 import AppPanel from '../shared/AppPanel.vue'
+import AppPhoto from '../shared/AppPhoto.vue'
 import AppTag from '../shared/AppTag.vue'
 import MarkdownContent from '../shared/MarkdownContent.vue'
 import TechnologyTags from './TechnologyTags.vue'
@@ -73,7 +72,6 @@ const lists = computed(() =>
 
 <style scoped>
 .project-content__image {
-  aspect-ratio: 3 / 1;
   border: var(--border-frame);
   border-radius: var(--radius);
 }

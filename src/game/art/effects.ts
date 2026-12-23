@@ -1,14 +1,97 @@
+import { BLOOD, BONE, FIRE, FROST, INK, STEEL, WOOD } from './palette'
 import { penOn, Px } from './px'
 
 type Stop = [offset: number, colour: string]
 
 // A torch flame, leaning left at -1, upright at 0, right at 1
-export const flame = (lean: number) =>
+const flame = (lean: number) =>
   new Px(7, 11)
-    .ellipse(3.5, 7.5, lean ? 3 : 2.6, 3.4, '#b8321e')
-    .triangle([3.5 + lean * 0.8, 0.5], 1, 6, 7, '#f2782c')
-    .ellipse(3.5, 8, 1.8, 2.2, '#ffc94a')
-    .ellipse(3.5, 8.5, 0.9, 1.2, '#fff3c4').canvas
+    .ellipse(3.5, 7.5, lean ? 3 : 2.6, 3.4, FIRE[0])
+    .polygon(
+      [
+        [3.5 + lean * 0.8, 0.5],
+        [6, 7],
+        [1, 7],
+      ],
+      FIRE[1]
+    )
+    .ellipse(3.5, 8, 1.8, 2.2, FIRE[2])
+    .ellipse(3.5, 8.5, 0.9, 1.2, FIRE[3]).canvas
+
+// Two pictures of a flying flame, its tail to the left
+const fire = (size: number, step: number) => {
+  const c = size / 2
+  const core = Math.max(1, c - 5.5)
+  return new Px(size, size)
+    .ellipse(c - 1, c, c - 1.5 - step / 2, c - 2.5, FIRE[0])
+    .ellipse(c, c, c - 2.5, c - 3.2, FIRE[1])
+    .ellipse(c + 0.5, c, c - 4, c - 4.5, FIRE[2])
+    .ellipse(c + 1, c, core, core, FIRE[3])
+    .dots(1 + step, c - 2, ['#'], FIRE[1])
+    .dots(step, c + 2, ['#'], FIRE[0]).canvas
+}
+
+// A speck of dust is so many pixels wide and high
+export const SPECK = 2
+
+// Each hard-edged picture by the key its texture gets
+export const SHAPES = {
+  'flame-0': () => flame(-1),
+  'flame-1': () => flame(0),
+  'flame-2': () => flame(1),
+  'bolt-0': () => fire(12, 0),
+  'bolt-1': () => fire(12, 1),
+  'fireball-0': () => fire(16, 0),
+  'fireball-1': () => fire(16, 1),
+  dart: () =>
+    new Px(7, 7)
+      .dots(
+        0,
+        0,
+        ['...#...', '..###..', '.#####.', '#######', '.#####.', '..###..', '...#...'],
+        FROST[2]
+      )
+      .dots(2, 2, ['.#.', '###', '.#.'], STEEL[3]).canvas,
+  arrow: () =>
+    new Px(18, 5)
+      .dots(4, 2, ['##########'], WOOD[1])
+      .dots(1, 2, ['###'], WOOD[0])
+      .dots(1, 1, ['###', '', '###'], BONE[1])
+      .dots(0, 1, ['#', '', '#'], BLOOD[0])
+      .dots(14, 1, ['#.', '##', '#.'], STEEL[1])
+      .dots(16, 2, ['#'], STEEL[2])
+      .outline(INK).canvas,
+  web: () =>
+    new Px(8, 8).ellipse(4, 4, 3.5, 3.5, BONE[1]).ellipse(4, 4, 1.8, 1.8, STEEL[3]).outline(INK)
+      .canvas,
+  speck: () =>
+    new Px(SPECK, SPECK).dots(0, 0, Array<string>(SPECK).fill('#'.repeat(SPECK)), STEEL[3]).canvas,
+  // Around the hero's feet while Shield or Action Surge lasts
+  ring: () =>
+    new Px(40, 22).ellipse(20, 11, 19, 10, FROST[2], 0.9).ellipse(20, 11, 15, 7, FROST[3], 0.88)
+      .canvas,
+}
+
+// Three pixels wide, five high
+const DIGITS = [
+  ['###', '#.#', '#.#', '#.#', '###'],
+  ['.#.', '##.', '.#.', '.#.', '###'],
+  ['###', '..#', '###', '#..', '###'],
+  ['###', '..#', '###', '..#', '###'],
+  ['#.#', '#.#', '###', '..#', '..#'],
+  ['###', '#..', '###', '..#', '###'],
+  ['###', '#..', '###', '#.#', '###'],
+  ['###', '..#', '.#.', '.#.', '.#.'],
+  ['###', '#.#', '###', '#.#', '###'],
+  ['###', '#.#', '###', '..#', '###'],
+]
+
+export function numberIn(amount: number, colour: string) {
+  const digits = [...String(amount)]
+  const px = new Px(digits.length * 4 + 1, 7)
+  digits.forEach((digit, i) => px.dots(1 + i * 4, 1, DIGITS[Number(digit)] ?? [], colour))
+  return px.outline(INK).canvas
+}
 
 function soft(width: number, height: number, stops: Stop[]) {
   const pen = penOn(width, height)
@@ -41,6 +124,12 @@ export const SOFT = {
       [0.4, 'rgba(220,40,30,0.35)'],
       [1, 'rgba(200,20,20,0)'],
     ]),
+  scorch: () =>
+    soft(48, 24, [
+      [0, 'rgba(8,4,4,0.85)'],
+      [0.55, 'rgba(30,14,8,0.5)'],
+      [1, 'rgba(30,14,8,0)'],
+    ]),
   shadow: () =>
     soft(26, 12, [
       [0, 'rgba(0,0,0,0.55)'],
@@ -48,3 +137,5 @@ export const SOFT = {
       [1, 'rgba(0,0,0,0)'],
     ]),
 }
+
+export type TextureKey = keyof typeof SHAPES | keyof typeof SOFT

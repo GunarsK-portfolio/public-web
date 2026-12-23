@@ -1,8 +1,10 @@
 <template>
-  <a :href="href" target="_blank" rel="noopener noreferrer"><slot /></a>
+  <a :href="href" v-bind="NEW_TAB"><slot /></a>
 </template>
 
 <script setup lang="ts">
-// A link to another site, opened in a new tab that gets no handle on this page
+import { NEW_TAB } from '../../utils/newTab'
+
+// A link to another site
 defineProps<{ href: string }>()
 </script>

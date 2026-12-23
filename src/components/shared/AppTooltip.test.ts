@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { useFakeClock } from '../../__tests__/clock'
+import { after, useFakeClock } from '../../__tests__/clock'
 import AppTooltip from './AppTooltip.vue'
 
 const render = (props = {}) =>
@@ -21,6 +21,11 @@ describe('AppTooltip', () => {
     const tip = wrapper.get('[role="tooltip"]')
     expect(wrapper.get('button').attributes('aria-describedby')).toBe(tip.attributes('id'))
     wrapper.unmount()
+  })
+
+  it('holds what its slot gives instead of a text', () => {
+    const wrapper = mount(AppTooltip, { slots: { tip: '<b>Umber</b>' } })
+    expect(wrapper.get('[role="tooltip"]').html()).toContain('<b>Umber</b>')
   })
 
   it('shows on focus, hides on Esc and on blur', async () => {
@@ -59,21 +64,37 @@ describe('AppTooltip', () => {
     wrapper.unmount()
   })
 
-  describe('when brief', () => {
+  describe('at a tap', () => {
     useFakeClock()
 
     // The browser takes a tap for a mouse that comes and never leaves
     const tap = async (wrapper: ReturnType<typeof render>) => {
+      await wrapper.trigger('pointerenter', { pointerType: 'touch' })
       await wrapper.trigger('pointerdown', { pointerType: 'touch' })
       await wrapper.trigger('mouseenter')
     }
-    const after = async (ms: number) => {
-      vi.advanceTimersByTime(ms)
-      await nextTick()
-    }
 
-    it('shows for two seconds after each tap', async () => {
-      const wrapper = render({ brief: true })
+    it.each([
+      ['lasting', true],
+      ['nothing', false],
+    ])('shows %s: %s', async (kind, isShown) => {
+      const wrapper = render({ tap: kind })
+      const tip = wrapper.get('[role="tooltip"]')
+      await tap(wrapper)
+      await after(3000)
+      expect(tip.isVisible()).toBe(isShown)
+
+      // A mouse opens it either way
+      await wrapper.trigger('mouseleave')
+      expect(tip.isVisible()).toBe(false)
+      await wrapper.trigger('pointerenter', { pointerType: 'mouse' })
+      await wrapper.trigger('mouseenter')
+      expect(tip.isVisible()).toBe(true)
+      wrapper.unmount()
+    })
+
+    it('shows for two seconds after each tap when brief', async () => {
+      const wrapper = render({ tap: 'brief' })
       const tip = wrapper.get('[role="tooltip"]')
       for (let taps = 0; taps < 2; taps++) {
         await tap(wrapper)
@@ -88,7 +109,7 @@ describe('AppTooltip', () => {
     it.each(['left', 'still there'])(
       'stays for a keyboard focus that follows a tap, the finger %s',
       async (finger) => {
-        const wrapper = render({ brief: true })
+        const wrapper = render({ tap: 'brief' })
         const tip = wrapper.get('[role="tooltip"]')
         await tap(wrapper)
         if (finger === 'left') await wrapper.trigger('mouseleave')

@@ -1,111 +1,82 @@
-import type { GameObjects, Scene } from 'phaser'
-import { HEROES, type Sheet } from '../art/sheets'
-import { centreOf, depthAt, distance, nearest, toScreen, type Point } from '../iso'
-import { Hero } from '../rules/hero'
+import { BlendModes, type GameObjects, type Scene } from 'phaser'
+import { TINTS } from '../art/palette'
+import { FALL_FPS, HERO_SHEETS } from '../art/sheets'
+import { depthAt, pixelAt } from '../iso'
+import type { Hero } from '../rules/hero'
 import { tintFor } from '../rules/light'
-import type { ActorMeta, HeroClass } from '../types'
-import type { Walk } from '../world/grid'
-import { isUsable, type Level, type LevelObject } from '../world/level'
-import { addFrame, frameAt, originOf } from './textures'
+import { aidOf, type Aid, type Run } from '../run'
+import { addFrame, addShape, frameAt, frameIn, IDLE_FPS, originOf, rangeOf } from './textures'
 
-const IDLE_FPS = 3
-// How close an object must be to be used, and to be picked by the key
-const REACH = 1.45
-const KEY_REACH = 1.7
 // The sprite never goes darker than this
 const MIN_BRIGHTNESS = 0.7
+const RINGS: Record<Aid, number> = { shield: TINTS.none, surge: TINTS.surge }
 
-// The hero in the level: his picture, and the object he is on his way to
-export class HeroSystem {
-  readonly hero: Hero
+// The hero, his shadow, and the ring around his feet while something helps him
+export class HeroView {
   private readonly image: GameObjects.Image
   private readonly shadow: GameObjects.Image
-  private sheet: Sheet<ActorMeta>
-  private goal: LevelObject | undefined
+  private readonly ring: GameObjects.Image
   private idleTime = 0
 
   constructor(
     scene: Scene,
-    private readonly level: Level,
-    walk: Walk,
-    cls: HeroClass,
-    private readonly use: (object: LevelObject) => void
+    private readonly hero: Hero,
+    private readonly runOf: () => Run,
+    private readonly isStill: boolean
   ) {
-    const { cx, cy } = level.entrance
-    const start = { x: cx + 0.5, y: cy + 1.5 }
-    this.sheet = HEROES[cls]
-    this.hero = new Hero(start, walk, this.sheet.meta.stride)
-    this.shadow = scene.add.image(0, 0, 'shadow')
+    this.shadow = addShape(scene, 'shadow')
+    this.ring = addShape(scene, 'ring').setBlendMode(BlendModes.ADD)
     this.image = addFrame(scene, this.sheet, 0, 0, 0)
   }
 
-  // Where he stands in the level's picture
-  get at(): Point {
-    return toScreen(this.hero.x, this.hero.y)
+  private get sheet() {
+    return HERO_SHEETS[this.runOf().cls]
   }
 
-  // The object he is on his way to, else the one the key would use
-  get target(): LevelObject | undefined {
-    return this.goal ?? this.inReach()
-  }
-
-  setClass(cls: HeroClass) {
-    this.sheet = HEROES[cls]
+  // Once the run has its new class
+  changeClass() {
     this.hero.stride = this.sheet.meta.stride
     this.image.setOrigin(...originOf(this.sheet))
   }
 
-  goTo(point: Point) {
-    this.goal = undefined
-    this.hero.goTo(point)
-  }
-
-  // Walks up to the object first
-  goUse(object: LevelObject) {
-    this.hero.goTo(centreOf(object))
-    this.goal = object
-  }
-
-  useNearest() {
-    const object = this.inReach()
-    if (object) this.arrive(object)
-  }
-
-  update(dt: number, steer: Point | null) {
-    if (steer) this.goal = undefined
-    this.hero.update(dt, steer)
-    this.idleTime = this.hero.isWalking ? 0 : this.idleTime + dt
-    if (!this.goal) return
-    if (distance(centreOf(this.goal), this.hero) < REACH) this.arrive(this.goal)
-    else if (!this.hero.isWalking) this.goal = undefined
-  }
-
-  draw(brightness: number) {
-    const { x, y, isWalking, gait, direction } = this.hero
-    const [first, count] = this.sheet.meta.anims[isWalking ? 'walk' : 'idle'] ?? [0, 1]
-    const step = Math.floor(isWalking ? gait * count : this.idleTime * IDLE_FPS) % count
-    // Whole pixels, rounded as the camera rounds them
-    const at = { x: Math.round(this.at.x), y: Math.round(this.at.y) }
+  update(time: number, dt: number, brightness = 1) {
+    const { hero } = this
+    const run = this.runOf()
+    this.idleTime = hero.isWalking || hero.action ? 0 : this.idleTime + dt
+    // Rounded as the camera rounds them
+    const at = pixelAt(hero)
+    const tint = tintFor(Math.max(MIN_BRIGHTNESS, brightness))
     this.image
-      .setTexture(...frameAt(this.sheet, first + direction * count + step))
+      .setTexture(...frameAt(this.sheet, this.frame()))
       .setPosition(at.x, at.y)
-      .setDepth(depthAt(x, y))
-      .setTint(tintFor(Math.max(MIN_BRIGHTNESS, brightness)))
-    this.shadow.setPosition(at.x, at.y + 1).setDepth(depthAt(x, y) - 1)
+      .setDepth(depthAt(hero, 'body'))
+      .setTint(hero.flash > 0 ? TINTS.hurt : tint)
+    this.shadow.setPosition(at.x, at.y + 1).setDepth(depthAt(hero, 'shadow'))
+
+    const aid = aidOf(run)
+    this.ring.setVisible(aid !== undefined)
+    if (!aid) return
+    const left = run.until[aid] - run.time
+    const pulse = this.isStill ? 0 : Math.sin(time * 8) * 0.2
+    this.ring
+      .setTint(RINGS[aid])
+      .setPosition(at.x, at.y - 1)
+      .setDepth(depthAt(hero, 'ring'))
+      // It goes out in its last second
+      .setAlpha(left > 1 ? 0.7 + pulse : left * 0.6)
   }
 
-  private inReach(): LevelObject | undefined {
-    const awayOf = (object: LevelObject) => distance(centreOf(object), this.hero)
-    const near = this.level.objects.filter(
-      (object) => isUsable(object) && awayOf(object) < KEY_REACH
-    )
-    return nearest(near, awayOf)
-  }
-
-  private arrive(object: LevelObject) {
-    this.goal = undefined
-    this.hero.stop()
-    this.hero.face(centreOf(object))
-    this.use(object)
+  private frame(): number {
+    const { action, isWalking, gait, direction, flinch, downFor } = this.hero
+    const { meta } = this.sheet
+    const show = (animation: string, step: (count: number) => number) => {
+      const range = rangeOf(meta.anims, animation)
+      return frameIn(meta, range, direction, step(range[1]))
+    }
+    if (downFor !== undefined) return show('die', () => downFor * FALL_FPS)
+    if (action) return show(action.animation, (count) => (action.time / action.length) * count)
+    if (isWalking) return show('walk', (count) => gait * count)
+    if (flinch > 0) return show('hit', () => 0)
+    return show('idle', (count) => (this.idleTime * IDLE_FPS) % count)
   }
 }

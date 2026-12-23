@@ -10,33 +10,32 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
-import type { Titled } from '../../game/types'
+import { ref, watch } from 'vue'
+import { useTimer } from '../../composables/useTimer'
+import { BANNER_SECONDS, type Titled } from '../../game/types'
 
 const props = defineProps<{
-  card: Titled | undefined
+  banner: Titled | undefined
   // A dialog covers it
   paused: boolean
 }>()
 
-const SHOWN_MS = 2200
-// A card covered sooner than this shows again after the dialog
+const SHOWN_MS = BANNER_SECONDS * 1000
+// One covered sooner than this shows again after the dialog
 const READ_MS = 700
 
 const shown = ref<Titled>()
 let shownAt = 0
-let timer: number | undefined
+const { start, stop } = useTimer(() => (shown.value = undefined), SHOWN_MS)
 
-const stop = () => window.clearTimeout(timer)
-
-const show = (card: Titled | undefined) => {
+const show = (banner: Titled | undefined) => {
   stop()
-  shown.value = card
+  shown.value = banner
   shownAt = performance.now()
-  if (!props.paused) timer = window.setTimeout(() => (shown.value = undefined), SHOWN_MS)
+  if (!props.paused) start()
 }
 
-watch(() => props.card, show, { immediate: true })
+watch(() => props.banner, show, { immediate: true })
 watch(
   () => props.paused,
   (isPaused) => {
@@ -44,8 +43,6 @@ watch(
     show(isRead ? undefined : shown.value)
   }
 )
-
-onBeforeUnmount(stop)
 </script>
 
 <style scoped>

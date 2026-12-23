@@ -1,8 +1,14 @@
-import type { Point } from '../iso'
+import { cellsAround, type Point } from '../iso'
+import { FAR, flowTo } from './grid'
 import {
+  cellIndexAt,
+  FLAT,
   indexAt,
+  isMiddle,
   isOpen,
+  isOpenIn,
   isTall,
+  MOST_CHESTS,
   type Carved,
   type LevelObject,
   type PropKind,
@@ -11,18 +17,14 @@ import {
 import type { Random } from './rng'
 import type { Setting } from './settings'
 
-// A chest for each project, three at most; the row's fourth place stays free
-const CHEST_PLACES = [-3, -1, 1, 3]
+// Side by side, a cell between two: a chest for each project, and the mimic among them
+const CHEST_PLACES = Array.from({ length: MOST_CHESTS + 1 }, (_, i) => 2 * i - MOST_CHESTS)
+const CHEST = { content: 'project', blocks: true } as const
 
 const LOOSE = { blocks: true, loose: true }
-
-const SIDES = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-] as const
-const AROUND = [...SIDES, [1, 1], [-1, -1], [1, -1], [-1, 1]] as const
+// Along a back wall: the cell of its first torch, and the cells from one to the next
+const FIRST_TORCH = 2
+const TORCH_EVERY = 4
 
 export function furnish(
   random: Random,
@@ -46,8 +48,6 @@ export function furnish(
     objects.push({ kind, x, y, ...rest })
     if (rest.blocks) level.blocked[indexAt(level, x, y)] = 1
   }
-  const isIn = (room: Room, x: number, y: number) =>
-    level.room[indexAt(level, x, y)] === room.index && isOpen(level, x, y)
 
   // The room's cells along its back walls, where the wall is tall enough to hang things on
   const north = ({ x, y, w }: Room): Point[] =>
@@ -64,15 +64,12 @@ export function furnish(
     ...west(room).map((cell) => ({ cell, wall: 'west' as const, offset: cell.y - room.y })),
   ]
 
-  // The middle stays clear for the portfolio's object and the hero
-  const isMiddle = ({ cx, cy }: Room, x: number, y: number) =>
-    Math.abs(x - cx) <= 2 && Math.abs(y - cy) <= 1
   const spot = (room: Room, margin: number): Point | undefined => {
     for (let tries = 0; tries < 80; tries++) {
       const x = random.int(room.x + margin, room.x + room.w - 1 - margin)
       const y = random.int(room.y + margin, room.y + room.h - 1 - margin)
       const crowded = objects.some((o) => Math.abs(o.x - x) + Math.abs(o.y - y) < 2)
-      if (isIn(room, x, y) && !isMiddle(room, x, y) && !crowded) return { x, y }
+      if (isOpenIn(level, room, x, y) && !isMiddle(room, x, y) && !crowded) return { x, y }
     }
     return undefined
   }
@@ -89,26 +86,27 @@ export function furnish(
     for (let i = 0; i < count; i++) {
       const kind = random.pick(setting.clutter)
       if (kind === 'cobweb') cobweb(room)
-      else scatter(kind, room, margin, LOOSE)
+      else scatter(kind, room, margin, FLAT.includes(kind) ? {} : LOOSE)
     }
   }
 
   for (const room of rooms) {
     const { x, y, w, h, cx, cy } = room
     const at = (dx: number, dy: number): Point => ({ x: cx + dx, y: cy + dy })
-    const onTorch = (offset: number) => offset % 4 === 2
+    const onTorch = (offset: number) => offset % TORCH_EVERY === FIRST_TORCH
     if (room.role !== 'lair')
       for (const { cell, wall, offset } of backWalls(room))
         if (onTorch(offset)) put('torch', cell, { wall })
 
     switch (room.role) {
       case 'entrance': {
-        // Between two torches where the walls allow it
+        // Halfway to the second torch where the walls allow it; on the north wall the banner has the place of the first
         const spots = backWalls(room)
         const stairs =
-          spots.find(({ offset }) => offset === 4) ?? spots.find(({ offset }) => !onTorch(offset))
+          spots.find(({ offset }) => offset === FIRST_TORCH + TORCH_EVERY / 2) ??
+          spots.find(({ offset }) => !onTorch(offset))
         if (stairs) put('stairs', stairs.cell, { wall: stairs.wall, blocks: true })
-        const banner = north(room).find((cell) => cell.x === x + 2)
+        const banner = north(room).find((cell) => cell.x === x + FIRST_TORCH)
         if (banner) put('banner', banner, { wall: 'north' })
         put('sign', at(2, 0), { content: 'intro', blocks: true })
         break
@@ -140,12 +138,11 @@ export function furnish(
         break
       }
       case 'treasury': {
-        const free = random.int(0, CHEST_PLACES.length - 1)
-        CHEST_PLACES.filter((_, i) => i !== free)
+        const mimic = random.pick(CHEST_PLACES)
+        CHEST_PLACES.filter((dx) => dx !== mimic)
           .slice(0, projects)
-          .forEach((dx, project) =>
-            put('chest', at(dx, -1), { content: 'project', project, blocks: true })
-          )
+          .forEach((dx, project) => put('chest', at(dx, -1), { ...CHEST, project }))
+        put('chest', at(mimic, -1), { ...CHEST, mimic: true })
         scatter('gold', room, 1)
         scatter('gold', room, 1)
         break
@@ -187,6 +184,7 @@ export function furnish(
         break
       case 'filler':
         clutter(room, random.int(2, 4), 0)
+        if (random.chance(0.6)) scatter('chest', room, 1, { content: 'loot', blocks: true })
         break
     }
   }
@@ -197,19 +195,10 @@ export function furnish(
 // Every cell the hero could walk to from the entrance, the seal taken as open
 export function reachable(level: Carved): Uint8Array {
   const { width, height, entrance } = level
-  const seen = new Uint8Array(width * height)
-  const queue = [{ x: entrance.cx, y: entrance.cy }]
-  seen[indexAt(level, entrance.cx, entrance.cy)] = 1
-  for (let cell = queue.pop(); cell; cell = queue.pop())
-    for (const [dx, dy] of SIDES) {
-      const x = cell.x + dx
-      const y = cell.y + dy
-      const index = indexAt(level, x, y)
-      if (!isOpen(level, x, y) || seen[index]) continue
-      seen[index] = 1
-      queue.push({ x, y })
-    }
-  return seen
+  const steps = new Uint16Array(width * height)
+  const from = { x: entrance.cx, y: entrance.cy }
+  flowTo(level, (x, y) => isOpen(level, x, y), from, steps, Infinity)
+  return Uint8Array.from(steps, (far) => Number(far !== FAR))
 }
 
 // Thin props can wall off a pocket of floor: take away the loose ones around it
@@ -217,12 +206,8 @@ function clearPockets(level: Carved, objects: LevelObject[]): LevelObject[] {
   let kept = objects
   for (;;) {
     const seen = reachable(level)
-    const inPocket = ({ x, y }: LevelObject) =>
-      AROUND.some(([dx, dy]) => {
-        const nx = x + dx
-        const ny = y + dy
-        return isOpen(level, nx, ny) && !seen[indexAt(level, nx, ny)]
-      })
+    const inPocket = (object: LevelObject) =>
+      cellsAround(object, 1).some(({ x, y }) => isOpen(level, x, y) && !seen[indexAt(level, x, y)])
     const cleared = kept.filter((o) => o.loose && inPocket(o))
     if (!cleared.length) {
       // What fixed furniture still walls off is no floor to stand on
@@ -231,7 +216,7 @@ function clearPockets(level: Carved, objects: LevelObject[]): LevelObject[] {
       })
       return kept
     }
-    for (const { x, y } of cleared) level.blocked[indexAt(level, x, y)] = 0
+    for (const object of cleared) level.blocked[cellIndexAt(level, object)] = 0
     kept = kept.filter((o) => !cleared.includes(o))
   }
 }

@@ -56,6 +56,10 @@ const name = useId()
   border-color: var(--accent);
 }
 
+.choice-group__option:has(:checked) {
+  box-shadow: var(--shadow-chosen);
+}
+
 .choice-group__option:has(:checked) .choice-group__name {
   color: var(--accent);
 }

@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { useFakeClock } from '../__tests__/clock'
 import { useToast } from './useToast'
 
-const { toasts, dismiss, clear, success, info, error } = useToast()
+const { toasts, dismiss, clear, clearPassing, success, info, error } = useToast()
 const texts = () => toasts.value.map((toast) => toast.text)
 
 afterEach(() => {
   toasts.value.forEach((toast) => dismiss(toast.id))
-  vi.useRealTimers()
 })
+
+useFakeClock()
 
 describe('useToast', () => {
   it('replaces a text already showing, so it is announced again', () => {
@@ -19,7 +21,6 @@ describe('useToast', () => {
   })
 
   it('hides a success and a plain word after a while and keeps an error', () => {
-    vi.useFakeTimers()
     success('Sent')
     vi.advanceTimersByTime(5000)
     expect(texts()).toEqual([])
@@ -42,5 +43,12 @@ describe('useToast', () => {
     expect(texts()).toEqual(['Failed to send', 'Fresh coffee'])
     clear('Failed to send')
     expect(texts()).toEqual(['Fresh coffee'])
+  })
+
+  it('takes away what would pass by itself, and no error', () => {
+    error('Failed to send')
+    success('Fresh coffee')
+    clearPassing()
+    expect(texts()).toEqual(['Failed to send'])
   })
 })

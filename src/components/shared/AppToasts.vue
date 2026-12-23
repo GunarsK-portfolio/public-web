@@ -1,11 +1,12 @@
 <template>
   <div ref="root" class="app-toasts screen-only" @focusin="onFocusIn">
-    <div v-for="region in REGIONS" :key="region.kind" :role="region.role">
+    <!-- Live regions stay mounted, so screen readers announce what is added to them -->
+    <div v-for="(role, kind) in TOAST_ROLES" :key="kind" :role="role">
       <div
-        v-for="toast in toasts.filter((item) => item.kind === region.kind)"
+        v-for="toast in toasts.filter((item) => item.kind === kind)"
         :key="toast.id"
         class="box app-toast"
-        :class="`app-toast--${toast.kind}`"
+        :class="`app-toast--${kind}`"
       >
         <span>{{ toast.text }}</span>
         <AppButton variant="text" label="Dismiss" @click="dismiss(toast.id)">
@@ -19,16 +20,9 @@
 <script setup lang="ts">
 import { onBeforeUpdate, onUpdated, useTemplateRef } from 'vue'
 import { CloseOutline } from '@vicons/ionicons5'
-import { useToast } from '../../composables/useToast'
+import { TOAST_ROLES, useToast } from '../../composables/useToast'
 import { returnFocus } from '../../utils/focus'
 import AppButton from './AppButton.vue'
-
-// Live regions stay mounted, so screen readers announce what is added to them
-const REGIONS = [
-  { kind: 'success', role: 'status' },
-  { kind: 'info', role: 'status' },
-  { kind: 'error', role: 'alert' },
-] as const
 
 const { toasts, dismiss } = useToast()
 

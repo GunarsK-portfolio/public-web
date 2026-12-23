@@ -114,12 +114,12 @@ describe('the keeper of the lair', () => {
     strike(1)
     expect(keeper.isAlive).toBe(false)
     expect(kinds()).toEqual([])
-    play(0.5)
-    expect(kinds()).toEqual(['micro', 'micro', 'micro'])
-    expect(hoard.hidden).toBe(true)
 
     run.health = 0
     hero.fall()
+    play(0.5)
+    expect(kinds()).toEqual(['micro', 'micro', 'micro'])
+    expect(hoard.hidden).toBe(true)
     play(3)
     fight.revive()
     play(0.1)

@@ -1,4 +1,4 @@
-import { fallOf, HERO_SHEETS, impactOf } from '../art/sheets'
+import { HERO_SHEETS, impactOf } from '../art/sheets'
 import {
   along,
   angleOf,
@@ -403,6 +403,13 @@ export class Fight implements Surroundings {
     this.show.play('roar')
   }
 
+  // It has fallen, and breaks into others
+  split(monster: Monster) {
+    this.show.play('boom')
+    this.show.burst('smoke', monster, CHEST_HIGH)
+    this.gather(monster.rules.splits ?? [], monster, [0.5, 1.8], 'rubble')
+  }
+
   // The ground breaks in front of it
   slam(monster: Monster) {
     this.show.shake(0.14, 1)
@@ -685,13 +692,6 @@ export class Fight implements Surroundings {
     monster.enter('dead')
     this.show.play('kill')
     if (monster.rules.isJelly) this.show.burst('jelly', monster, CHEST_HIGH)
-    const { splits } = monster.rules
-    if (splits)
-      this.after(fallOf(monster.kind), () => {
-        this.show.play('boom')
-        this.show.burst('smoke', monster, CHEST_HIGH)
-        this.gather(splits, monster, [0.5, 1.8], 'rubble')
-      })
     this.earn(monster.experience)
     const { x, y } = monster
     this.loot.drop(dropsOf(this.run, monster), { x, y: y + 0.3 }, monster)

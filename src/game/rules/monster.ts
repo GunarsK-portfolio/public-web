@@ -40,6 +40,7 @@ export interface Surroundings {
   shoot: (monster: Monster, kind: ProjectileKind) => void
   rise: (monster: Monster) => void
   slam: (monster: Monster) => void
+  split: (monster: Monster) => void
 }
 
 export class Monster extends Body {
@@ -158,11 +159,13 @@ export class Monster extends Body {
   }
 
   update(dt: number, around: Surroundings) {
+    const { isFalling } = this
     this.time += dt
     this.flash = Math.max(0, this.flash - dt)
     this.flinch = Math.max(0, this.flinch - dt)
     switch (this.state) {
       case 'dead':
+        if (this.rules.splits && isFalling && !this.isFalling) around.split(this)
         return
       case 'asleep':
         if (around.isHeroUp && this.notices(around)) around.wake(this)

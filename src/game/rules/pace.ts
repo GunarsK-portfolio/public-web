@@ -5,7 +5,7 @@ export const STILL = 6
 // A picture after a hitch covers no more than so many seconds; the slowest, a late one too, still covers its whole time
 export const MAX_STEP = 1.2 / STILL
 
-// When to draw. A screen may tick 240 times a second; the crypt needs far fewer, and only a few for its torches
+// When to draw. A screen may tick 240 times a second; the game needs far fewer, and only a few for its torches
 export class Pace {
   private waited = 0
   private wasLively = true

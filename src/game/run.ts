@@ -3,7 +3,7 @@ import { CLASSES } from './rules/classes'
 import type { HeroClass } from './types'
 import type { LevelObject } from './world/level'
 import { createRandom, type Random } from './world/rng'
-import type { SettingId } from './world/settings'
+import { SETTING_IDS, type SettingId } from './world/settings'
 
 // Seconds a coffee shrine rests between two cups
 export const REFILL = 60
@@ -47,6 +47,10 @@ export interface Run {
 }
 
 export const randomSeed = () => 1 + Math.floor(Math.random() * 1e6)
+
+// Any place but the last one
+export const rollSetting = (last?: SettingId) =>
+  createRandom(randomSeed()).pick(SETTING_IDS.filter((id) => id !== last))
 
 // What a hero's globes hold at his level
 export const limitsOf = ({ cls, level }: Pick<Run, 'cls' | 'level'>) => ({

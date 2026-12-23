@@ -135,7 +135,7 @@ export interface GameOptions {
 }
 
 export interface GameHandle {
-  // Hands the hero to the player; until then the crypt is a backdrop
+  // Hands the hero to the player; until then the level is a backdrop
   start: () => void
   setClass: (cls: HeroClass) => void
   setSound: (isOn: boolean) => void
@@ -147,6 +147,6 @@ export interface GameHandle {
   // After his death: at the entrance, for as long as it takes
   rise: () => void
   // Another level, a backdrop until start()
-  newRun: (seed: number) => void
+  newRun: (seed: number, setting: SettingId) => void
   destroy: () => void
 }

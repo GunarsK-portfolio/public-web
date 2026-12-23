@@ -26,11 +26,11 @@ import type { ActionId, GameOptions, HeroClass } from '../types'
 import { generate } from '../world/generate'
 import { walkOn } from '../world/grid'
 import type { Level, LevelObject } from '../world/level'
-import { SETTINGS } from '../world/settings'
+import { SETTINGS, type SettingId } from '../world/settings'
 
 // Pixels from the hero's feet up to where the camera looks
 const EYE_HEIGHT = 18
-// These sheets come once the game is on, and the seconds until one that failed is asked for again
+// These sheets come once he has started, and the seconds until one that failed is asked for again
 const LATE = [MONSTER_SHEETS.monolith, MONSTER_SHEETS.micro]
 const LATE_EVERY = 5
 
@@ -53,6 +53,8 @@ export class PlayScene extends Scene {
   private lootView!: LootView
   private projectilesView!: ProjectilesView
   private lateIn = 0
+  // Another level is asked for and not there yet
+  private isStale = false
 
   constructor(
     private readonly options: GameOptions,
@@ -76,6 +78,7 @@ export class PlayScene extends Scene {
   create() {
     const { projects, reducedMotion, on } = this.options
     const { seed, setting, cls } = this.run
+    this.isStale = false
     // What fails from here on ends no game
     this.load.removeAllListeners()
     paintEffects(this)
@@ -103,12 +106,14 @@ export class PlayScene extends Scene {
     this.renderer.on(Renderer.Events.RESTORE_WEBGL, this.view.drawFloor)
     this.events.once(Scenes.Events.SHUTDOWN, this.tidy)
     this.events.once(Scenes.Events.DESTROY, this.tidy)
-    this.events.once(Scenes.Events.POST_UPDATE, on.ready)
+    this.events.once(Scenes.Events.POST_UPDATE, () => {
+      if (!this.isStale) on.ready()
+    })
   }
 
   // Whether something moves, or loads; the torches alone need few pictures
   get isLively() {
-    if (!this.eye) return true
+    if (!this.eye || this.isStale) return true
     return (
       this.controls.isLively ||
       this.fight.hero.isOnTheMove ||
@@ -120,11 +125,16 @@ export class PlayScene extends Scene {
   }
 
   override update(time: number, delta: number) {
+    // The old level would play on in the new run
+    if (this.isStale) {
+      if (this.canRestart) this.scene.restart()
+      return
+    }
     const dt = Math.min(MAX_STEP, delta / 1000)
     const seconds = time / 1000
     const { effects, fight, heroSystem, light, particles, projectilesView } = this
     const { hero } = heroSystem
-    this.loadLate(dt)
+    if (this.controls.isOn) this.loadLate(dt)
     const steer = this.controls.update(dt)
     const steps = Math.ceil(dt / RULE_STEP)
     for (let step = 0; step < steps; step++) this.goOn(dt / steps, steer)
@@ -154,18 +164,28 @@ export class PlayScene extends Scene {
 
   rise() {
     this.fight.revive()
-    // There at once, not across the whole crypt
+    // There at once, not across the whole level
     this.eye = new Eye()
   }
 
-  newRun(seed: number) {
-    this.run = createRun({ ...this.run, seed })
-    this.scene.restart()
+  newRun(seed: number, setting: SettingId) {
+    this.run = createRun({ ...this.run, seed, setting })
+    // create() builds from the newest run, however many were asked for until then
+    if (!this.level) return
+    this.isStale = true
+    this.controls.isOn = false
   }
 
   setClass(cls: HeroClass) {
     this.run = createRun({ ...this.run, cls })
-    this.heroView?.changeClass()
+    // The old level's picture stands still, and create() dresses the new hero
+    if (!this.isStale) this.heroView?.changeClass()
+  }
+
+  // Cut off in the middle, the loader would ask for its files twice; without a WebGL context Phaser builds no level
+  private get canRestart() {
+    const { contextLost } = this.renderer as Renderer.WebGL.WebGLRenderer
+    return !contextLost && !this.load.isLoading()
   }
 
   private readonly runOf = () => this.run
@@ -192,7 +212,7 @@ export class PlayScene extends Scene {
   private goOn(dt: number, steer: Point | null) {
     this.run.time += dt
     this.heroSystem.update(dt, steer)
-    // Until he starts, the crypt is a backdrop
+    // Until he starts, the level is a backdrop
     if (this.controls.isOn) this.fight.update(dt)
   }
 

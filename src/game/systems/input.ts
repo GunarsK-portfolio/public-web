@@ -77,7 +77,7 @@ export class Input {
     })
   }
 
-  // Nothing without a mouse on the crypt: an ability finds its own monster then
+  // Nothing without a mouse on the level: an ability finds its own monster then
   private aimUnderMouse(): Aim | undefined {
     if (!this.isMouseThere) return undefined
     return this.aimAt(this.hovered, this.scene.input.activePointer)
@@ -89,7 +89,7 @@ export class Input {
     return target instanceof Monster || target instanceof Drop ? target : centreOf(target)
   }
 
-  // A lifted finger, or a mouse on the page's own controls or never seen on the crypt, points at nothing
+  // A lifted finger, or a mouse on the page's own controls or never seen on the level, points at nothing
   private get isMouseThere() {
     const { activePointer, isOver } = this.scene.input
     return isOver && activePointer.moveTime > 0 && !activePointer.wasTouch
@@ -168,7 +168,7 @@ export class Input {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
-    // A key still held from the crypt must not press or scroll the panel it opened
+    // A key still held from the level must not press or scroll the panel it opened
     if (event.repeat && this.held.has(event.code)) return event.preventDefault()
     if (!GAME_KEYS.has(event.code) || event.ctrlKey || event.metaKey || event.altKey) return
     // A button and a link need only Space for themselves, a field and a dialog every key

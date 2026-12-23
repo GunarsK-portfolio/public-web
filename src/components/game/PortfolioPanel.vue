@@ -68,7 +68,7 @@ import { SUBJECTS } from '../../game/world/names'
 import { focusRegion } from '../../utils/focus'
 import { NEW_TAB } from '../../utils/newTab'
 
-// What an object of the crypt holds of the portfolio
+// What an object of the level holds of the portfolio
 const props = defineProps<{
   content: PanelId
   // Which featured project a chest holds

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { startRun } from '../__tests__/run'
-import { createRun, drink, lasts, limitsOf, REFILL } from './run'
+import { createRun, drink, lasts, limitsOf, REFILL, rollSetting } from './run'
 import type { LevelObject } from './world/level'
+import { SETTING_IDS, type SettingId } from './world/settings'
 
 const SHRINE: LevelObject = { kind: 'shrine', x: 1, y: 1 }
 const OTHER: LevelObject = { kind: 'shrine', x: 9, y: 9 }
@@ -21,6 +22,20 @@ describe('createRun', () => {
     expect(run).toMatchObject({ seed: 2, level: 1, experience: 0, time: 0, scrolls: 0 })
     expect(run.rests.size).toBe(0)
     expect(lasts(run, 'shield')).toBe(false)
+  })
+})
+
+describe('rollSetting', () => {
+  it('rolls every place in time, and never one twice running', () => {
+    const rolled: SettingId[] = []
+    for (let i = 0; i < 500; i++) rolled.push(rollSetting(rolled.at(-1)))
+    expect(rolled.filter((id, i) => id === rolled[i - 1])).toEqual([])
+    expect(new Set(rolled)).toEqual(new Set(SETTING_IDS))
+  })
+
+  it('may roll any of them on a first visit', () => {
+    const rolled = Array.from({ length: 500 }, () => rollSetting())
+    expect(new Set(rolled)).toEqual(new Set(SETTING_IDS))
   })
 })
 

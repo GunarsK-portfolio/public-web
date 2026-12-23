@@ -15,6 +15,7 @@
       <TitleCard
         v-if="!isStarted"
         v-model:cls="cls"
+        v-model:setting="place"
         :progress="progress"
         :ready="isReady"
         :failed="hasFailed"
@@ -68,10 +69,10 @@ import { featuredOf, usePortfolioContent } from '../composables/usePortfolioCont
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { useToast } from '../composables/useToast'
 import { isHeroClass } from '../game/rules/classes'
-import { randomSeed } from '../game/run'
+import { randomSeed, rollSetting } from '../game/run'
 import type { GameHandle, GameStats, MapView, Target, Titled, Vitals } from '../game/types'
 import { MOST_CHESTS, type PanelId } from '../game/world/level'
-import { isSettingId } from '../game/world/settings'
+import { isSettingId, type SettingId } from '../game/world/settings'
 import { SITE } from '../site'
 import { focusMain, returnFocus } from '../utils/focus'
 import { reloadForMissingChunk } from '../utils/missingChunk'
@@ -84,11 +85,16 @@ const toast = useToast()
 // All of it, so a panel opens at once
 const { projects } = usePortfolioContent()
 
-// ?seed= makes a test run, which may name its class and its place too
+// ?seed= makes a test run, which may name its class and its place too, and never rolls one
 const { query } = useRoute()
 const isTest = 'seed' in query
 const cls = ref(isTest && isHeroClass(query.class) ? query.class : save.value.cls)
-const setting = isTest && isSettingId(query.setting) ? query.setting : 'crypt'
+
+// The level in front of him, in another place than on his last visit
+const asked = isSettingId(query.setting) ? query.setting : 'crypt'
+let seed = query.seed ? Number(query.seed) : randomSeed()
+const setting = ref(isTest ? asked : rollSetting(save.value.setting))
+if (!isTest) updateSave({ setting: setting.value })
 
 const stage = useTemplateRef('stage')
 const progress = ref(0)
@@ -116,7 +122,7 @@ const destroy = () => {
 
 const fail = (error: unknown) => {
   console.error(error)
-  // The class picker and "Enter" go away, and the focus may be in them
+  // The pickers and "Enter" go away, and the focus may be in them
   const focused = document.activeElement as HTMLElement | null
   hasFailed.value = true
   destroy()
@@ -152,8 +158,8 @@ const load = async () => {
   if (!engine || !stage.value) return
   game = engine.createGame(stage.value, {
     cls: cls.value,
-    setting,
-    seed: query.seed ? Number(query.seed) : randomSeed(),
+    setting: setting.value,
+    seed,
     projects: chests,
     reducedMotion: prefersReducedMotion(),
     sound: save.value.sound,
@@ -186,18 +192,27 @@ const rise = () => {
   game?.rise()
 }
 
-// Back to the title card, in front of another crypt
+// Another level; a game still on its way takes the newest
+const goTo = (newSeed: number, newSetting: SettingId) => {
+  if (newSetting !== setting.value) updateSave({ setting: newSetting })
+  seed = newSeed
+  setting.value = newSetting
+  isReady.value = false
+  game?.newRun(seed, newSetting)
+}
+const place = computed({ get: () => setting.value, set: (picked) => goTo(seed, picked) })
+
+// Back to the title card, in front of another level
 const newRun = () => {
   isMenuOpen.value = false
   isDead.value = false
   panel.value = undefined
   isStarted.value = false
-  isReady.value = false
   // The new level tells of an object, and its first room, only once there is one
   target.value = undefined
   banner.value = undefined
   toast.clearPassing()
-  game?.newRun(randomSeed())
+  goTo(randomSeed(), isTest ? setting.value : rollSetting(setting.value))
   // The dialog may have handed it back to the HUD, which goes away
   void nextTick(() => focusMain())
 }

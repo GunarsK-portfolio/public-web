@@ -16,7 +16,7 @@ task test:coverage
 
 ## Test Files
 
-54 test files, 587 tests. Every path is under `src/` except the last.
+54 test files, 596 tests. Every path is under `src/` except the last.
 
 | File                                        | Tests | Covers                                                         |
 | ------------------------------------------- | ----- | -------------------------------------------------------------- |
@@ -33,13 +33,13 @@ task test:coverage
 | `components/shared/AppToasts.test.ts`       | 2     | focus return when a toast goes                                 |
 | `components/shared/AppTooltip.test.ts`      | 11    | description, focus and Esc, window edges, pointer, tap         |
 | `components/shared/BackToTop.test.ts`       | 6     | visibility, scrolling, focus, reduced motion, cleanup          |
-| `components/shared/ChoiceGroup.test.ts`     | 2     | names, one set of radios                                       |
+| `components/shared/ChoiceGroup.test.ts`     | 3     | names, one set of radios                                       |
 | `components/shared/LoadState.test.ts`       | 1     | focus kept in place on Try again                               |
 | `components/shared/MarkdownContent.test.ts` | 6     | sanitising, keyboard scrolling, diagrams per theme             |
 | `components/shared/PhotoGallery.test.ts`    | 3     | thumbnails, captions, dialog                                   |
 | `composables/useApiData.test.ts`            | 13    | retries, joined loads, 404 and 403 pages, failures in place    |
 | `composables/useForm.test.ts`               | 5     | errors on submit, focus, sending, clearing                     |
-| `composables/useGameSave.test.ts`           | 10    | stored class, sound and plain version, other tabs, broken data |
+| `composables/useGameSave.test.ts`           | 11    | what is stored, other tabs, broken data, nothing stored        |
 | `composables/usePortfolioContent.test.ts`   | 3     | one fetch per part, refetch after a failure, 403               |
 | `composables/useTheme.test.ts`              | 15    | stored choice, system theme, toggle, `public/theme.js`         |
 | `composables/useToast.test.ts`              | 5     | repeated texts, timeout, one passing text, errors kept         |
@@ -60,7 +60,7 @@ task test:coverage
 | `game/rules/pace.test.ts`                   | 13    | pictures a second, moving and still                            |
 | `game/rules/report.test.ts`                 | 22    | what the HUD is told, and when                                 |
 | `game/rules/steering.test.ts`               | 11    | monsters find the way and never walk on the spot               |
-| `game/run.test.ts`                          | 5     | a new run, coffee shrines                                      |
+| `game/run.test.ts`                          | 7     | a new run, rolling a place, coffee shrines                     |
 | `game/sfx.test.ts`                          | 5     | sound unlocked by a press, off, asleep, missing                |
 | `game/world/generate.test.ts`               | 113   | six places, 150 seeds: all in reach, lights, monsters          |
 | `game/world/grid.test.ts`                   | 9     | paths, bodies, the seal, sight                                 |
@@ -71,7 +71,7 @@ task test:coverage
 | `utils/missingChunk.test.ts`                | 3     | one reload per missing file, none without a connection         |
 | `utils/validation.test.ts`                  | 5     | required, email, minLength, maxLength, emoji length            |
 | `views/Contact.test.ts`                     | 2     | field errors, sending with the honeypot empty                  |
-| `views/Play.test.ts`                        | 25    | title card, start, menu, panels, death, new run, failures      |
+| `views/Play.test.ts`                        | 30    | title card, start, menu, panels, death, new run, failures      |
 | `views/Resume.test.ts`                      | 3     | shown once loaded, PDF button, links and fields, order         |
 | `scripts/sitemap.test.ts`                   | 2     | valid XML, fixed pages always, API pages with their dates      |
 

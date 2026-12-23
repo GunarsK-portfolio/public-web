@@ -130,9 +130,9 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
       game.canvas.focus()
     },
     rise: () => scene.rise(),
-    newRun: (seed) => {
+    newRun: (seed, setting) => {
       game.canvas.removeAttribute('tabindex')
-      scene.newRun(seed)
+      scene.newRun(seed, setting)
     },
     destroy: () => {
       sfx.destroy()

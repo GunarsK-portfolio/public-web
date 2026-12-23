@@ -17,6 +17,14 @@ describe('ChoiceGroup', () => {
     ])
   })
 
+  it('has choices of a name alone', () => {
+    const plain = [{ value: 'tea', name: 'Tea' }]
+    const wrapper = mount(ChoiceGroup, {
+      props: { label: 'Drink', options: plain, modelValue: 'tea' },
+    })
+    expect(wrapper.findAll('label span').map((span) => span.text())).toEqual(['Tea'])
+  })
+
   it('is one set of radios, so the browser moves the choice with the arrow keys', async () => {
     const wrapper = mount(ChoiceGroup, { props: { label: 'Drink', options, modelValue: 'tea' } })
     const radios = wrapper.findAll<HTMLInputElement>('input[type="radio"]')

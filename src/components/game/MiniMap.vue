@@ -59,7 +59,7 @@ watch(() => props.map, draw, { flush: 'post' })
   aspect-ratio: calc(1 / v-bind(FLATNESS));
 }
 
-/* Turned and flattened like the crypt's floor */
+/* Turned and flattened like the level's floor */
 .mini-map__picture {
   position: absolute;
   top: 50%;

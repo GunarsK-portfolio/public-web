@@ -44,7 +44,8 @@
   --space-7: 3rem;
   --content-width: 75rem;
   --card-width: 20rem;
-  --choice-width: 14rem;
+  --choice-width: 10rem;
+  --small-choice-width: 6.5rem;
   --choices-width: 57rem;
   --dialog-width: 45rem;
   --dialog-height: 86dvh;
@@ -61,9 +62,10 @@
   --readout-width: 14rem;
   --map-width: 14.5rem;
   --text-width: 68ch;
-  /* Side padding of the page and of a frame's content; app.css narrows both on a phone */
+  /* Side padding of the page and of a frame's content, and the title card's open middle; app.css narrows all on a phone */
   --gutter: var(--space-5);
   --frame-pad: var(--space-6);
+  --title-gap: 21dvh;
 
   /* Shapes: controls (buttons, fields, tags) and frames (panels, cards, dialogs) */
   --radius: 3px;

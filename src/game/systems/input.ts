@@ -1,11 +1,10 @@
 import { Input as PhaserInput, type Scene } from 'phaser'
 import { ABILITY_KEYS, DRINK, STEER, USE } from '../controls'
-import { centreOf, toWorld, type Point } from '../iso'
+import { toWorld, type Point } from '../iso'
 import type { Aim } from '../rules/fight'
-import { Drop } from '../rules/loot'
 import { Monster } from '../rules/monster'
 import type { Orders } from '../rules/orders'
-import type { Pointable } from '../rules/report'
+import { placeOf, type Pointable } from '../rules/report'
 import type { Hover } from './hover'
 
 const GAME_KEYS = new Set([
@@ -77,7 +76,7 @@ export class Input {
     })
   }
 
-  // Nothing without a mouse on the crypt: an ability finds its own monster then
+  // Nothing without a mouse on the level: an ability finds its own monster then
   private aimUnderMouse(): Aim | undefined {
     if (!this.isMouseThere) return undefined
     return this.aimAt(this.hovered, this.scene.input.activePointer)
@@ -85,11 +84,10 @@ export class Input {
 
   // What stands under the pointer is aimed at where it stands, not at the floor its picture hides
   private aimAt(target: Pointable | undefined, pointer: PhaserInput.Pointer): Aim {
-    if (!target) return this.floorAt(pointer)
-    return target instanceof Monster || target instanceof Drop ? target : centreOf(target)
+    return target ? placeOf(target) : this.floorAt(pointer)
   }
 
-  // A lifted finger, or a mouse on the page's own controls or never seen on the crypt, points at nothing
+  // A lifted finger, or a mouse on the page's own controls or never seen on the level, points at nothing
   private get isMouseThere() {
     const { activePointer, isOver } = this.scene.input
     return isOver && activePointer.moveTime > 0 && !activePointer.wasTouch
@@ -144,7 +142,6 @@ export class Input {
     if (isRight) return this.orders.repeat(aim)
     this.letGoOfPointer()
     if (pointer.event.shiftKey) return this.orders.actWith(0, aim, true)
-    if (target instanceof Drop) return this.orders.goPick(target)
     if (target && !(target instanceof Monster)) return this.orders.goUse(target)
     this.pointer = pointer
     if (target) {
@@ -168,7 +165,7 @@ export class Input {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
-    // A key still held from the crypt must not press or scroll the panel it opened
+    // A key still held from the level must not press or scroll the panel it opened
     if (event.repeat && this.held.has(event.code)) return event.preventDefault()
     if (!GAME_KEYS.has(event.code) || event.ctrlKey || event.metaKey || event.altKey) return
     // A button and a link need only Space for themselves, a field and a dialog every key

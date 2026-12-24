@@ -185,15 +185,15 @@ export const ABILITIES: Record<AbilityId, AbilityRules> = {
 }
 
 // In the order of their keys
-export const abilitiesOf = (cls: HeroClass): AbilityId[] =>
-  (Object.keys(ABILITIES) as AbilityId[])
-    .filter((id) => ABILITIES[id].cls === cls)
-    .sort((a, b) => ABILITIES[a].level - ABILITIES[b].level)
+export const abilitiesOf = (cls: HeroClass) =>
+  (Object.keys(ABILITIES) as AbilityId[]).filter((id) => ABILITIES[id].cls === cls)
+
+type Purse = Pick<Run, 'level' | 'resource' | 'scrolls'>
 
 // What keeps an ability from him, if anything
 export function barTo(
   id: AbilityId,
-  { level, resource, scrolls }: Pick<Run, 'level' | 'resource' | 'scrolls'>
+  { level, resource, scrolls }: Purse
 ): 'level' | 'cost' | undefined {
   const rules = ABILITIES[id]
   if (rules.hasScroll && scrolls > 0) return undefined
@@ -202,5 +202,5 @@ export function barTo(
 }
 
 // Whether a scroll pays for it now
-export const takesScroll = (id: AbilityId, run: Pick<Run, 'level' | 'resource' | 'scrolls'>) =>
+export const takesScroll = (id: AbilityId, run: Purse) =>
   !barTo(id, run) && barTo(id, { ...run, scrolls: 0 }) !== undefined

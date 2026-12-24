@@ -1,4 +1,4 @@
-import { along, cellsAround, distance, towards, type Point } from '../iso'
+import { along, cellsAround, distance, nearest, towards, type Point } from '../iso'
 import { cellIndexAt, indexAt, isInside, isOpen, type Level, type Size } from './level'
 
 // Whether a cell can be walked on
@@ -39,20 +39,21 @@ const AROUND = cellsAround({ x: 0, y: 0 }, 1).filter(({ x, y }) => x || y)
 
 // The cells a step away, with no corner cut
 export const stepsFrom = (walk: Walk, { x, y }: Point): Point[] =>
-  AROUND.map((step) => ({ x: x + step.x, y: y + step.y })).filter(
-    (to) => walk(to.x, to.y) && (to.x === x || to.y === y || (walk(to.x, y) && walk(x, to.y)))
-  )
+  AROUND.filter(
+    ({ x: dx, y: dy }) =>
+      walk(x + dx, y + dy) && (!dx || !dy || (walk(x + dx, y) && walk(x, y + dy)))
+  ).map((step) => ({ x: x + step.x, y: y + step.y }))
 
 // Where no way leads
 export const FAR = 0xffff
 
 // How many steps each cell is from the goal, up to the most asked for
 export function flowTo(
-  size: Pick<Level, 'width'>,
+  size: Size,
   walk: Walk,
   goal: Point,
-  steps: Uint16Array,
-  most: number
+  steps: Uint16Array = new Uint16Array(size.width * size.height),
+  most = Infinity
 ) {
   steps.fill(FAR)
   steps[indexAt(size, goal.x, goal.y)] = 0
@@ -60,7 +61,7 @@ export function flowTo(
   // What is added on the way is walked too, the nearest first
   for (const cell of queue) {
     const next = (steps[indexAt(size, cell.x, cell.y)] ?? 0) + 1
-    if (next > most) return
+    if (next > most) break
     for (const other of stepsFrom(walk, cell)) {
       const index = indexAt(size, other.x, other.y)
       if (steps[index] !== FAR) continue
@@ -68,9 +69,8 @@ export function flowTo(
       queue.push(other)
     }
   }
+  return steps
 }
-
-const DIAGONAL = Math.SQRT2
 
 // A* in eight directions that never cuts a corner; the cells to walk, without the first
 export function findPath(walk: Walk, from: Point, to: Point): Point[] | null {
@@ -83,17 +83,17 @@ export function findPath(walk: Walk, from: Point, to: Point): Point[] | null {
   const guess = ({ x, y }: Point) => {
     const dx = Math.abs(x - to.x)
     const dy = Math.abs(y - to.y)
-    return Math.max(dx, dy) + (DIAGONAL - 1) * Math.min(dx, dy)
+    return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy)
   }
-  const key = ({ x, y }: Point) => `${x},${y}`
+  // By number, on a map of any width
+  const key = ({ x, y }: Point) => (y << 16) | x
   const start: Node = { ...from, cost: 0, guess: guess(from) }
   const open = new Map([[key(start), start]])
-  const done = new Set<string>()
+  const done = new Set<number>()
 
-  while (open.size) {
-    const node = [...open.values()].reduce((best, other) =>
-      other.cost + other.guess < best.cost + best.guess ? other : best
-    )
+  for (;;) {
+    const node = nearest(open.values(), (other) => other.cost + other.guess)
+    if (!node) return null
     if (node.x === to.x && node.y === to.y) {
       const path: Point[] = []
       for (let step = node; step.parent; step = step.parent) path.unshift({ x: step.x, y: step.y })
@@ -104,12 +104,11 @@ export function findPath(walk: Walk, from: Point, to: Point): Point[] | null {
     for (const cell of stepsFrom(walk, node)) {
       const id = key(cell)
       if (done.has(id)) continue
-      const cost = node.cost + (cell.x !== node.x && cell.y !== node.y ? DIAGONAL : 1)
+      const cost = node.cost + (cell.x !== node.x && cell.y !== node.y ? Math.SQRT2 : 1)
       if (cost < (open.get(id)?.cost ?? Infinity))
         open.set(id, { ...cell, cost, guess: guess(cell), parent: node })
     }
   }
-  return null
 }
 
 // How (column, row) of the first octant turns into a step on the map, for all eight

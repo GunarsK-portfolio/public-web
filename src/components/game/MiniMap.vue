@@ -29,19 +29,14 @@ const draw = () => {
   if (!canvas.value) return
   const pen = penFor(canvas.value)
   const { width, height, cells, hero, marks, foes } = props.map
-  const mark = ({ x, y }: Point, colour: string, size = 3) => {
+  const mark = ({ x, y }: Point, colour: string, size = 3, from = -1) => {
     pen.fillStyle = colour
-    pen.fillRect(Math.floor(x * CELL) - 1, Math.floor(y * CELL) - 1, size, size)
+    pen.fillRect(Math.floor(x * CELL) + from, Math.floor(y * CELL) + from, size, size)
   }
   pen.clearRect(0, 0, width * CELL, height * CELL)
   // Its dark edge: a CSS shadow would be made anew for every picture of the game
   cells.forEach((cell, i) => cell && mark(pointAt(props.map, i), VOID, CELL + 2))
-  cells.forEach((cell, i) => {
-    if (!cell) return
-    pen.fillStyle = MAP[cell]
-    const { x, y } = pointAt(props.map, i)
-    pen.fillRect(x * CELL, y * CELL, CELL, CELL)
-  })
+  cells.forEach((cell, i) => cell && mark(pointAt(props.map, i), MAP[cell], CELL, 0))
   for (const foe of foes) mark(foe, MAP.foe)
   for (const { isRead, ...at } of marks) mark(at, isRead ? MAP.read : MAP.unread)
   mark(hero, MAP.hero)
@@ -54,17 +49,15 @@ watch(() => props.map, draw, { flush: 'post' })
 
 <style scoped>
 .mini-map {
-  position: relative;
   width: var(--map-width);
   aspect-ratio: calc(1 / v-bind(FLATNESS));
 }
 
-/* Turned and flattened like the crypt's floor */
+/* Turned and flattened like the level's floor */
 .mini-map__picture {
   position: absolute;
   top: 50%;
   left: 50%;
-  image-rendering: pixelated;
   opacity: 0.8;
   transform: translate(-50%, -50%) scaleY(v-bind(FLATNESS)) rotate(45deg);
 }

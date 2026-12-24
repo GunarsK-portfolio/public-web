@@ -9,7 +9,13 @@
     <div class="title-card__part">
       <p v-if="failed" role="alert">This browser could not start the game.</p>
       <template v-else>
-        <ChoiceGroup v-model="cls" label="Class" :options="classes" class="title-card__classes" />
+        <ChoiceGroup v-model="cls" label="Class" :options="classes" class="title-card__choices" />
+        <ChoiceGroup
+          v-model="setting"
+          label="Place"
+          :options="places"
+          class="title-card__choices title-card__places"
+        />
         <AppButton variant="main" :loading="!ready" @click="emit('enter')">
           {{ enterText }}
         </AppButton>
@@ -37,6 +43,7 @@ import SiteLinks from '../shared/SiteLinks.vue'
 import { ABILITY_KEYS, DRINK, USE } from '../../game/controls'
 import { CLASSES, HERO_CLASSES } from '../../game/rules/classes'
 import type { HeroClass } from '../../game/types'
+import { SETTING_IDS, SETTINGS, type SettingId } from '../../game/world/settings'
 import { SITE } from '../../site'
 
 const props = defineProps<{
@@ -47,6 +54,7 @@ const props = defineProps<{
 }>()
 
 const cls = defineModel<HeroClass>('cls', { required: true })
+const setting = defineModel<SettingId>('setting', { required: true })
 
 const emit = defineEmits<{ enter: [] }>()
 
@@ -62,11 +70,13 @@ const classes = HERO_CLASSES.map((value) => {
   const { name, blurb } = CLASSES[value]
   return { value, name, text: blurb }
 })
+const places = SETTING_IDS.map((value) => ({ value, name: SETTINGS[value].name }))
 
-// The engine comes first and tells no progress
+// The engine comes first and tells no progress, nor does another level once all is loaded
 const enterText = computed(() => {
-  if (props.ready) return 'Enter'
-  return props.progress ? `Loading ${Math.round(props.progress * 100)}%` : 'Loading'
+  const { ready, progress } = props
+  if (ready) return 'Enter'
+  return progress && progress < 1 ? `Loading ${Math.round(progress * 100)}%` : 'Loading'
 })
 </script>
 
@@ -76,7 +86,7 @@ const enterText = computed(() => {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 21dvh;
+  gap: var(--title-gap);
   min-height: 100dvh;
   padding: 0 var(--gutter) var(--space-4);
   background: radial-gradient(
@@ -113,8 +123,12 @@ const enterText = computed(() => {
   color: var(--accent);
 }
 
-.title-card__classes {
+.title-card__choices {
   width: min(100%, var(--choices-width));
+}
+
+.title-card__places {
+  --choice-width: var(--small-choice-width);
 }
 
 .title-card__keys {

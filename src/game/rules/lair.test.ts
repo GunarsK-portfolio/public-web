@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { found } from '../../__tests__/found'
 import { HALL, HERO, playFor, put, show, startFight } from '../../__tests__/fight'
+import { centreOf, distance } from '../iso'
 import type { Run } from '../run'
-import type { LevelObject } from '../world/level'
+import { isOpen, type LevelObject } from '../world/level'
 import type { Fight } from './fight'
 import type { Hero } from './hero'
 import type { Monster } from './monster'
@@ -11,18 +13,18 @@ let hero: Hero
 let fight: Fight
 let inSight: Uint8Array
 let keeper: Monster
-let seal: LevelObject
+let seals: LevelObject[]
 let hoard: LevelObject
 
 function start(rows = HALL) {
-  seal = { kind: 'seal', x: 0, y: 6 }
+  seals = [6, 7].map((y) => ({ kind: 'seal', x: 0, y }))
   hoard = { kind: 'chestOpen', x: 19, y: 1, content: 'contact', hidden: true }
   const monsters = [{ ...put('monolith', 15, 6), isFinal: true }]
   ;({ run, hero, fight, inSight } = startFight('fighter', monsters, {
     rows,
-    objects: [seal, hoard],
+    objects: [...seals, hoard],
   }))
-  keeper = fight.monsters[0] as Monster
+  keeper = found(fight.monsters[0], 'keeper')
 }
 
 const play = (seconds: number) => playFor(seconds, { run, fight }, (dt) => hero.update(dt, null))
@@ -48,15 +50,17 @@ describe('the seal', () => {
 
   it('breaks a moment after level 4', () => {
     fight.lair.isReady = true
+    const remake = vi.spyOn(fight.ways, 'remake')
     play(5)
     run.level = 4
     play(2.5)
     expect(run.isSealOpen).toBe(false)
     play(0.2)
     expect(run.isSealOpen).toBe(true)
-    expect(seal.hidden).toBe(true)
+    expect(seals.every(({ hidden }) => hidden)).toBe(true)
     expect(show.play).toHaveBeenCalledWith('door')
     expect(show.change).toHaveBeenCalledTimes(1)
+    expect(remake).toHaveBeenCalledTimes(1)
   })
 
   it('waits for the pictures of what is behind it', () => {
@@ -87,6 +91,28 @@ describe('the keeper of the lair', () => {
     expect(show.play).toHaveBeenCalledWith('roar')
   })
 
+  it('keeps its readout within twelve cells though he does not see it', () => {
+    keeper.daze(1000)
+    inSight.fill(0)
+    for (const [away, target] of [
+      [11.9, keeper],
+      [12.1, undefined],
+    ] as const) {
+      hero.moveTo({ x: keeper.x - away, y: keeper.y })
+      expect(fight.keeper).toBe(target)
+    }
+  })
+
+  it('is dazed for less than a second', () => {
+    hero.moveTo({ x: keeper.x - 1.2, y: keeper.y })
+    keeper.daze(1000)
+    fight.use('shove', keeper)
+    play(0.4)
+    expect(keeper.state).toBe('stunned')
+    play(0.8)
+    expect(keeper.state).not.toBe('stunned')
+  })
+
   it('calls for help past half its health, once', () => {
     strike(200)
     expect(kinds()).toEqual(['monolith'])
@@ -103,11 +129,11 @@ describe('the keeper of the lair', () => {
       hero.moveTo({ x: 13.5, y: 6.5 })
       for (let step = 0; step < 100 && keeper.state !== 'attacking'; step++) play(0.05)
       expect(keeper.state).toBe('attacking')
-      return keeper.isSecondArm
+      return keeper.swing
     }
     // He is to its west: its right hand is to the north
-    expect(swingBeside(5)).toBe(true)
-    expect(swingBeside(7)).toBe(false)
+    expect(swingBeside(5)).toBe('attack2')
+    expect(swingBeside(7)).toBe('attack')
   })
 
   it('breaks into three once it lies, and leaves the hoard though he dies right then', () => {
@@ -125,6 +151,34 @@ describe('the keeper of the lair', () => {
     play(0.1)
     expect(hoard.hidden).toBe(false)
     expect(show.play).toHaveBeenCalledWith('win')
+  })
+
+  it('leaves the hoard once nobody stands in its place, which closes then', () => {
+    strike(1)
+    hero.moveTo({ x: 18.8, y: 1.5 })
+    play(5)
+    expect(hoard.hidden).toBe(true)
+    const golem = found(fight.monsters[1], 'golem')
+    golem.daze(1000)
+    // Only its side reaches into the cell
+    Object.assign(golem, { x: hoard.x - 0.1, y: hoard.y + 0.5 })
+    hero.moveTo({ x: 18.5, y: 1.5 })
+    play(0.1)
+    expect(hoard.hidden).toBe(true)
+    golem.enter('dead')
+    show.change.mockClear()
+    const remake = vi.spyOn(fight.ways, 'remake')
+    play(0.1)
+    expect(hoard.hidden).toBe(false)
+    expect(isOpen(fight.level, hoard.x, hoard.y)).toBe(false)
+    expect(show.change).toHaveBeenCalledTimes(1)
+    expect(remake).toHaveBeenCalledTimes(1)
+  })
+
+  it('has nothing fall where the hoard will stand', () => {
+    const there = centreOf(hoard)
+    for (const x of [there.x, hoard.x - 0.1]) fight.loot.drop(['potion'], { x, y: there.y }, there)
+    expect(fight.loot.drops.map((drop) => distance(drop, there))).toEqual([1, 1])
   })
 
   it('sleeps again after his death, with its wounds, until he is back', () => {

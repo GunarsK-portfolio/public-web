@@ -1,5 +1,5 @@
 import type { GameObjects, Scene } from 'phaser'
-import { numberIn, type SOFT } from '../art/effects'
+import { numberIn, type GlowArt } from '../art/effects'
 import { BLOOD, GOLD, LEAF, STEEL } from '../art/palette'
 import { DEPTHS, toScreen, type Point } from '../iso'
 import type { NumberKind } from '../rules/fight'
@@ -51,16 +51,9 @@ export class Effects {
     private readonly isStill: boolean
   ) {}
 
-  glow(
-    x: number,
-    y: number,
-    key: keyof typeof SOFT,
-    scale: number,
-    alpha: number,
-    flame?: GameObjects.Image
-  ) {
-    const image = addGlow(this.scene, x, y, key, scale, alpha)
-    this.glows.push({ image, scale, phase: Math.random() * 10, flame })
+  glow(x: number, y: number, art: GlowArt, flame?: GameObjects.Image) {
+    const image = addGlow(this.scene, art).setPosition(x, y)
+    this.glows.push({ image, scale: art.scale, phase: Math.random() * 10, flame })
     return image
   }
 
@@ -71,7 +64,7 @@ export class Effects {
       .setOrigin(0.5, 1)
       .setDepth(depth)
       .setScale(scale)
-    return [image, this.glow(x, y - 3, 'glow', 0.55 * scale, 0.5, image)]
+    return [image, this.glow(x, y - 3, { key: 'glow', scale: 0.55 * scale, alpha: 0.5 }, image)]
   }
 
   // The light's own flicker, as a share of its power

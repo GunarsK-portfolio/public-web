@@ -7,7 +7,7 @@
           <AppButton
             :label="button.label"
             :aria-describedby="describedby"
-            :aria-disabled="button.isOff || undefined"
+            :aria-disabled="button.isDim || Boolean(button.rest) || undefined"
             class="ability-bar__button"
             :class="{
               'ability-bar__button--dim': button.isDim,
@@ -80,7 +80,6 @@ interface Button {
   isSpent: boolean
   // More than a rest keeps it from him
   isDim: boolean
-  isOff: boolean
 }
 
 const buttons = computed((): Button[] => {
@@ -107,11 +106,9 @@ const buttons = computed((): Button[] => {
       isSecond: id === vitals.second,
       isSpent: bar === 'cost',
       isDim: Boolean(bar),
-      isOff: Boolean(bar ?? rest),
     }
   })
   const { name, text } = LOOT.potion
-  const isNoUse = !canDrink(vitals, vitals.maxHealth)
   const potion: Button = {
     id: 'potion',
     name,
@@ -120,8 +117,7 @@ const buttons = computed((): Button[] => {
     lines: [text],
     figure: vitals.potions,
     isSpent: !vitals.potions,
-    isDim: isNoUse,
-    isOff: isNoUse,
+    isDim: !canDrink(vitals, vitals.maxHealth),
   }
   return [...abilities, potion]
 })
@@ -159,7 +155,6 @@ const onClick = ({ detail, pointerType }: PointerEvent, id: ActionId) => {
 .ability-bar__icon {
   width: v-bind(ICON);
   height: v-bind(ICON);
-  image-rendering: pixelated;
   /* A long press is on the button, not on an image to save */
   pointer-events: none;
 }
@@ -216,7 +211,7 @@ const onClick = ({ detail, pointerType }: PointerEvent, id: ActionId) => {
   position: absolute;
   inset: 0;
   background: conic-gradient(var(--backdrop) var(--left), transparent 0);
-  animation: ability-rest linear forwards;
+  animation: ability-rest steps(16) forwards;
 }
 
 @property --left {

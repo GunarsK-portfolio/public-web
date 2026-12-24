@@ -3,12 +3,11 @@ import { mount } from '@vue/test-utils'
 import { after, useFakeClock } from '../../__tests__/clock'
 import TitleBanner from './TitleBanner.vue'
 
-const DESCENT = { title: 'The descent', about: 'Who I am' }
 const LIBRARY = { title: 'The library', about: 'About me' }
 
 const render = () =>
   mount(TitleBanner, {
-    props: { banner: DESCENT, paused: false },
+    props: { banner: { title: 'The descent', about: 'Who I am' }, paused: false },
     global: { stubs: { Transition: true } },
   })
 

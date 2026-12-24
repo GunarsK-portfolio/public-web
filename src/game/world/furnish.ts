@@ -2,7 +2,6 @@ import { cellsAround, distance, nearest, type Point } from '../iso'
 import { FAR, flowTo } from './grid'
 import {
   cellIndexAt,
-  cellsOf,
   FLAT,
   indexAt,
   isLand,
@@ -11,6 +10,7 @@ import {
   isOpenIn,
   isTall,
   MOST_CHESTS,
+  openCellsOf,
   pointAt,
   WATER,
   type Carved,
@@ -72,8 +72,7 @@ export function furnish(
 
   const isDry = ({ x, y }: Point) => isLand(level, x, y)
   const isEmpty = ({ x, y }: Point) => !taken.has(indexAt(level, x, y))
-  const emptyCells = (room: Room) =>
-    cellsOf(room).filter((cell) => isOpenIn(level, room, cell.x, cell.y) && isEmpty(cell))
+  const emptyCells = (room: Room) => openCellsOf(level, room).filter(isEmpty)
   // A ragged room may have no floor at the place meant
   const emptyNear = (room: Room, place: Point) =>
     nearest(emptyCells(room), (cell) => distance(cell, place)) ?? place
@@ -260,10 +259,8 @@ export function furnish(
 
 // Every cell the hero could walk to from the entrance, the seal taken as open
 export function reachable(level: Carved): Uint8Array {
-  const { width, height, entrance } = level
-  const steps = new Uint16Array(width * height)
-  const from = { x: entrance.cx, y: entrance.cy }
-  flowTo(level, (x, y) => isOpen(level, x, y), from, steps, Infinity)
+  const { cx, cy } = level.entrance
+  const steps = flowTo(level, (x, y) => isOpen(level, x, y), { x: cx, y: cy })
   return Uint8Array.from(steps, (far) => Number(far !== FAR))
 }
 
@@ -280,6 +277,8 @@ function clearPockets(level: Carved, objects: LevelObject[]): LevelObject[] {
       seen.forEach((yes, cell) => {
         if (!yes) level.blocked[cell] = 1
       })
+      // Open until the hoard is there, though no way to a pocket it would close
+      for (const object of kept) if (object.hidden) level.blocked[cellIndexAt(level, object)] = 0
       return kept
     }
     for (const object of cleared) level.blocked[cellIndexAt(level, object)] = 0

@@ -1,8 +1,8 @@
 <template>
-  <AppTooltip :text="`${NAME} ${figure}`" tap="brief" class="experience-bar">
+  <AppTooltip :text="`Experience ${figure}`" tap="brief" class="experience-bar">
     <span class="heading experience-bar__level">Level {{ level }}</span>
     <MeterBar
-      :name="NAME"
+      name="Experience"
       tabindex="0"
       :min="span.levelEnd === undefined ? 0 : span.levelStart"
       :value="experience"
@@ -21,8 +21,6 @@ import { figureOf } from '../../utils/meter'
 
 const props = defineProps<{ level: number; experience: number }>()
 
-const NAME = 'Experience'
-
 const span = computed(() => spanOf(props.level))
 const figure = computed(() => figureOf(props.experience, span.value.levelEnd))
 </script>
@@ -34,6 +32,5 @@ const figure = computed(() => figureOf(props.experience, span.value.levelEnd))
 
 .experience-bar__level {
   font-size: var(--text-md);
-  text-shadow: var(--shadow-text);
 }
 </style>

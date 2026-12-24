@@ -45,7 +45,6 @@ describe('MarkdownContent', () => {
     expect(initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }))
     expect(diagram.hasAttribute('data-processed')).toBe(false)
     expect(diagram.textContent).toBe(source)
-    wrapper.unmount()
   })
 
   it.each([
@@ -70,7 +69,6 @@ describe('MarkdownContent', () => {
     if (leaves) wrapper.unmount()
     await vi.waitFor(() => expect(log).toHaveBeenCalled())
     expect(reloadForMissingChunk).toHaveBeenCalledTimes(reloads)
-    if (!leaves) wrapper.unmount()
     parent.remove()
   })
 })

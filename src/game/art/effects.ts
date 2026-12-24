@@ -1,4 +1,4 @@
-import { BLOOD, BONE, FIRE, FROST, INK, STEEL, WOOD } from './palette'
+import { AIDS, BLOOD, BONE, FIRE, FROST, INK, STEEL, WOOD } from './palette'
 import { penOn, Px } from './px'
 
 type Stop = [offset: number, colour: string]
@@ -68,7 +68,7 @@ export const SHAPES = {
     new Px(SPECK, SPECK).dots(0, 0, Array<string>(SPECK).fill('#'.repeat(SPECK)), STEEL[3]).canvas,
   // Around the hero's feet while Shield or Action Surge lasts
   ring: () =>
-    new Px(40, 22).ellipse(20, 11, 19, 10, FROST[2], 0.9).ellipse(20, 11, 15, 7, FROST[3], 0.88)
+    new Px(40, 22).ellipse(20, 11, 19, 10, AIDS.shield, 0.9).ellipse(20, 11, 15, 7, FROST[3], 0.88)
       .canvas,
 }
 
@@ -104,22 +104,19 @@ function soft(width: number, height: number, stops: Stop[]) {
   return pen.canvas
 }
 
-// A round glow, from its middle to its edge
-const halo = (core: string, rim: string, edge: string) => () =>
-  soft(64, 64, [
-    [0, core],
-    [0.4, rim],
-    [1, edge],
-  ])
+// A round glow, from its middle to its edge; so far out is its rim
+const halo =
+  (core: string, rim: string, edge: string, out = 0.4) =>
+  () =>
+    soft(64, 64, [
+      [0, core],
+      [out, rim],
+      [1, edge],
+    ])
 
 // Each soft picture by the key its texture gets
 export const SOFT = {
-  glow: () =>
-    soft(64, 64, [
-      [0, 'rgba(255,190,110,0.9)'],
-      [0.35, 'rgba(255,140,60,0.35)'],
-      [1, 'rgba(255,120,40,0)'],
-    ]),
+  glow: halo('rgba(255,190,110,0.9)', 'rgba(255,140,60,0.35)', 'rgba(255,120,40,0)', 0.35),
   glowBlue: halo('rgba(150,200,255,0.9)', 'rgba(90,150,255,0.3)', 'rgba(60,100,255,0)'),
   glowRed: halo('rgba(255,90,60,0.95)', 'rgba(220,40,30,0.35)', 'rgba(200,20,20,0)'),
   glowGold: halo('rgba(255,230,140,0.9)', 'rgba(240,190,70,0.3)', 'rgba(240,180,40,0)'),
@@ -135,6 +132,13 @@ export const SOFT = {
       [0.7, 'rgba(0,0,0,0.3)'],
       [1, 'rgba(0,0,0,0)'],
     ]),
+}
+
+// How a glow is drawn
+export interface GlowArt {
+  key: keyof typeof SOFT
+  scale: number
+  alpha: number
 }
 
 export type TextureKey = keyof typeof SHAPES | keyof typeof SOFT

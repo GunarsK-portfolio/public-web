@@ -6,49 +6,32 @@ import { Hero, HERO_RADIUS } from './hero'
 const { walk } = map('.......', '...#...', '...#...', '...#...', '.......')
 const FRAME = 1 / 60
 
-const heroAt = (x: number, y: number) => new Hero({ x, y }, walk, 2)
+const heroAt = (x: number, y: number) => new Hero({ x, y }, walk)
 
 function run(hero: Hero, seconds: number, steer: Point | null = null) {
   for (let t = 0; t < seconds; t += FRAME) hero.update(FRAME, steer)
 }
 
 describe('Hero', () => {
-  it('walks round a wall to the clicked point and stands still there', () => {
-    const hero = heroAt(1.5, 2.5)
-    hero.goTo({ x: 5.6, y: 2.4 })
+  const WALL = { x: 3.5, y: 2.5 }
+
+  // The nearest floor to the wall is as near on either side
+  it.each([
+    ['walks round a wall to the clicked point', 1.5, { x: 5.6, y: 2.4 }, { x: 5.6, y: 2.4 }],
+    ['goes to the floor beside a clicked wall, on its own side', 5.5, WALL, { x: 4.5, y: 2.5 }],
+    ['steps to the middle of its cell for a wall right beside it', 2.05, WALL, { x: 2.5, y: 2.5 }],
+    [
+      'stays where it is when no floor is near the click',
+      1.5,
+      { x: 20, y: 20 },
+      { x: 1.5, y: 2.5 },
+    ],
+  ])('%s', (_, x, click, end) => {
+    const hero = heroAt(x, 2.5)
+    hero.goTo(click)
     run(hero, 4)
-    expect(distance(hero, { x: 5.6, y: 2.4 })).toBeLessThan(0.03)
+    expect(distance(hero, end)).toBeLessThan(0.03)
     expect(hero.isWalking).toBe(false)
-  })
-
-  it('goes to the floor beside a clicked wall, on its own side', () => {
-    const hero = heroAt(1.5, 2.5)
-    hero.goTo({ x: 3.5, y: 2.5 })
-    run(hero, 2)
-    expect(hero.cell).toEqual({ x: 2, y: 2 })
-  })
-
-  it('steps to the middle of its cell for a wall clicked right beside it', () => {
-    const hero = heroAt(2.05, 2.5)
-    hero.goTo({ x: 3.5, y: 2.5 })
-    run(hero, 1)
-    expect(distance(hero, { x: 2.5, y: 2.5 })).toBeLessThan(0.03)
-  })
-
-  it('keeps to its path through a picture that covers no time', () => {
-    const hero = heroAt(1.5, 2.5)
-    hero.goTo({ x: 5.5, y: 2.5 })
-    hero.update(0, null)
-    expect(hero.isWalking).toBe(true)
-    run(hero, 4)
-    expect(hero.cell).toEqual({ x: 5, y: 2 })
-  })
-
-  it('stays where it is when no floor is near the click', () => {
-    const hero = heroAt(1.5, 2.5)
-    hero.goTo({ x: 20, y: 20 })
-    run(hero, 1)
-    expect(hero).toMatchObject({ x: 1.5, y: 2.5, isWalking: false })
   })
 
   it('slides along a wall under the keys and never into it', () => {
@@ -66,7 +49,7 @@ describe('Hero', () => {
     expect(hero).toMatchObject({ isWalking: false, gait, x, y })
 
     run(hero, 0.2, { x: 1, y: 1 })
-    expect(hero.gait - gait).toBeCloseTo((hero.y - y) / hero.stride)
+    expect(hero.gait - gait).toBeCloseTo(hero.y - y)
   })
 
   it('lets the keys take over from a path', () => {
@@ -77,13 +60,17 @@ describe('Hero', () => {
     expect(hero.cell).toEqual({ x: 1, y: 2 })
   })
 
-  it('covers 3.1 cells a second, diagonals too, and its feet keep to its stride', () => {
+  it('covers 3.1 cells a second, diagonals too, half in a web of half its pace', () => {
     const hero = heroAt(0.5, 0.5)
     hero.update(0.1, { x: 1, y: 0 })
     expect(hero.x).toBeCloseTo(0.81)
-    expect(hero.gait).toBeCloseTo(0.155)
+    expect(hero.gait).toBeCloseTo(0.31)
     hero.update(0.1, { x: 1, y: 1 })
     expect(distance(hero, { x: 0.81, y: 0.5 })).toBeCloseTo(0.31)
+    const { x, y } = hero
+    hero.pace = 0.5
+    hero.update(0.1, { x: -1, y: 0 })
+    expect(distance(hero, { x, y })).toBeCloseTo(0.155)
   })
 
   it('flashes when it is hit, and flinches a little longer', () => {

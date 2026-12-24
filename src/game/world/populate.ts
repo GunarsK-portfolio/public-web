@@ -1,9 +1,8 @@
 import { distance, nearest, type Point } from '../iso'
 import {
-  cellsOf,
   CHAMPION_IDS,
   isMiddle,
-  isOpenIn,
+  openCellsOf,
   type Carved,
   type MonsterKind,
   type Room,
@@ -14,15 +13,9 @@ import type { RoomRole, Setting } from './settings'
 
 // Draws for a room at most, a pair being one; and by its role, on top of two and of one for every three rooms on the way there
 const MOST = 5
-const EXTRA: Partial<Record<RoomRole, number>> = {
-  library: 0,
-  armory: 0,
-  records: 0,
-  treasury: -1,
-  workshop: 0,
-  making: 0,
-  filler: 1,
-}
+const EXTRA: Partial<Record<RoomRole, number>> = { treasury: -1, filler: 1 }
+// None but the keeper of the lair lives there
+const EMPTY: readonly RoomRole[] = ['entrance', 'shrine', 'lair']
 
 interface Habits {
   // In a whole level
@@ -48,7 +41,7 @@ export function populate(random: Random, setting: Setting, level: Carved): Spawn
   const deepest = setting.monsters.at(-1) ?? common
 
   const freeCells = (room: Room): Point[] =>
-    cellsOf(room).filter(({ x, y }) => isOpenIn(level, room, x, y) && !isMiddle(room, x, y))
+    openCellsOf(level, room).filter(({ x, y }) => !isMiddle(room, x, y))
 
   const settle = (room: Room, extra: number): Spawn[] => {
     const pool = setting.monsters[Math.floor(room.depth / 2)] ?? deepest
@@ -82,9 +75,8 @@ export function populate(random: Random, setting: Setting, level: Carved): Spawn
 
   const crews: Spawn[][] = []
   for (const room of level.rooms) {
-    const extra = EXTRA[room.role]
-    if (extra === undefined) continue
-    const here = settle(room, extra)
+    if (EMPTY.includes(room.role)) continue
+    const here = settle(room, EXTRA[room.role] ?? 0)
     monsters.push(...here)
     if (room.depth > 1) crews.push(here.filter(canLead))
   }

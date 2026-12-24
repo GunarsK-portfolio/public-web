@@ -1,4 +1,4 @@
-import type { SOFT } from '../art/effects'
+import type { GlowArt } from '../art/effects'
 import { TINTS } from '../art/palette'
 import type { ChampionId, MonsterKind } from '../world/level'
 import type { ProjectileKind } from './projectiles'
@@ -49,7 +49,7 @@ interface MonsterRules {
   // Swings with either arm, the one that has room, and breaks the ground
   isTwoArmed?: boolean
   // What its fire throws on the floor around it
-  glow?: { key: keyof typeof SOFT; scale: number; alpha: number }
+  glow?: GlowArt
 }
 
 export const MONSTERS: Record<MonsterKind, MonsterRules> = {
@@ -216,18 +216,7 @@ export const girthOf = (kind: MonsterKind) =>
 export const WIDEST = Math.max(...(Object.keys(MONSTERS) as MonsterKind[]).map(girthOf))
 
 // A champion is a common monster with these numbers multiplied
-interface ChampionRules {
-  name: string
-  health: number
-  damage: number
-  speed: number
-  experience: number
-  scale: number
-  tint: number
-  opacity: number
-}
-
-export const CHAMPIONS: Record<ChampionId, ChampionRules> = {
+export const CHAMPIONS = {
   spaghetti: {
     name: 'Spaghetti Code',
     health: 2.6,
@@ -248,4 +237,4 @@ export const CHAMPIONS: Record<ChampionId, ChampionRules> = {
     tint: TINTS.nda,
     opacity: 0.5,
   },
-}
+} satisfies Record<ChampionId, object>

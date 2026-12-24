@@ -1,22 +1,24 @@
 // A quiet share of full volume
 const VOLUME = 0.16
+// Seconds in which a sound stands for the next of its kind: several in step would add up to one loud one
+const AS_ONE = 0.03
 
-// One pitch slides into another as the tone fades
-interface Tone {
-  wave: OscillatorType
-  from: number
-  to: number
+interface Note {
   seconds: number
   loudness: number
   delay?: number
 }
 
+// One pitch slides into another as the tone fades
+interface Tone extends Note {
+  wave: OscillatorType
+  from: number
+  to: number
+}
+
 // Noise with the pitches below `above` cut off
-interface Noise {
+interface Noise extends Note {
   above: number
-  seconds: number
-  loudness: number
-  delay?: number
 }
 
 // One pitch after another, each sliding to so many times itself
@@ -95,7 +97,7 @@ function toneOf(context: AudioContext, { wave, from, to, seconds }: Tone, start:
   return [voice, voice]
 }
 
-// A second of noise, made once: a Fireball among monsters plays a dozen at a time
+// A second of noise, made once for all that plays it
 function hissOf(context: AudioContext) {
   const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate)
   const samples = buffer.getChannelData(0)
@@ -120,12 +122,16 @@ export class Sfx {
   private context: AudioContext | undefined
   private out: GainNode | undefined
   private hiss!: AudioBuffer
+  // When each sound began last
+  private readonly began = new Map<SoundId, number>()
 
   constructor(private isOn: boolean) {}
 
   setOn(isOn: boolean) {
     this.isOn = isOn
-    this.unlock()
+    if (isOn) this.unlock()
+    // Else the device goes on mixing silence
+    else void this.context?.suspend()
   }
 
   // From a press: browsers start no sound without one
@@ -157,6 +163,9 @@ export class Sfx {
       void this.context.resume()
       return
     }
+    const { currentTime } = this.context
+    if (currentTime - (this.began.get(id) ?? -Infinity) < AS_ONE) return
+    this.began.set(id, currentTime)
     const notes: (Tone | Noise)[] = SOUNDS[id]
     for (const note of notes) this.voice(this.context, this.out, note)
   }

@@ -1,16 +1,15 @@
 import type { MonsterKind, PropKind } from './level'
 
-export type RoomRole =
-  | 'entrance'
-  | 'library'
-  | 'armory'
-  | 'records'
-  | 'treasury'
-  | 'workshop'
-  | 'making'
-  | 'lair'
-  | 'shrine'
-  | 'filler'
+// The rooms that hold the portfolio
+export const CONTENT_ROLES = [
+  'library',
+  'armory',
+  'records',
+  'treasury',
+  'workshop',
+  'making',
+] as const
+export type RoomRole = (typeof CONTENT_ROLES)[number] | 'entrance' | 'lair' | 'shrine' | 'filler'
 
 export type SettingId = 'crypt' | 'castle' | 'mines' | 'forest' | 'city' | 'swamp'
 

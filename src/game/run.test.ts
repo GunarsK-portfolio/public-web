@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { startRun } from '../__tests__/run'
-import { createRun, drink, lasts, limitsOf, REFILL } from './run'
-import type { LevelObject } from './world/level'
-
-const SHRINE: LevelObject = { kind: 'shrine', x: 1, y: 1 }
-const OTHER: LevelObject = { kind: 'shrine', x: 9, y: 9 }
+import { createRun, lasts, limitsOf, rollSetting } from './run'
+import { SETTING_IDS, type SettingId } from './world/settings'
 
 describe('createRun', () => {
   it('starts at level 1 with full globes and two potions', () => {
@@ -24,34 +21,16 @@ describe('createRun', () => {
   })
 })
 
-describe('drink', () => {
-  it('fills both globes, then the pot is empty for a while', () => {
-    const run = startRun('fighter')
-    const full = limitsOf(run)
-    Object.assign(run, { health: 3, resource: 0 })
-    expect(drink(run, SHRINE)).toBe(true)
-    expect(run).toMatchObject(full)
-
-    Object.assign(run, { health: 3, time: REFILL - 1 })
-    expect(drink(run, SHRINE)).toBe(false)
-    expect(run.health).toBe(3)
-
-    run.time = REFILL
-    expect(drink(run, SHRINE)).toBe(true)
-    expect(run.health).toBe(full.health)
+describe('rollSetting', () => {
+  it('rolls every place in time, and never one twice running', () => {
+    const rolled: SettingId[] = []
+    for (let i = 0; i < 500; i++) rolled.push(rollSetting(rolled.at(-1)))
+    expect(rolled.filter((id, i) => id === rolled[i - 1])).toEqual([])
+    expect(new Set(rolled)).toEqual(new Set(SETTING_IDS))
   })
 
-  it('fills them to what his level holds', () => {
-    const run = startRun()
-    run.level = 5
-    drink(run, SHRINE)
-    expect(run).toMatchObject(limitsOf(run))
-  })
-
-  it('empties each pot on its own', () => {
-    const run = startRun()
-    expect(drink(run, SHRINE)).toBe(true)
-    expect(drink(run, OTHER)).toBe(true)
-    expect(drink(run, SHRINE)).toBe(false)
+  it('may roll any of them on a first visit', () => {
+    const rolled = Array.from({ length: 500 }, () => rollSetting())
+    expect(new Set(rolled)).toEqual(new Set(SETTING_IDS))
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { map } from '../../__tests__/map'
-import { centreOf, distance, type Point } from '../iso'
+import { centreOf, distance, towards, type Point } from '../iso'
 import { generate } from '../world/generate'
 import { canStand, walkOn } from '../world/grid'
 import { pointAt } from '../world/level'
@@ -79,6 +79,32 @@ describe('Body', () => {
     body.move(FRAME, { x: 2, y: 0 }, 2, () => true, hero)
     expect(body.direction).toBe(2)
   })
+
+  it('turns to where it walks as fast at twenty pictures a second as at sixty', () => {
+    const [slow, fast] = [1 / 20, FRAME].map((dt) => {
+      const body = new Body({ x: 0, y: 0 }, 0.3, 0)
+      const walk = (way: Point) => body.move(dt, way, 2, () => true, { x: 9, y: 9 })
+      for (let t = 0; t < 1; t += dt) walk({ x: 2, y: 0 })
+      let seconds = 0
+      for (; body.direction !== 0; seconds += dt) walk({ x: 0, y: 2 })
+      return seconds
+    })
+    expect(Math.abs((slow ?? 0) - (fast ?? 0))).toBeLessThan(0.05)
+  })
+
+  it('comes straight at a hero it sees while all of it fits, and by the field on a detour', () => {
+    const { walk, size } = map('.....', '..#..', '.....')
+    const hero = { x: 3.5, y: 0.7 }
+    const ways = new Ways(size, walk, WIDEST)
+    ways.update(hero, false)
+    const wayFrom = (body: Body) => body.wayTo(hero, true, walk, ways)
+    const free = new Body({ x: 1.5, y: 0.5 }, 0.3, 0)
+    expect(wayFrom(free)).toEqual(towards(free, hero))
+    expect(wayFrom(new Body({ x: 1.5, y: 1.2 }, 0.3, 0))).toEqual({ x: 0, y: -1 })
+    // Two seconds without headway
+    free.heed(2, true)
+    expect(wayFrom(free)).toEqual({ x: 1, y: 0 })
+  })
 })
 
 // As the prototype's check: the hero stands in the lair and a monster comes to him from 40 places, five seconds each
@@ -96,19 +122,17 @@ describe.each(['crypt', 'city', 'mines'] as const)('Body in the %s', (id) => {
       const random = createRandom(5)
       const ways = new Ways(level, walk, radius)
       ways.update(hero, true)
-      const cells = Array.from(level.floor, (_, cell) => pointAt(level, cell)).filter(
-        (cell) =>
-          canStand(walk, centreOf(cell), radius) &&
-          (distance(centreOf(cell), hero) < 1.2 || ways.next(centreOf(cell), radius))
+      const isNear = (at: Point) => distance(at, hero) < 1.2
+      const starts = Array.from(level.floor, (_, cell) => centreOf(pointAt(level, cell))).filter(
+        (at) => canStand(walk, at, radius) && (isNear(at) || ways.next(at, radius))
       )
-      for (const cell of random.shuffle(cells).slice(0, 40)) {
-        const body = new Body(centreOf(cell), radius, 0)
-        const from = distance(body, hero)
+      for (const start of random.shuffle(starts).slice(0, 40)) {
+        const body = new Body(start, radius, 0)
         let turns = 0
         for (let t = 0; t < 5; t += FRAME) {
           const { x, y, direction } = body
           const way = body.wayTo(hero, false, walk, ways)
-          const isThere = distance(body, hero) < 1.2
+          const isThere = isNear(body)
           body.heed(FRAME, !isThere)
           const push = way && !isThere ? { x: way.x * speed, y: way.y * speed } : { x: 0, y: 0 }
           body.move(FRAME, push, speed, walk, hero)
@@ -116,10 +140,10 @@ describe.each(['crypt', 'city', 'mines'] as const)('Body in the %s', (id) => {
           if (body.direction !== direction) turns++
           expect(canStand(walk, body, Math.min(radius, SQUEEZED))).toBe(true)
         }
-        const spot = `from ${cell.x},${cell.y}`
+        const spot = `from ${start.x},${start.y}`
         // A wide body that no way fits takes up to three seconds to squeeze past
-        const gained = distance(body, centreOf(cell))
-        expect(from < 1.2 || gained > speed || distance(body, hero) < 1.2, spot).toBe(true)
+        const gained = distance(body, start)
+        expect(isNear(start) || gained > speed || isNear(body), spot).toBe(true)
         expect(turns, spot).toBeLessThan(20)
       }
     }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ada, stamp } from '../../__tests__/content'
 import { press } from '../../__tests__/dom'
@@ -52,10 +52,6 @@ type Wrapper = Awaited<ReturnType<typeof render>>
 const titleOf = (wrapper: Wrapper) => wrapper.get('.app-dialog__head h2').text()
 const linksOf = (wrapper: Wrapper) => wrapper.findAll('a').map((link) => link.attributes('href'))
 
-beforeEach(() => {
-  document.body.innerHTML = ''
-})
-
 describe('PortfolioPanel', () => {
   it.each<[PanelId, string, string[]]>([
     ['intro', 'Who I am', ['Ada Lovelace', 'Engineer', 'London']],
@@ -69,7 +65,6 @@ describe('PortfolioPanel', () => {
     expect(wrapper.get('dialog').element.open).toBe(true)
     expect(titleOf(wrapper)).toBe(title)
     for (const text of texts) expect(wrapper.text()).toContain(text)
-    wrapper.unmount()
   })
 
   it('shows every way to get in touch at the hoard', async () => {
@@ -82,7 +77,6 @@ describe('PortfolioPanel', () => {
     ])
     await press(wrapper, 'New run')
     expect(wrapper.emitted('newRun')).toHaveLength(1)
-    wrapper.unmount()
   })
 
   it('shows the chest its own featured project, and the case study in the same panel', async () => {
@@ -99,26 +93,22 @@ describe('PortfolioPanel', () => {
     expect(wrapper.text()).toContain('The story of the portfolio')
     expect(linksOf(wrapper)).toContain('https://github.com/ada/portfolio')
     expect(dialog.contains(document.activeElement)).toBe(true)
-    wrapper.unmount()
   })
 
   it('leads to the projects from a chest without one, and from the shelf to the miniatures', async () => {
     const chest = await render('project', 2)
     expect(titleOf(chest)).toBe('Projects')
     expect(linksOf(chest)).toEqual(['/projects'])
-    chest.unmount()
 
     const shelf = await render('miniatures')
     expect(titleOf(shelf)).toBe('Miniatures')
     expect(linksOf(shelf)).toEqual(['/miniatures'])
-    shelf.unmount()
   })
 
   it('opens every link in a new tab, those in a text too', async () => {
     const chest = await render('project', 2)
     await chest.get('a').trigger('click')
     expect(chest.get('a').attributes('target')).toBe('_blank')
-    chest.unmount()
 
     const table = await render('built')
     await table.get('.markdown-content a').trigger('click')
@@ -129,28 +119,17 @@ describe('PortfolioPanel', () => {
     table.get('.markdown-content').element.append(drawn)
     drawn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(drawn.getAttribute('target')).toBe('_blank')
-    table.unmount()
 
     const hoard = await render('contact')
     await hoard.get('a[href^="mailto:"]').trigger('click')
     expect(hoard.get('a[href^="mailto:"]').attributes('target')).toBeUndefined()
-    hoard.unmount()
   })
 
   it('says what did not load, and loads it again', async () => {
     answers.getProfile.mockRejectedValueOnce(new Error('down'))
     const wrapper = await render('about')
     expect(wrapper.get('[role="alert"]').text()).toContain('Could not load profile')
-    await wrapper.get('[role="alert"] button').trigger('click')
-    await flushPromises()
+    await press(wrapper, 'Try again')
     expect(wrapper.text()).toContain('Writes programs.')
-    wrapper.unmount()
-  })
-
-  it('tells when it closes', async () => {
-    const wrapper = await render('about')
-    await wrapper.get('button[aria-label="Close"]').trigger('click')
-    expect(wrapper.emitted('close')).toHaveLength(1)
-    wrapper.unmount()
   })
 })

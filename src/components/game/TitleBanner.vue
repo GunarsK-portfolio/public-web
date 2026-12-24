@@ -20,13 +20,12 @@ const props = defineProps<{
   paused: boolean
 }>()
 
-const SHOWN_MS = BANNER_SECONDS * 1000
 // One covered sooner than this shows again after the dialog
 const READ_MS = 700
 
 const shown = ref<Titled>()
 let shownAt = 0
-const { start, stop } = useTimer(() => (shown.value = undefined), SHOWN_MS)
+const { start, stop } = useTimer(() => (shown.value = undefined), BANNER_SECONDS * 1000)
 
 const show = (banner: Titled | undefined) => {
   stop()
@@ -48,7 +47,6 @@ watch(
 <style scoped>
 .title-banner {
   text-align: center;
-  text-shadow: var(--shadow-text);
 }
 
 .title-banner__title {

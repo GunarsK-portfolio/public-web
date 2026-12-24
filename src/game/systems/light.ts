@@ -5,18 +5,16 @@ import {
   brightnessAt,
   HERO_LIGHT,
   MEMORY_SHADE,
+  seenFrom,
   shadeFor,
   staticLight,
   uprightFor,
   type Lamp,
   type TintFor,
 } from '../rules/light'
-import { look } from '../world/grid'
-import { cellIndexAt, indexAt, isFloor, pointAt, type Level } from '../world/level'
+import { cellIndexAt, indexAt, pointAt, type Level } from '../world/level'
 import type { LevelView } from './level'
 
-const SIGHT = 13
-const SHADE_KEY = 'shade'
 // Pixels beyond the window's edge still drawn: a sprite's size and the way to the next cell
 const MARGIN = 96
 
@@ -45,7 +43,7 @@ export class Light {
     this.brightness = new Float32Array(width * height)
     this.still = staticLight(level)
 
-    const shade = scene.textures.createCanvas(SHADE_KEY, width, height)
+    const shade = scene.textures.createCanvas('shade', width, height)
     if (!shade) throw new Error('The shade could not be made')
     this.shade = shade
     this.pixels = shade.context.createImageData(width, height)
@@ -54,7 +52,7 @@ export class Light {
 
     // One pixel a cell, turned and flattened onto the floor's diamonds
     const image = scene.add
-      .image(0, 0, SHADE_KEY)
+      .image(0, 0, 'shade')
       .setOrigin(0)
       .setRotation(Math.PI / 4)
       .setScale(HALF_W * Math.SQRT2)
@@ -79,8 +77,8 @@ export class Light {
     for (const [cell, image] of this.uprights)
       image.setTint(this.tintFor(uprightFor(this.brightness[cell] ?? 0)))
     this.shade.context.putImageData(this.pixels, 0, 0)
-    // refresh() goes back to nearest under pixelArt, which would draw the light in bands
-    this.shade.refresh().setFilter(Textures.FilterMode.LINEAR)
+    // This sends the canvas too; refresh() sends it as nearest, which would draw the light in bands
+    this.shade.setFilter(Textures.FilterMode.LINEAR)
   }
 
   // At a point in sight; nothing out of it
@@ -96,26 +94,11 @@ export class Light {
   }
 
   destroy() {
-    this.scene.textures.remove(SHADE_KEY)
+    this.scene.textures.remove('shade')
   }
 
   private lookAround(origin: Point) {
-    const { width, height } = this.level
-    look(this.level, (x, y) => !isFloor(this.level, x, y), origin, SIGHT, this.inSight)
-
-    // Walls beside floor in sight count as seen, or corners would drop out
-    const lit = new Set<number>()
-    for (let y = Math.max(1, origin.y - SIGHT); y <= Math.min(height - 2, origin.y + SIGHT); y++)
-      for (let x = Math.max(1, origin.x - SIGHT); x <= Math.min(width - 2, origin.x + SIGHT); x++) {
-        const cell = indexAt(this.level, x, y)
-        if (!this.inSight[cell]) continue
-        lit.add(cell)
-        if (this.level.floor[cell] === null) continue
-        for (const dy of [-width, 0, width])
-          for (const dx of [-1, 0, 1])
-            if (this.view.walls.has(cell + dy + dx)) lit.add(cell + dy + dx)
-      }
-
+    const lit = seenFrom(this.level, this.view.walls, origin, this.inSight)
     for (const cell of this.lit) if (!lit.has(cell)) this.pixels.data[cell * 4 + 3] = MEMORY_SHADE
     for (const cell of lit) this.explored[cell] = 1
     this.lit = lit

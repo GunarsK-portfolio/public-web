@@ -7,8 +7,8 @@ Public-facing portfolio website built with Vue.js.
 
 ## Features
 
-- A game at `/`: a crypt that is new on every visit, with monsters to fight and
-  a part of the portfolio in each object
+- A game at `/`: a crypt, a castle or one of four other places, new on every
+  visit, with monsters to fight and a part of the portfolio in each object
 - Resume at `/resume`, with a print layout for the PDF
 - Projects with detail pages, markdown and Mermaid diagrams
 - Miniatures gallery organized by themes
@@ -32,7 +32,7 @@ Public-facing portfolio website built with Vue.js.
 
 ## Prerequisites
 
-- Node.js 26.14+
+- Node.js 26.15+
 - npm 12.2+
 
 ## Project Structure
@@ -41,7 +41,7 @@ Public-facing portfolio website built with Vue.js.
 public-web/
 ├── src/
 │   ├── components/
-│   │   ├── game/         # The game's title card, HUD, menu and panels
+│   │   ├── game/         # The game's title card, HUD and panels
 │   │   ├── portfolio/    # Resume and project parts, on pages and in panels
 │   │   └── shared/       # Reusable components
 │   ├── composables/      # Data loading, forms, theme, SEO, toasts, game save
@@ -217,7 +217,7 @@ on, until the visitor enters the game again (`public/theme.js`, `useGameSave`).
 projects: each has a chest, up to three, and there are three when the API does
 not answer. `&class=fighter` picks the class, and `&setting=` the place: `crypt`,
 `castle`, `mines`, `forest`, `city` or `swamp`. Such a run shows its load time and
-frame rate in the corner and puts the scene on `window.__game`.
+frame rate at the window's left edge and puts the scene on `window.__game`.
 
 The sprite sheets in `src/game/art/sheets/` are baked in the `sprite-tools` repo.
 
@@ -276,7 +276,7 @@ The application uses:
 
 - **Design tokens** in `src/css/tokens.css`: colours, fonts, sizes, borders, layers
 - **Global styles** in `src/css/app.css`: element styles, shared classes and
-  every media query but print
+  every media query but print's and hover's
 - **Print layout** in `src/css/print.css`
 - **Scoped styles** in components for component-specific styling
 

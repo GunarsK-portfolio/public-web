@@ -10,7 +10,7 @@
         :value="option.value"
       />
       <span class="heading choice-group__name">{{ option.name }}</span>
-      <span class="small-text">{{ option.text }}</span>
+      <span v-if="option.text" class="small-text">{{ option.text }}</span>
     </label>
   </fieldset>
 </template>
@@ -18,8 +18,8 @@
 <script setup lang="ts" generic="T extends string">
 import { useId } from 'vue'
 
-// One of a few, each with a line about it
-defineProps<{ label: string; options: { value: T; name: string; text: string }[] }>()
+// One of a few, each with a line about it if there is one
+defineProps<{ label: string; options: { value: T; name: string; text?: string }[] }>()
 
 const value = defineModel<T>({ required: true })
 
@@ -45,7 +45,7 @@ const name = useId()
   flex: 1 1 var(--choice-width);
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2);
   background: var(--panel);
   text-align: left;
   cursor: pointer;

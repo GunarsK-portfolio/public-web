@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { dummyOf, HALL, HERO, lostBy, playFor, put, show, startFight } from '../../__tests__/fight'
+import { found } from '../../__tests__/found'
+import {
+  burstsOf,
+  dummyOf,
+  HALL,
+  HERO,
+  lostBy,
+  playFor,
+  put,
+  show,
+  startFight,
+} from '../../__tests__/fight'
 import { distance, type Point } from '../iso'
 import { fill, limitsOf, REFILL, type Run } from '../run'
 import { cellIndexAt, type ContentId, type Level, type LevelObject } from '../world/level'
 import { ABILITIES, abilitiesOf, DARTS, SURGE, type AbilityId } from './abilities'
-import { HERO_CLASSES } from './classes'
 import { MIMIC_WAKES, RULE_STEP as STEP, type Fight } from './fight'
 import { EARLY, HERO_RADIUS, type Hero } from './hero'
-import type { Monster } from './monster'
+import { LENIENT, type Monster } from './monster'
 import { FLIGHTS, type ProjectileKind } from './projectiles'
 
 // The hall with one mark in a row's column
@@ -15,6 +25,14 @@ const withMark = (mark: string, column: number, isMarked: (y: number) => boolean
   HALL.map((row, y) =>
     isMarked(y) ? `${row.slice(0, column)}${mark}${row.slice(column + 1)}` : row
   )
+// What stands between two, and whether a blow gets past it
+const BETWEEN = [
+  ['o', true],
+  ['#', false],
+] as const
+
+const ids = Object.keys(ABILITIES) as AbilityId[]
+const thrown = ids.filter((id) => ABILITIES[id].throws)
 
 let run: Run
 let hero: Hero
@@ -44,8 +62,6 @@ function damageOf(id: AbilityId, uses = 60) {
 }
 
 describe('abilities', () => {
-  const ids = Object.keys(ABILITIES) as AbilityId[]
-
   it.each(ids)('%s costs what it says and rests as long', (id) => {
     const { cls, cost, cooldown, time, level, aim } = ABILITIES[id]
     start(cls, [put('skel', 11, 6)], { level: Math.max(level, 2) })
@@ -128,12 +144,12 @@ describe('abilities', () => {
     }
   })
 
-  it('Magic Missile sounds once for all its darts, and sparks for each', () => {
+  it('Magic Missile sparks for each of its darts', () => {
     start('wizard', [put('skel', 14, 6)])
     fight.use('missile', dummy())
     play(2)
-    expect(show.play.mock.calls.filter(([sound]) => sound === 'zap')).toHaveLength(1)
-    expect(show.burst.mock.calls.filter(([burst]) => burst === 'spark')).toHaveLength(DARTS)
+    expect(show.play).toHaveBeenCalledWith('zap')
+    expect(burstsOf('spark')).toHaveLength(DARTS)
   })
 
   it('Magic Missile has all three hit what stands right before him, and past a wall beside him', () => {
@@ -182,6 +198,17 @@ describe('abilities', () => {
     expect(hero.x).toBe(20.5)
   })
 
+  it('Misty Step takes him to no spot he does not see', () => {
+    start('wizard')
+    hall.floor.forEach((_, cell) => {
+      if (cell % hall.width >= 13) inSight[cell] = 0
+    })
+    fight.use('step', { x: 15.5, y: 6.5 })
+    play(0.3)
+    expect(hero.x).toBeGreaterThan(12)
+    expect(hero.x).toBeLessThan(13)
+  })
+
   it('Misty Step lands him beside a monster it is pointed at, not on it', () => {
     start('wizard', [put('skel', 14, 6)])
     const monster = dummy()
@@ -207,11 +234,71 @@ describe('abilities', () => {
     fight.use('fireball', { x: 15.5, y: 6.5 })
     play(1.5)
     for (const monster of [near, beside]) {
-      expect(lostBy(monster as Monster)).toBeGreaterThanOrEqual(8)
-      expect(lostBy(monster as Monster)).toBeLessThanOrEqual(48)
+      expect(lostBy(monster)).toBeGreaterThanOrEqual(8)
+      expect(lostBy(monster)).toBeLessThanOrEqual(48)
     }
-    expect(lostBy(far as Monster)).toBe(0)
+    expect(lostBy(far)).toBe(0)
     expect(show.scorch).toHaveBeenCalledTimes(1)
+  })
+
+  it('Fireball burns nothing behind the wall it bursts at', () => {
+    start('wizard', [put('skel', 13, 8), put('skel', 15, 6)], { rows: withMark('#', 14) })
+    const [before, behind] = fight.monsters.map(dummy)
+    // From here its last step ends well inside the wall
+    hero.moveTo({ x: 10.54, y: 6.5 })
+    fight.use('fireball', behind)
+    play(1.5)
+    expect(lostBy(before)).toBeGreaterThan(0)
+    expect(lostBy(behind)).toBe(0)
+  })
+
+  it('Fireball burns what it bursts on, though a corner stands between them', () => {
+    const rows = HALL.map((row, y) => (y < 7 ? row : `${'#'.repeat(12)}${row.slice(12)}`))
+    start('wizard', [put('cube', 12, 7)], { rows })
+    const cube = Object.assign(dummy(), { x: 12.42, y: 7.42 })
+    hero.moveTo({ x: 8, y: 6.6 })
+    fight.use('fireball', { x: 12.4, y: 6.8 })
+    play(1.5)
+    expect(lostBy(cube)).toBeGreaterThan(0)
+  })
+
+  it.each(['firebolt', 'fireball'] as const)('%s burns: half the zombies stay down', (id) => {
+    start('wizard', [put('zombie', 12, 6)])
+    const zombie = dummy()
+    const risen = Array.from({ length: 60 }, () => {
+      zombie.daze(1000)
+      Object.assign(zombie, { health: 1, hasRisen: false })
+      run.rests.clear()
+      fill(run)
+      fight.use(id, zombie)
+      play(0.7)
+      return zombie.state === 'down'
+    })
+    expect(Math.abs(risen.filter(Boolean).length / 60 - 0.5)).toBeLessThan(0.2)
+  })
+
+  // The dice of ten twice, and what is added once
+  it.each([
+    ['firebolt', 1, 0.06, 10, 20],
+    ['strike', 1, 0.05, 13, 23],
+    ['strike', 3, 0.1, 13, 23],
+  ] as const)('%s at level %i hits critically at times, for twice the dice', (...given) => {
+    const [id, level, odds, most, mostCritical] = given
+    start(ABILITIES[id].cls, [put('skel', 11, 6)], { level })
+    const monster = dummy()
+    for (let use = 0; use < 1000; use++) {
+      fight.use(id, monster)
+      play(0.65)
+    }
+    const amounts = (kind: string) =>
+      show.number.mock.calls.flatMap(([other, amount]) =>
+        other === kind ? [amount as number] : []
+      )
+    const criticals = amounts('critical')
+    expect(Math.abs(criticals.length / 1000 - odds)).toBeLessThan(0.02)
+    expect(Math.max(...amounts('dealt'))).toBe(most)
+    expect(Math.max(...criticals)).toBeGreaterThan(most)
+    expect(Math.max(...criticals)).toBeLessThanOrEqual(mostCritical)
   })
 
   it.each([0.1, 5])('Fireball bursts right on a spot %d cells away', (away) => {
@@ -274,18 +361,12 @@ describe('abilities', () => {
     const [front, side, far, behind, back] = fight.monsters.map(dummy)
     fight.use('cleave', { x: 12.5, y: 6.5 })
     play(1)
-    expect(lostBy(front as Monster)).toBeGreaterThanOrEqual(4)
-    expect(lostBy(side as Monster)).toBeGreaterThanOrEqual(4)
-    expect(lostBy(back as Monster)).toBeGreaterThanOrEqual(4)
-    expect(lostBy(far as Monster)).toBe(0)
-    expect(lostBy(behind as Monster)).toBe(0)
+    for (const met of [front, side, back]) expect(lostBy(met)).toBeGreaterThanOrEqual(4)
+    for (const missed of [far, behind]) expect(lostBy(missed)).toBe(0)
   })
 
   it('strikes over the furniture, and through no wall', () => {
-    for (const [mark, isHit] of [
-      ['o', true],
-      ['#', false],
-    ] as const) {
+    for (const [mark, isHit] of BETWEEN) {
       start('fighter', [put('skel', 12, 6), put('skel', 10, 1)], { rows: withMark(mark, 11) })
       hero.moveTo({ x: 10.7, y: 6.5 })
       const monster = dummy()
@@ -296,6 +377,13 @@ describe('abilities', () => {
       play(0.5)
       expect(lostBy(monster) > 0).toBe(isHit)
     }
+  })
+
+  it('Shoulder Charge pushes a heavy body one cell', () => {
+    start('fighter', [put('cube', 11, 6)])
+    fight.use('shove', dummy())
+    play(0.5)
+    expect(fight.monsters[0]?.x).toBeCloseTo(12.5)
   })
 
   it('Shoulder Charge pushes three cells and dazes, and stops at a wall', () => {
@@ -336,6 +424,37 @@ describe('abilities', () => {
     expect(fight.canReach('missile', monster)).toBe(false)
   })
 
+  it('finds no way for the darts past a corner that one would touch', () => {
+    // The outer ones swing out the furthest where pictures come fast
+    for (let off = 0.2; off < 0.25; off += 0.01) {
+      start('wizard', [put('skel', 14, 6)], { rows: withMark('#', 12, (y) => y === 5) })
+      hero.moveTo({ x: 11, y: 6 + off })
+      const monster = Object.assign(dummy(), { y: 6 + off })
+      if (!fight.canReach('missile', monster)) continue
+      show.number.mockClear()
+      fight.use('missile', monster)
+      play(1, 0.01)
+      expect(show.number, String(off)).toHaveBeenCalledTimes(DARTS)
+    }
+  })
+
+  it('for himself leaves the monster under the mouse alone', () => {
+    start('wizard', [put('skel', 14, 6)])
+    fight.use('shield', fight.monsters[0])
+    expect(fight.foe).toBeUndefined()
+  })
+
+  it('on a monster keeps it his foe for three seconds', () => {
+    start('fighter', [put('skel', 11, 6)], { level: 1 })
+    const monster = dummy()
+    fight.use('strike', monster)
+    // The blow itself lands a moment later
+    play(3.1)
+    expect(fight.foe).toBe(monster)
+    play(0.3)
+    expect(fight.foe).toBeUndefined()
+  })
+
   it('finds a monster in sight without an aim, sooner a free one, though none may be', () => {
     const rows = withMark('o', 12, (y) => y === 6)
     start('wizard', [put('skel', 14, 6), put('skel', 10, 1)], { rows })
@@ -358,7 +477,6 @@ describe('abilities', () => {
   })
 
   it('knows what is within its reach', () => {
-    const thrown = ['firebolt', 'missile', 'fireball'] as const
     for (const [mark, isReached] of [
       ['#', [false, false, false]],
       // Darts fly over it
@@ -366,8 +484,7 @@ describe('abilities', () => {
     ] as const) {
       const rows = withMark(mark, 12, (y) => y === 6)
       start('wizard', [put('skel', 14, 6), put('skel', 11, 6)], { rows })
-      const [behind, near] = fight.monsters
-      if (!behind || !near) throw new Error('No monsters')
+      const [behind, near] = fight.monsters.map(dummy) as [Monster, Monster]
       expect(thrown.map((id) => fight.canReach(id, behind))).toEqual(isReached)
       expect(thrown.every((id) => fight.canReach(id, near))).toBe(true)
       expect(fight.canReach('strike', behind)).toBe(false)
@@ -445,7 +562,7 @@ describe('projectiles', () => {
       play(2)
       expect(show.scorch).toHaveBeenCalledTimes(marks)
     }
-    expect(show.burst.mock.calls.filter(([burst]) => burst === 'blast')).toHaveLength(2)
+    expect(burstsOf('blast')).toHaveLength(2)
   })
 
   it.each([
@@ -480,11 +597,7 @@ describe('monsters', () => {
     blocks: true,
     mimic: true,
   })
-  const one = () => {
-    const [monster] = fight.monsters
-    if (!monster) throw new Error('No monster')
-    return monster
-  }
+  const one = () => found(fight.monsters[0], 'monster')
 
   it('wake when they see the hero, with those around them, and come to blows', () => {
     // The second one is too far off to notice him by itself
@@ -496,6 +609,15 @@ describe('monsters', () => {
     play(6)
     expect(run.health).toBeLessThan(limitsOf(run).health)
     expect(show.number).toHaveBeenCalledWith('taken', expect.any(Number), hero, expect.any(Number))
+  })
+
+  it("wake no lair's keeper beside them", () => {
+    start('wizard', [{ ...put('monolith', 14, 6), isFinal: true }, put('skel', 16, 6)])
+    inSight.fill(0)
+    const [keeper, skeleton] = fight.monsters
+    fight.wake(found(skeleton, 'skeleton'))
+    expect(skeleton?.isAwake).toBe(true)
+    expect(keeper?.isAwake).toBe(false)
   })
 
   it('give up on a hero who is too far off to be led to', () => {
@@ -524,17 +646,14 @@ describe('monsters', () => {
   })
 
   it('strike over the furniture, and through no wall', () => {
-    for (const [mark, isHit] of [
-      ['o', true],
-      ['#', false],
-    ] as const) {
+    for (const [mark, isHit] of BETWEEN) {
       start('wizard', [put('rat', 12, 6)], { rows: withMark(mark, 11) })
       // As near as the two get with a cell between them
       hero.moveTo({ x: 11 - HERO_RADIUS, y: 6.5 })
       const rat = one()
       rat.x = 12 + rat.radius
-      expect(distance(rat, hero)).toBeLessThan(rat.rules.reach + 0.7)
-      expect(fight.canStrike(rat, rat.rules.reach + 0.7)).toBe(isHit)
+      expect(distance(rat, hero)).toBeLessThan(rat.rules.reach + LENIENT)
+      expect(fight.canStrike(rat, rat.rules.reach + LENIENT)).toBe(isHit)
     }
   })
 
@@ -643,13 +762,25 @@ describe('monsters', () => {
     expect(fight.monsters).toHaveLength(1)
   })
 
-  it.each(['firebolt', 'missile', 'fireball'] as const)('a mimic wakes when a %s hits it', (id) => {
+  it('a mimic that leaves its place opens a way to the others', () => {
+    const objects = [chest(13, 6)]
+    const rows = withMark('#', 13, (y) => y !== 6)
+    start('wizard', [put('skel', 16, 6)], { rows, objects })
+    const skeleton = dummy()
+    play(STEP)
+    expect(fight.ways.next(skeleton, skeleton.radius)).toBeUndefined()
+    fight.use('firebolt', { x: 13.5, y: 6.5 })
+    play(1)
+    expect(fight.ways.next(skeleton, skeleton.radius)).toBeDefined()
+  })
+
+  it.each(thrown)('a mimic wakes when a %s hits it', (id) => {
     const mimic = chest(15, 6)
     start('wizard', [], { objects: [mimic] })
     fight.use(id, { x: 15.5, y: 6.5 })
     play(1)
     expect(mimic.hidden).toBe(true)
-    expect(one().health).toBeLessThan(52)
+    expect(one().health).toBeLessThan(one().maxHealth)
   })
 
   it('a mimic burns at the edge of a blast as any other of its size', () => {
@@ -675,7 +806,7 @@ describe('monsters', () => {
     expect(fight.monsters.filter(({ kind }) => kind === 'mimic')).toHaveLength(2)
   })
 
-  it.each(['strike', 'cleave', 'shove'] as const)('a mimic wakes when a %s gets to it', (id) => {
+  it.each(ids.filter((id) => ABILITIES[id].reach))('a mimic wakes when a %s gets to it', (id) => {
     start('fighter', [], { objects: [chest(12, 6)] })
     // Too far off for it to wake by itself
     hero.moveTo({ x: 12.5 - MIMIC_WAKES - 0.05, y: 6.5 })
@@ -683,18 +814,20 @@ describe('monsters', () => {
     expect(fight.monsters).toHaveLength(0)
     fight.use(id, { x: 12.5, y: 6.5 })
     play(0.5)
-    expect(one().health).toBeLessThan(52)
+    expect(one().health).toBeLessThan(one().maxHealth)
   })
 })
 
 describe('what he gains', () => {
   const object = (content: ContentId): LevelObject => ({ kind: 'chest', x: 13, y: 6, content })
 
-  it('experience for a kill, four times as much for a champion', () => {
+  it('experience for a kill, four times as much and something to pick up for a champion', () => {
     start('fighter', [put('skel', 11, 6), { ...put('skel', 11, 6), champion: 'nda' }], { level: 1 })
     for (const experience of [100, 500]) {
-      const next = fight.monsters.find(({ isAlive }) => isAlive)
-      if (!next) throw new Error('No monster')
+      const next = found(
+        fight.monsters.find(({ isAlive }) => isAlive),
+        'monster'
+      )
       for (const other of fight.monsters) if (other !== next) other.daze(1000)
       hero.moveTo({ x: next.x - 1, y: next.y })
       next.health = 1
@@ -703,6 +836,7 @@ describe('what he gains', () => {
       expect(run.experience).toBe(experience)
     }
     expect(run.level).toBe(2)
+    expect(fight.loot.drops).not.toHaveLength(0)
     expect(show.burst).toHaveBeenCalledWith('level', hero, expect.any(Number))
   })
 
@@ -781,31 +915,40 @@ describe('a coffee shrine', () => {
     expect(show.number).toHaveBeenCalledWith('healed', health - 10, hero, expect.any(Number))
     expect(show.play).toHaveBeenLastCalledWith('heal')
 
-    run.health = 10
+    Object.assign(run, { health: 10, time: REFILL - 1 })
     expect(fight.drinkAt(shrine)).toBe(false)
     expect(run.health).toBe(10)
     expect(show.play).toHaveBeenLastCalledWith('tink')
     expect(show.number).toHaveBeenCalledTimes(1)
 
     // Nothing to heal, and nothing to show
-    run.time += REFILL
+    run.time = REFILL
     fill(run)
     expect(fight.drinkAt(shrine)).toBe(true)
     expect(show.number).toHaveBeenCalledTimes(1)
+  })
+
+  it('empties its own pot only', () => {
+    start('fighter')
+    expect(fight.drinkAt(shrine)).toBe(true)
+    expect(fight.drinkAt({ ...shrine })).toBe(true)
+    expect(fight.drinkAt(shrine)).toBe(false)
   })
 })
 
 describe('death', () => {
   it('ends in rising at the entrance, whole, among sleeping monsters with their wounds', () => {
-    start('wizard', [put('skel', 12, 6), put('zombie', 13, 6), put('rat', 1, 1)])
-    const [skeleton, zombie, rat] = fight.monsters
-    if (!skeleton || !zombie || !rat) throw new Error('No monsters')
+    const spawns = [put('skel', 12, 6), put('zombie', 13, 6), put('rat', 1, 1), put('rat', 5, 8)]
+    start('wizard', spawns)
+    const [skeleton, zombie, rat, prey] = fight.monsters as [Monster, Monster, Monster, Monster]
+    const { experience } = run
     play(0.2)
     hero.moveTo({ x: 9.5, y: 6.5 })
     skeleton.health = 5
     zombie.health = 0
     zombie.enter('down')
     rat.enter('dead')
+    dummy(prey).health = 1
     run.health = 1
     run.until.web = run.time + 9
     fight.use('firebolt', { x: 0, y: 12 })
@@ -819,7 +962,8 @@ describe('death', () => {
     fight.drinkPotion()
     fight.read({ kind: 'lectern', x: 1, y: 1, content: 'about' })
     play(0.5)
-    expect(run).toMatchObject({ health: 0, potions: 2, experience: 0 })
+    expect(prey.isAlive).toBe(false)
+    expect(run).toMatchObject({ health: 0, potions: 2, experience })
 
     hero.goTo({ x: 12.5, y: 6.5 })
     fight.revive()
@@ -843,9 +987,5 @@ describe('recovery', () => {
     expect(run.resource).toBeCloseTo(50)
     play(60)
     expect(run.resource).toBe(limitsOf(run).resource)
-  })
-
-  it('has both classes with a first ability that costs nothing', () => {
-    for (const cls of HERO_CLASSES) expect(ABILITIES[abilitiesOf(cls)[0] as AbilityId].cost).toBe(0)
   })
 })

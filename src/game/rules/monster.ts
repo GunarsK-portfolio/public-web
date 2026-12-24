@@ -3,16 +3,16 @@ import { fallOf, impactOf, MONSTER_SHEETS } from '../art/sheets'
 import { canStand, type Walk } from '../world/grid'
 import type { ChampionId, MonsterKind, Spawn } from '../world/level'
 import type { Random } from '../world/rng'
+import type { Fight } from './fight'
 import { HERO_RADIUS } from './hero'
 import { CHAMPIONS, girthOf, MONSTERS } from './monsters'
-import type { ProjectileKind } from './projectiles'
-import { Body, type Ways } from './steering'
+import { Body } from './steering'
 
 // How near the hero wakes one that sees him, in cells
 const WAKES_AT = 9
 // Cells beyond its reach that it starts an attack from, and that the blow still lands at
 const EAGER = 0.25
-const LENIENT = 0.7
+export const LENIENT = 0.7
 // Seconds one that gets up again stays down
 const DOWN = 1.6
 const FLINCH = 0.15
@@ -21,27 +21,6 @@ const FLASH = 0.09
 const KEEPER_HEALTH = 1.8
 
 type MonsterState = 'asleep' | 'chasing' | 'attacking' | 'stunned' | 'down' | 'dead'
-
-// What a monster meets
-export interface Surroundings {
-  readonly hero: Point
-  readonly isHeroUp: boolean
-  readonly isSealOpen: boolean
-  readonly walk: Walk
-  readonly ways: Ways
-  readonly monsters: readonly Monster[]
-  isSeen: (point: Point) => boolean
-  // Whether that kind of shot meets nothing on its way
-  fliesTo: (kind: ProjectileKind, from: Point, to: Point) => boolean
-  // Whether a blow that lands so many cells away gets to the hero
-  canStrike: (monster: Monster, reach: number) => boolean
-  wake: (monster: Monster) => void
-  strikeHero: (monster: Monster) => void
-  shoot: (monster: Monster, kind: ProjectileKind) => void
-  rise: (monster: Monster) => void
-  slam: (monster: Monster) => void
-  split: (monster: Monster) => void
-}
 
 export class Monster extends Body {
   readonly kind: MonsterKind
@@ -57,8 +36,8 @@ export class Monster extends Body {
   // Seconds left of a flinch, and of the flash of a hit
   flinch = 0
   flash = 0
-  // Its other arm's turn
-  isSecondArm = false
+  // The arm it strikes with, as its sheet names the pictures
+  swing: 'attack' | 'attack2' = 'attack'
   private stun = 0
   private hasStruck = false
   private isThrowing = false
@@ -158,7 +137,7 @@ export class Monster extends Body {
     this.flinch = FLINCH
   }
 
-  update(dt: number, around: Surroundings) {
+  update(dt: number, around: Fight) {
     const { isFalling } = this
     this.time += dt
     this.flash = Math.max(0, this.flash - dt)
@@ -193,12 +172,12 @@ export class Monster extends Body {
   }
 
   // The one that keeps the lair sleeps for as long as the seal holds
-  private notices(around: Surroundings) {
+  private notices(around: Fight) {
     if (this.isFinal && !around.isSealOpen) return false
     return around.isSeen(this) && distance(this, around.hero) < WAKES_AT
   }
 
-  private begin({ hero, walk }: Surroundings, isThrowing: boolean) {
+  private begin({ hero, walk }: Fight, isThrowing: boolean) {
     this.enter('attacking')
     if (this.rules.isTwoArmed) this.changeArm(hero, walk)
     this.hasStruck = false
@@ -215,12 +194,13 @@ export class Monster extends Body {
       [1, 1.6, 2.2].filter((far) => canStand(walk, along(ahead, side, far), 0)).length
     const first = roomTo({ x: -y, y: x })
     const second = roomTo({ x: y, y: -x })
-    this.isSecondArm = first === second ? !this.isSecondArm : second > first
+    const isSecond = first === second ? this.swing === 'attack' : second > first
+    this.swing = isSecond ? 'attack2' : 'attack'
   }
 
-  private attack(around: Surroundings) {
+  private attack(around: Fight) {
     const { reach, attackTime, throws } = this.rules
-    const impact = impactOf(MONSTER_SHEETS[this.kind], 'attack') ?? 0.6
+    const impact = impactOf(MONSTER_SHEETS[this.kind], this.swing) ?? 0.6
     this.face(around.hero)
     if (!this.hasStruck && this.time >= impact * attackTime) {
       this.hasStruck = true
@@ -231,7 +211,7 @@ export class Monster extends Body {
     if (this.time >= attackTime) this.enter('chasing')
   }
 
-  private chase(dt: number, around: Surroundings) {
+  private chase(dt: number, around: Fight) {
     const { hero, walk, ways } = around
     const { reach, throws, range = 0, keepsOff = 0, throwsEvery, bitesAt = 0 } = this.rules
     const away = distance(this, hero)
@@ -262,14 +242,10 @@ export class Monster extends Body {
   }
 
   // Its way, kept apart from the other monsters and off the hero
-  private pushed(way: Point | undefined, speed: number, { hero, monsters }: Surroundings): Point {
-    const push = { x: (way?.x ?? 0) * speed, y: (way?.y ?? 0) * speed }
+  private pushed(way: Point | undefined, speed: number, { hero, monsters }: Fight): Point {
+    let push = { x: (way?.x ?? 0) * speed, y: (way?.y ?? 0) * speed }
     const from = (other: Point, room: number, force: number) => {
-      const away = distance(this, other)
-      if (away >= room || away < 0.001) return
-      const off = towards(other, this)
-      push.x += off.x * force
-      push.y += off.y * force
+      if (distance(this, other) < room) push = along(push, towards(other, this), force)
     }
     for (const other of monsters)
       if (other !== this && other.isAlive) from(other, (this.radius + other.radius) * 1.1, 1.2)

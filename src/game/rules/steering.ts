@@ -32,8 +32,8 @@ const SQUEEZE = 2
 export const SQUEEZED = 0.45
 // Seconds it stands before it turns to the hero
 const STILL_AFTER = 0.15
-// Each picture keeps most of the way it faces
-const eased = (from: number, to: number) => from * 0.82 + to * 0.18
+// The share of the way it faces that is left after a 60th of a second
+const KEPT = 0.82
 
 const isWide = (radius: number) => radius > WIDE
 
@@ -166,6 +166,8 @@ export class Body {
     const from = { x: this.x, y: this.y }
     if (lengthOf(way) > 0.2) this.steer({ x: way.x * dt, y: way.y * dt }, walk)
     const step = { x: this.x - from.x, y: this.y - from.y }
+    const kept = KEPT ** (dt * 60)
+    const eased = (from: number, to: number) => from * kept + to * (1 - kept)
     this.heading = { x: eased(this.heading.x, step.x), y: eased(this.heading.y, step.y) }
     this.isWalking = lengthOf(step) > speed * dt * 0.2
     this.still = this.isWalking ? 0 : this.still + dt

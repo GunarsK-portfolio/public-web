@@ -1,5 +1,5 @@
 import { vi, afterEach } from 'vitest'
-import { config } from '@vue/test-utils'
+import { config, enableAutoUnmount } from '@vue/test-utils'
 
 // Mock localStorage
 const localStorageMock = {
@@ -63,3 +63,6 @@ config.global.stubs = {}
 afterEach(() => {
   vi.clearAllMocks()
 })
+
+// Before the mocks are cleared, since hooks after a test run last to first
+enableAutoUnmount(afterEach)

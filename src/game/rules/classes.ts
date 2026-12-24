@@ -12,8 +12,6 @@ interface ClassRules {
   liquid: Liquid
   // His armour class in the kit he starts with
   armour: number
-  // Only who reads them finds scrolls
-  readsScrolls?: boolean
 }
 
 export const CLASSES: Record<HeroClass, ClassRules> = {
@@ -25,7 +23,6 @@ export const CLASSES: Record<HeroClass, ClassRules> = {
     resourceName: 'Mana',
     liquid: 'mana',
     armour: 11,
-    readsScrolls: true,
   },
   fighter: {
     name: 'Fighter',

@@ -19,12 +19,10 @@ export const spanOf = (level: number) => ({
   levelEnd: THRESHOLDS[level],
 })
 
-const levelAt = (experience: number) => THRESHOLDS.filter((least) => experience >= least).length
-
 // A new level fills both globes; tells whether there was one
 export function gain(run: Run, experience: number): boolean {
   run.experience += experience
-  const level = levelAt(run.experience)
+  const level = THRESHOLDS.filter((least) => run.experience >= least).length
   if (level === run.level) return false
   run.level = level
   fill(run)

@@ -15,25 +15,30 @@
       <TitleCard
         v-if="!isStarted"
         v-model:cls="cls"
+        v-model:setting="place"
         :progress="progress"
         :ready="isReady"
         :failed="hasFailed"
         @enter="enter"
       />
-      <GameHud
-        v-else
-        :cls="cls"
-        :vitals="vitals"
-        :map="map"
-        :target="target"
-        :banner="banner"
-        :paused="isPaused"
-        :refusals="refusals"
-        @use="(id) => game?.use(id)"
-      />
+      <GameHud v-else :cls="cls" v-bind="hud" :paused="isPaused" @use="(id) => game?.use(id)" />
     </Transition>
-    <GameMenu v-model:open="isMenuOpen" v-model:sound="sound" @new-run="newRun" />
-    <DeathDialog :open="isDead" @update:open="rise" @new-run="newRun" />
+    <AppDialog v-model:open="isMenuOpen" title="Menu">
+      <ul class="inline-list">
+        <li><AppButton variant="main" @click="newRun">New run</AppButton></li>
+        <li>
+          <AppButton @click="sound = !sound">
+            {{ sound ? 'Turn sound off' : 'Turn sound on' }}
+          </AppButton>
+        </li>
+      </ul>
+    </AppDialog>
+    <AppDialog :open="isDead" title="You died" @update:open="rise">
+      <ul class="inline-list">
+        <li><AppButton variant="main" @click="rise">Rise again</AppButton></li>
+        <li><AppButton @click="newRun">New run</AppButton></li>
+      </ul>
+    </AppDialog>
     <PortfolioPanel
       v-if="panel"
       :content="panel.content"
@@ -53,25 +58,25 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  shallowReactive,
   shallowRef,
   useTemplateRef,
   watch,
 } from 'vue'
 import { useRoute } from 'vue-router'
-import DeathDialog from '../components/game/DeathDialog.vue'
 import GameHud from '../components/game/GameHud.vue'
-import GameMenu from '../components/game/GameMenu.vue'
 import TitleCard from '../components/game/TitleCard.vue'
 import AppButton from '../components/shared/AppButton.vue'
+import AppDialog from '../components/shared/AppDialog.vue'
 import { useGameSave } from '../composables/useGameSave'
 import { featuredOf, usePortfolioContent } from '../composables/usePortfolioContent'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { useToast } from '../composables/useToast'
 import { isHeroClass } from '../game/rules/classes'
-import { randomSeed } from '../game/run'
-import type { GameHandle, GameStats, MapView, Target, Titled, Vitals } from '../game/types'
+import { randomSeed, rollSetting } from '../game/run'
+import type { GameHandle, GameStats, HudView } from '../game/types'
 import { MOST_CHESTS, type PanelId } from '../game/world/level'
-import { isSettingId } from '../game/world/settings'
+import { isSettingId, type SettingId } from '../game/world/settings'
 import { SITE } from '../site'
 import { focusMain, returnFocus } from '../utils/focus'
 import { reloadForMissingChunk } from '../utils/missingChunk'
@@ -84,11 +89,16 @@ const toast = useToast()
 // All of it, so a panel opens at once
 const { projects } = usePortfolioContent()
 
-// ?seed= makes a test run, which may name its class and its place too
+// ?seed= makes a test run, which may name its class and its place too, and never rolls one
 const { query } = useRoute()
 const isTest = 'seed' in query
 const cls = ref(isTest && isHeroClass(query.class) ? query.class : save.value.cls)
-const setting = isTest && isSettingId(query.setting) ? query.setting : 'crypt'
+
+// The level in front of him, in another place than on his last visit
+const asked = isSettingId(query.setting) ? query.setting : 'crypt'
+let seed = query.seed ? Number(query.seed) : randomSeed()
+const setting = ref(isTest ? asked : rollSetting(save.value.setting))
+if (!isTest) updateSave({ setting: setting.value })
 
 const stage = useTemplateRef('stage')
 const progress = ref(0)
@@ -99,13 +109,7 @@ const isDead = ref(false)
 const panel = shallowRef<{ content: PanelId; project?: number | undefined }>()
 const hasFailed = ref(false)
 const stats = ref<GameStats>()
-
-// What the HUD shows, as the game tells it
-const vitals = shallowRef<Vitals>()
-const map = shallowRef<MapView>()
-const target = shallowRef<Target>()
-const banner = shallowRef<Titled>()
-const refusals = ref(0)
+const hud = shallowReactive<HudView>({ refusals: 0 })
 
 let game: GameHandle | undefined
 
@@ -116,7 +120,7 @@ const destroy = () => {
 
 const fail = (error: unknown) => {
   console.error(error)
-  // The class picker and "Enter" go away, and the focus may be in them
+  // The pickers and "Enter" go away, and the focus may be in them
   const focused = document.activeElement as HTMLElement | null
   hasFailed.value = true
   destroy()
@@ -152,8 +156,8 @@ const load = async () => {
   if (!engine || !stage.value) return
   game = engine.createGame(stage.value, {
     cls: cls.value,
-    setting,
-    seed: query.seed ? Number(query.seed) : randomSeed(),
+    setting: setting.value,
+    seed,
     projects: chests,
     reducedMotion: prefersReducedMotion(),
     sound: save.value.sound,
@@ -162,13 +166,13 @@ const load = async () => {
       progress: (share) => (progress.value = share),
       ready: () => (isReady.value = true),
       error: fail,
-      hud: (now) => (vitals.value = now),
-      map: (now) => (map.value = now),
-      target: (now) => (target.value = now),
-      banner: (now) => (banner.value = now),
+      hud: (now) => (hud.vitals = now),
+      map: (now) => (hud.map = now),
+      target: (now) => (hud.target = now),
+      banner: (now) => (hud.banner = now),
       toast: (kind, text) => toast[kind](text),
       panel: (content, project) => (panel.value = { content, project }),
-      refused: () => refusals.value++,
+      refused: () => hud.refusals++,
       died: () => (isDead.value = true),
       stats: (now) => (stats.value = now),
     },
@@ -181,23 +185,33 @@ const enter = () => {
   game?.start()
 }
 
+// However the dialog closes but for a new run
 const rise = () => {
   isDead.value = false
   game?.rise()
 }
 
-// Back to the title card, in front of another crypt
+// Another level; a game still on its way takes the newest
+const goTo = (newSeed: number, newSetting: SettingId) => {
+  if (newSetting !== setting.value) updateSave({ setting: newSetting })
+  seed = newSeed
+  setting.value = newSetting
+  isReady.value = false
+  game?.newRun(seed, newSetting)
+}
+const place = computed({ get: () => setting.value, set: (picked) => goTo(seed, picked) })
+
+// Back to the title card, in front of another level
 const newRun = () => {
   isMenuOpen.value = false
   isDead.value = false
   panel.value = undefined
   isStarted.value = false
-  isReady.value = false
   // The new level tells of an object, and its first room, only once there is one
-  target.value = undefined
-  banner.value = undefined
+  hud.target = undefined
+  hud.banner = undefined
   toast.clearPassing()
-  game?.newRun(randomSeed())
+  goTo(randomSeed(), isTest ? setting.value : rollSetting(setting.value))
   // The dialog may have handed it back to the HUD, which goes away
   void nextTick(() => focusMain())
 }

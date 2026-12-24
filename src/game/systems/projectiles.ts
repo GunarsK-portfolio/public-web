@@ -1,16 +1,17 @@
 import type { GameObjects, Scene } from 'phaser'
-import { depthAt, pixelAt, stepAt, toScreen } from '../iso'
+import type { BurstKind } from '../art/bursts'
+import { stepAt, toScreen } from '../iso'
 import type { Lamp } from '../rules/light'
 import type { Projectile, ProjectileKind } from '../rules/projectiles'
-import type { Particles, TrailKind } from './particles'
-import { addShape, dropGone, pictureAt, type Reel } from './textures'
+import type { Particles } from './particles'
+import { addShape, dropGone, pictureAt, standAt, type Reel } from './textures'
 
 // How each kind is drawn
 interface Flying {
   reel: Reel
   // Points the way it flies
   isTurned?: boolean
-  trail?: TrailKind
+  trail?: BurstKind
   light?: Pick<Lamp, 'radius' | 'power'>
 }
 
@@ -50,12 +51,9 @@ export class ProjectilesView {
       this.images.set(shot, image)
       image.setVisible(shot.delay <= 0 && isSeen(shot))
       if (!image.visible) continue
-      const at = pixelAt(shot)
+      image.setTexture(pictureAt(reel, age * FPS))
+      standAt(image, shot, 'shot', flight.height)
       const way = toScreen(stepAt(angle))
-      image
-        .setTexture(pictureAt(reel, age * FPS))
-        .setPosition(at.x, at.y - flight.height)
-        .setDepth(depthAt(shot, 'shot'))
       if (isTurned) image.setRotation(Math.atan2(way.y, way.x))
       else image.setFlipX(way.x < 0)
       if (trail && Math.random() < dt * TRAIL) this.particles.burst(trail, shot, flight.height)

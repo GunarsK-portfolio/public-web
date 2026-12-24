@@ -3,7 +3,7 @@ import { CLASSES } from './rules/classes'
 import type { HeroClass } from './types'
 import type { LevelObject } from './world/level'
 import { createRandom, type Random } from './world/rng'
-import type { SettingId } from './world/settings'
+import { SETTING_IDS, type SettingId } from './world/settings'
 
 // Seconds a coffee shrine rests between two cups
 export const REFILL = 60
@@ -24,7 +24,7 @@ export interface Run {
   setting: SettingId
   // For what changes a fight, apart from the level's
   random: Random
-  // Seconds played
+  // Seconds it has gone on, those behind the title card among them
   time: number
   level: number
   experience: number
@@ -48,6 +48,10 @@ export interface Run {
 
 export const randomSeed = () => 1 + Math.floor(Math.random() * 1e6)
 
+// Any place but the last one
+export const rollSetting = (last?: SettingId) =>
+  createRandom(randomSeed()).pick(SETTING_IDS.filter((id) => id !== last))
+
 // What a hero's globes hold at his level
 export const limitsOf = ({ cls, level }: Pick<Run, 'cls' | 'level'>) => ({
   health: CLASSES[cls].health[level - 1] as number,
@@ -63,16 +67,15 @@ export const lasts = ({ until, time }: Run, effect: keyof Run['until']) => time 
 export const aidOf = (run: Run) => AIDS.find((aid) => lasts(run, aid))
 
 export function createRun({ cls, seed, setting }: Pick<Run, 'cls' | 'seed' | 'setting'>): Run {
-  const level = 1
   return {
     cls,
     seed,
     setting,
     random: createRandom(seed),
     time: 0,
-    level,
+    level: 1,
     experience: 0,
-    ...limitsOf({ cls, level }),
+    ...limitsOf({ cls, level: 1 }),
     potions: 2,
     scrolls: 0,
     second: abilitiesOf(cls)[1] as AbilityId,
@@ -83,12 +86,4 @@ export function createRun({ cls, seed, setting }: Pick<Run, 'cls' | 'seed' | 'se
     objectsRead: new Set(),
     shrines: new Map(),
   }
-}
-
-// Fills both globes; false while the pot is empty
-export function drink(run: Run, shrine: LevelObject): boolean {
-  if (run.time < (run.shrines.get(shrine) ?? 0)) return false
-  fill(run)
-  run.shrines.set(shrine, run.time + REFILL)
-  return true
 }

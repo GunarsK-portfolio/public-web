@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ada } from '../__tests__/content'
 import { addMain, press } from '../__tests__/dom'
+import { found } from '../__tests__/found'
 import { routerAt } from '../__tests__/router'
 import { VITALS } from '../__tests__/vitals'
 import { useGameSave } from '../composables/useGameSave'
@@ -26,6 +27,9 @@ const handle = {
 }
 const createGame = vi.fn<(parent: HTMLElement, options: GameOptions) => GameHandle>(() => handle)
 
+// What the game was created with last
+const options = () => createGame.mock.lastCall?.[1]
+
 vi.mock('../game', () => ({
   createGame: (parent: HTMLElement, options: GameOptions) => createGame(parent, options),
 }))
@@ -38,6 +42,13 @@ vi.mock('../services', () => ({
     getProjects: vi.fn(() => Promise.resolve([{ featured: true }, { featured: false }])),
   },
 }))
+
+// Kept as a browser keeps it, since each visit reads the save again
+let stored: string | null = null
+vi.mocked(localStorage.getItem).mockImplementation(() => stored)
+vi.mocked(localStorage.setItem).mockImplementation((_key, value) => {
+  stored = value
+})
 
 const { save, updateSave } = useGameSave()
 
@@ -53,29 +64,24 @@ const pastPaint = () => new Promise((resolve) => setTimeout(resolve, 50))
 const loaded = async (): Promise<GameEvents> => {
   await vi.waitFor(() => expect(createGame).toHaveBeenCalled())
   await flushPromises()
-  const options = createGame.mock.lastCall?.[1]
-  if (!options) throw new Error('The game was not created')
-  return options.on
+  return found(options(), 'game').on
 }
 
 const enterButton = (wrapper: Wrapper) => wrapper.get('button')
 const plainLink = (wrapper: Wrapper) => wrapper.get('a[href="/resume"]')
 
 beforeEach(() => {
-  updateSave({ cls: 'wizard', sound: true, plain: false })
+  updateSave({ cls: 'wizard', setting: undefined, sound: true, plain: false })
 })
 
 describe('Play', () => {
   // First: the content is shared module state, so later tests find it loaded
-  it('waits for the projects, then builds a crypt with a chest for each featured one', async () => {
+  it('waits for the projects, then builds a level with a chest for each featured one', async () => {
     const down = Promise.reject(new Error('down'))
     vi.mocked(api.getProjects).mockReturnValueOnce(down)
     const without = await render()
     await loaded()
-    expect(createGame).toHaveBeenLastCalledWith(
-      expect.any(HTMLElement),
-      expect.objectContaining({ projects: MOST_CHESTS })
-    )
+    expect(options()).toMatchObject({ projects: MOST_CHESTS })
     without.unmount()
     createGame.mockClear()
 
@@ -85,16 +91,12 @@ describe('Play', () => {
         answer = resolve
       })
     )
-    const wrapper = await render()
+    await render()
     await pastPaint()
     expect(createGame).not.toHaveBeenCalled()
     answer([{ featured: true }, { featured: false }] as Project[])
     await loaded()
-    expect(createGame).toHaveBeenCalledWith(
-      expect.any(HTMLElement),
-      expect.objectContaining({ projects: 1 })
-    )
-    wrapper.unmount()
+    expect(options()).toMatchObject({ projects: 1 })
   })
 
   it('puts the plain version first and shows how far the game has loaded', async () => {
@@ -112,7 +114,6 @@ describe('Play', () => {
     on.ready()
     await flushPromises()
     expect(enterButton(wrapper).text()).toBe('Enter')
-    wrapper.unmount()
   })
 
   it('starts the game on Enter, and only that forgets the plain version', async () => {
@@ -126,7 +127,6 @@ describe('Play', () => {
     await enterButton(wrapper).trigger('click')
     expect(handle.start).toHaveBeenCalledTimes(1)
     expect(save.value.plain).toBe(false)
-    wrapper.unmount()
   })
 
   it('changes the hero with the choice and remembers it', async () => {
@@ -135,7 +135,56 @@ describe('Play', () => {
     await wrapper.get('input[value="fighter"]').setValue()
     expect(handle.setClass).toHaveBeenCalledWith('fighter')
     expect(save.value.cls).toBe('fighter')
-    wrapper.unmount()
+  })
+
+  // The place and the seed of the game, or of the last level it was asked for
+  const levelNow = () => {
+    const { seed, setting } = options() ?? {}
+    return handle.newRun.mock.lastCall ?? [seed, setting]
+  }
+  const chosen = (wrapper: Wrapper) =>
+    wrapper.findAll<HTMLInputElement>('input:checked').map(({ element }) => element.value)
+
+  it('rolls another place than the last one at each visit, whatever the address asks, and saves it at once', async () => {
+    let last: string | undefined
+    for (let visit = 0; visit < 6; visit++) {
+      createGame.mockClear()
+      const wrapper = await render('/?setting=castle')
+      const { setting } = save.value
+      expect(setting).toBeDefined()
+      expect(setting).not.toBe(last)
+      expect(chosen(wrapper)).toEqual(['wizard', setting])
+      await loaded()
+      expect(levelNow()[1]).toBe(setting)
+      wrapper.unmount()
+      last = setting
+    }
+  })
+
+  it('goes to the place picked with the same seed, saves it, and waits for it', async () => {
+    updateSave({ setting: 'castle' })
+    const wrapper = await render('/?seed=7')
+    const on = await loaded()
+    expect(save.value.setting).toBe('castle')
+    on.ready()
+    await flushPromises()
+    expect(enterButton(wrapper).text()).toBe('Enter')
+    await wrapper.get('input[value="swamp"]').setValue()
+    expect(handle.newRun.mock.calls).toEqual([[7, 'swamp']])
+    expect(save.value.setting).toBe('swamp')
+    expect(enterButton(wrapper).text()).toBe('Loading')
+    on.ready()
+    await flushPromises()
+    expect(enterButton(wrapper).text()).toBe('Enter')
+  })
+
+  it('starts in the place picked while the game still loads', async () => {
+    const wrapper = await render('/?seed=7')
+    await wrapper.get('input[value="swamp"]').setValue()
+    await wrapper.get('input[value="mines"]').setValue()
+    await loaded()
+    expect(options()).toMatchObject({ seed: 7, setting: 'mines' })
+    expect(handle.newRun).not.toHaveBeenCalled()
   })
 
   // Enters the dungeon and hands back what the game would call
@@ -147,10 +196,13 @@ describe('Play', () => {
     await vi.waitFor(() => expect(wrapper.find('.game-hud').exists()).toBe(true))
     return on
   }
+  const play = async () => {
+    const wrapper = await render()
+    return { wrapper, on: await playing(wrapper) }
+  }
 
   it('shows in play what the game tells', async () => {
-    const wrapper = await render()
-    const on = await playing(wrapper)
+    const { wrapper, on } = await play()
     on.hud({ ...VITALS, health: 12 })
     on.target({ title: 'Lectern', about: 'About me' })
     on.banner({ title: 'The library' })
@@ -160,12 +212,10 @@ describe('Play', () => {
     expect(wrapper.get('.target-readout').text()).toContain('Lectern')
     expect(wrapper.get('.title-banner').text()).toBe('The library')
     expect(useToast().toasts.value.map(({ text }) => text)).toEqual(['The seal holds.'])
-    wrapper.unmount()
   })
 
   it('hands an ability pressed in the HUD to the game, and shows that the globe lacks for one', async () => {
-    const wrapper = await render()
-    const on = await playing(wrapper)
+    const { wrapper, on } = await play()
     on.hud(VITALS)
     await flushPromises()
     await wrapper.get('button[aria-label="Fire Bolt"]').trigger('pointerdown', { button: 0 })
@@ -173,24 +223,20 @@ describe('Play', () => {
     on.refused()
     await flushPromises()
     expect(Element.prototype.animate).toHaveBeenCalledTimes(1)
-    wrapper.unmount()
   })
 
   it('pauses the game while the menu is open', async () => {
-    const wrapper = await render()
-    await playing(wrapper)
+    const { wrapper } = await play()
     await press(wrapper, 'Menu')
     expect(handle.pause).toHaveBeenCalledTimes(1)
     expect(handle.resume).not.toHaveBeenCalled()
 
     await press(wrapper, 'Close')
     expect(handle.resume).toHaveBeenCalledTimes(1)
-    wrapper.unmount()
   })
 
   it.each(['Rise again', 'Close'])('raises the hero on "%s"', async (name) => {
-    const wrapper = await render()
-    const on = await playing(wrapper)
+    const { wrapper, on } = await play()
     on.died()
     await flushPromises()
     expect(wrapper.get('dialog[open] h2').text()).toBe('You died')
@@ -200,13 +246,11 @@ describe('Play', () => {
     expect(handle.rise).toHaveBeenCalledTimes(1)
     expect(handle.resume).toHaveBeenCalledTimes(1)
     expect(wrapper.find('dialog[open]').exists()).toBe(false)
-    wrapper.unmount()
   })
 
   it('leaves the dead hero for a new run, and the focus with the page', async () => {
     const main = addMain()
-    const wrapper = await render()
-    const on = await playing(wrapper)
+    const { wrapper, on } = await play()
     on.hud(VITALS)
     await flushPromises()
     wrapper.get<HTMLElement>('.resource-orb').element.focus()
@@ -217,13 +261,10 @@ describe('Play', () => {
     expect(handle.rise).not.toHaveBeenCalled()
     expect(wrapper.find('dialog[open]').exists()).toBe(false)
     expect(document.activeElement).toBe(main)
-    wrapper.unmount()
-    main.remove()
   })
 
   it('opens what the hero reads, with the game paused until it closes', async () => {
-    const wrapper = await render()
-    const on = await playing(wrapper)
+    const { wrapper, on } = await play()
     on.panel('miniatures')
     await vi.waitFor(() => expect(wrapper.find('dialog[open]').exists()).toBe(true))
     expect(wrapper.get('dialog[open] h2').text()).toBe('Miniatures')
@@ -232,42 +273,36 @@ describe('Play', () => {
     await press(wrapper.get('dialog[open]'), 'Close')
     expect(wrapper.find('dialog[open]').exists()).toBe(false)
     expect(handle.resume).toHaveBeenCalledTimes(1)
-    wrapper.unmount()
   })
 
   it('leaves the hoard for a new run', async () => {
-    const wrapper = await render()
-    const on = await playing(wrapper)
+    const { wrapper, on } = await play()
     on.panel('contact')
     await vi.waitFor(() => expect(wrapper.find('dialog[open]').text()).toContain('New run'))
     await press(wrapper.get('dialog[open]'), 'New run')
     expect(handle.newRun).toHaveBeenCalledTimes(1)
     expect(wrapper.find('dialog[open]').exists()).toBe(false)
-    wrapper.unmount()
   })
 
   it('turns the sound off, and remembers it', async () => {
-    const wrapper = await render()
-    await playing(wrapper)
+    const { wrapper } = await play()
     await press(wrapper, 'Menu')
     await press(wrapper, 'Turn sound off')
     expect(handle.setSound).toHaveBeenCalledWith(false)
     expect(save.value.sound).toBe(false)
     await press(wrapper, 'Turn sound on')
     expect(handle.setSound).toHaveBeenLastCalledWith(true)
-    wrapper.unmount()
   })
 
   it('goes back to the title card for a new run, in the same game', async () => {
     const main = addMain()
-    const wrapper = await render()
-    const on = await playing(wrapper)
+    const { wrapper, on } = await play()
     on.target({ title: 'Lectern' })
     on.banner({ title: 'The library' })
     on.toast('info', 'Casts Fireball once.')
     await press(wrapper, 'Menu')
     await press(wrapper, 'New run')
-    expect(handle.newRun).toHaveBeenCalledWith(expect.any(Number))
+    expect(handle.newRun).toHaveBeenCalledWith(expect.any(Number), expect.any(String))
     expect(handle.resume).toHaveBeenCalledTimes(1)
     expect(document.activeElement).toBe(main)
     await vi.waitFor(() => expect(wrapper.find('.title-card').exists()).toBe(true))
@@ -283,8 +318,26 @@ describe('Play', () => {
     expect(wrapper.get('.target-readout').text()).toBe('')
     expect(wrapper.get('.title-banner').text()).toBe('')
     expect(useToast().toasts.value).toEqual([])
-    wrapper.unmount()
-    main.remove()
+  })
+
+  it.each([
+    ['/', false],
+    ['/?seed=7&setting=forest', true],
+  ])('at %s a new run keeps the place picked: %s', async (path, isKept) => {
+    const wrapper = await render(path)
+    for (const picked of ['swamp', 'mines', 'castle']) {
+      await wrapper.get(`input[value="${picked}"]`).setValue()
+      await playing(wrapper)
+      const [seed, setting] = levelNow()
+      expect(setting).toBe(picked)
+      await press(wrapper, 'Menu')
+      await press(wrapper, 'New run')
+      const [newSeed, newSetting] = levelNow()
+      expect(newSeed).not.toBe(seed)
+      expect(newSetting === picked).toBe(isKept)
+      expect(save.value.setting).toBe(newSetting)
+      await vi.waitFor(() => expect(wrapper.find('.title-card').exists()).toBe(true))
+    }
   })
 
   it('says so when the game cannot start, with the plain version as the main button', async () => {
@@ -296,7 +349,6 @@ describe('Play', () => {
     await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
     expect(wrapper.find('.title-card button').exists()).toBe(false)
     expect(plainLink(wrapper).classes()).toContain('app-button--main')
-    wrapper.unmount()
   })
 
   it('takes the game down when its art does not load', async () => {
@@ -320,8 +372,6 @@ describe('Play', () => {
     on.error(new Error('The art did not load: tiles-0'))
     await flushPromises()
     expect(document.activeElement).toBe(main)
-    wrapper.unmount()
-    main.remove()
   })
 
   it('creates no game for a visitor who has left', async () => {
@@ -334,28 +384,29 @@ describe('Play', () => {
   it.each([7, 0])('takes seed %i and the class of a test run from the address', async (seed) => {
     const wrapper = await render(`/?seed=${seed}&class=fighter`)
     const on = await loaded()
-    expect(createGame).toHaveBeenCalledWith(
-      expect.any(HTMLElement),
-      expect.objectContaining({ seed, cls: 'fighter', test: true })
-    )
+    expect(options()).toMatchObject({ seed, cls: 'fighter', test: true })
     on.stats({ loadMs: 900, fps: 60 })
     await flushPromises()
     expect(wrapper.text()).toContain('900 ms, 60 fps')
-    wrapper.unmount()
   })
 
   it.each([
     ['/?seed=1&setting=forest', 'forest'],
     ['/?seed=1&setting=moon', 'crypt'],
-    ['/?setting=forest', 'crypt'],
+    ['/?seed=1', 'crypt'],
   ])('at %s plays in the %s', async (path, setting) => {
-    const wrapper = await render(path)
+    await render(path)
     await loaded()
-    expect(createGame).toHaveBeenCalledWith(
-      expect.any(HTMLElement),
-      expect.objectContaining({ setting })
-    )
-    wrapper.unmount()
+    expect(options()).toMatchObject({ setting })
+  })
+
+  it('starts the game with the saved sound and the wish for less motion, and as a test only with a seed', async () => {
+    updateSave({ sound: false })
+    vi.mocked(window.matchMedia).mockReturnValueOnce({ matches: true } as MediaQueryList)
+    await render('/?class=fighter')
+    await loaded()
+    const wanted = { cls: 'wizard', sound: false, reducedMotion: true, test: false }
+    expect(options()).toMatchObject(wanted)
   })
 
   describe('when the engine does not load', () => {
@@ -380,7 +431,6 @@ describe('Play', () => {
       vi.resetModules()
       const wrapper = await render()
       await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
-      wrapper.unmount()
     })
 
     it('leaves alone a visitor who has left', async () => {

@@ -234,6 +234,7 @@ a {
   :root {
     --gutter: var(--space-3);
     --frame-pad: var(--space-4);
+    --title-gap: 17dvh;
   }
 }
 

@@ -53,7 +53,6 @@ describe('AppButton', () => {
     await button.trigger('click')
     expect(onClick).toHaveBeenCalledOnce()
     expect(onSubmit).toHaveBeenCalledOnce()
-    wrapper.unmount()
     form.remove()
   })
 

@@ -22,15 +22,15 @@ import { MonstersView } from '../systems/monsters'
 import { Particles } from '../systems/particles'
 import { ProjectilesView } from '../systems/projectiles'
 import { hasSheet, loadSheet, paintEffects } from '../systems/textures'
-import type { ActionId, GameOptions, HeroClass } from '../types'
+import type { GameOptions, HeroClass } from '../types'
 import { generate } from '../world/generate'
 import { walkOn } from '../world/grid'
 import type { Level, LevelObject } from '../world/level'
-import { SETTINGS } from '../world/settings'
+import { SETTINGS, type SettingId } from '../world/settings'
 
 // Pixels from the hero's feet up to where the camera looks
 const EYE_HEIGHT = 18
-// These sheets come once the game is on, and the seconds until one that failed is asked for again
+// These sheets come once he has started, and the seconds until one that failed is asked for again
 const LATE = [MONSTER_SHEETS.monolith, MONSTER_SHEETS.micro]
 const LATE_EVERY = 5
 
@@ -53,6 +53,8 @@ export class PlayScene extends Scene {
   private lootView!: LootView
   private projectilesView!: ProjectilesView
   private lateIn = 0
+  // Another level is asked for and not there yet
+  private isStale = false
 
   constructor(
     private readonly options: GameOptions,
@@ -75,7 +77,8 @@ export class PlayScene extends Scene {
 
   create() {
     const { projects, reducedMotion, on } = this.options
-    const { seed, setting, cls } = this.run
+    const { seed, setting } = this.run
+    this.isStale = false
     // What fails from here on ends no game
     this.load.removeAllListeners()
     paintEffects(this)
@@ -89,9 +92,9 @@ export class PlayScene extends Scene {
     this.lootView = new LootView(this, tintFor)
     this.projectilesView = new ProjectilesView(this, this.particles)
     const { explored, inSight } = this.light
-    this.fight = this.buildFight(cls)
+    this.fight = this.buildFight()
     this.heroView = new HeroView(this, this.fight.hero, this.runOf, tintFor, reducedMotion)
-    this.heroSystem = new Orders(this.level, this.fight, this.runOf, (object) => this.use(object))
+    this.heroSystem = new Orders(this.fight, (object) => this.use(object))
     const hover = new Hover(this.view, explored, this.fight)
     this.controls = new Input(this, this.heroSystem, hover)
     this.eye = new Eye()
@@ -103,12 +106,14 @@ export class PlayScene extends Scene {
     this.renderer.on(Renderer.Events.RESTORE_WEBGL, this.view.drawFloor)
     this.events.once(Scenes.Events.SHUTDOWN, this.tidy)
     this.events.once(Scenes.Events.DESTROY, this.tidy)
-    this.events.once(Scenes.Events.POST_UPDATE, on.ready)
+    this.events.once(Scenes.Events.POST_UPDATE, () => {
+      if (!this.isStale) on.ready()
+    })
   }
 
   // Whether something moves, or loads; the torches alone need few pictures
   get isLively() {
-    if (!this.eye) return true
+    if (!this.eye || this.isStale) return true
     return (
       this.controls.isLively ||
       this.fight.hero.isOnTheMove ||
@@ -120,11 +125,17 @@ export class PlayScene extends Scene {
   }
 
   override update(time: number, delta: number) {
+    // The old level would play on in the new run
+    if (this.isStale) {
+      // Cut off in the middle, the loader would ask for its files twice
+      if (!this.load.isLoading()) this.scene.restart()
+      return
+    }
     const dt = Math.min(MAX_STEP, delta / 1000)
     const seconds = time / 1000
     const { effects, fight, heroSystem, light, particles, projectilesView } = this
     const { hero } = heroSystem
-    this.loadLate(dt)
+    if (this.controls.isOn) this.loadLate(dt)
     const steer = this.controls.update(dt)
     const steps = Math.ceil(dt / RULE_STEP)
     for (let step = 0; step < steps; step++) this.goOn(dt / steps, steer)
@@ -148,33 +159,31 @@ export class PlayScene extends Scene {
     this.controls.isOn = true
   }
 
-  act(id: ActionId) {
-    this.heroSystem.act(id)
-  }
-
   rise() {
     this.fight.revive()
-    // There at once, not across the whole crypt
+    // There at once, not across the whole level
     this.eye = new Eye()
   }
 
-  newRun(seed: number) {
-    this.run = createRun({ ...this.run, seed })
-    this.scene.restart()
+  newRun(seed: number, setting: SettingId) {
+    this.run = createRun({ ...this.run, seed, setting })
+    // create() builds from the newest run, however many were asked for until then
+    if (!this.level) return
+    this.isStale = true
+    this.controls.isOn = false
   }
 
   setClass(cls: HeroClass) {
     this.run = createRun({ ...this.run, cls })
-    this.heroView?.changeClass()
   }
 
   private readonly runOf = () => this.run
 
-  private buildFight(cls: HeroClass) {
+  private buildFight() {
     const { entrance } = this.level
     const walk = walkOn(this.level, () => this.run.isSealOpen)
     const home = centreOf({ x: entrance.cx, y: entrance.cy + 1 })
-    const hero = new Hero(home, walk, HERO_SHEETS[cls].meta.stride)
+    const hero = new Hero(home, walk)
     const { number, flare, shake } = this.effects
     const show = {
       number,
@@ -192,7 +201,7 @@ export class PlayScene extends Scene {
   private goOn(dt: number, steer: Point | null) {
     this.run.time += dt
     this.heroSystem.update(dt, steer)
-    // Until he starts, the crypt is a backdrop
+    // Until he starts, the level is a backdrop
     if (this.controls.isOn) this.fight.update(dt)
   }
 

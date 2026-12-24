@@ -36,7 +36,7 @@ export const turnTo = (from: number, to: number) =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
 // Of two as near, the first
-export function nearest<T>(items: readonly T[], awayOf: (item: T) => number): T | undefined {
+export function nearest<T>(items: Iterable<T>, awayOf: (item: T) => number): T | undefined {
   let found: T | undefined
   let least = Infinity
   for (const item of items) {
@@ -88,9 +88,9 @@ const LAYERS = {
   dust: 5,
   spark: 6,
 }
+export type Layer = keyof typeof LAYERS
 // What stands further down the screen is drawn later
-export const depthAt = ({ x, y }: Point, layer: keyof typeof LAYERS) =>
-  100 + (x + y) * 10 + LAYERS[layer]
+export const depthAt = ({ x, y }: Point, layer: Layer) => 100 + (x + y) * 10 + LAYERS[layer]
 // Under all of those, and over them
 export const DEPTHS = { floor: 0, shade: 1, glow: 9000, number: 9500 }
 
@@ -101,7 +101,4 @@ export const directionTo = (from: Point, to: Point) =>
   directionOf({ x: to.x - from.x, y: to.y - from.y })
 
 // A step of length 1 in one of them
-export const wayOf = (direction: number): Point => {
-  const angle = (direction * Math.PI) / 4
-  return { x: Math.sin(angle), y: Math.cos(angle) }
-}
+export const wayOf = (direction: number) => stepAt(Math.PI / 2 - (direction * Math.PI) / 4)

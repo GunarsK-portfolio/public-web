@@ -20,7 +20,6 @@ describe('AppTooltip', () => {
     const wrapper = render()
     const tip = wrapper.get('[role="tooltip"]')
     expect(wrapper.get('button').attributes('aria-describedby')).toBe(tip.attributes('id'))
-    wrapper.unmount()
   })
 
   it('holds what its slot gives instead of a text', () => {
@@ -43,7 +42,6 @@ describe('AppTooltip', () => {
     await button.trigger('focusin')
     await button.trigger('focusout')
     expect(tip.isVisible()).toBe(false)
-    wrapper.unmount()
   })
 
   it.each([
@@ -61,7 +59,6 @@ describe('AppTooltip', () => {
     await wrapper.get('button').trigger('focusin')
     await flushPromises()
     expect((tip.element as HTMLElement).style.getPropertyValue('--shift')).toBe(shift)
-    wrapper.unmount()
   })
 
   describe('at a tap', () => {
@@ -90,7 +87,6 @@ describe('AppTooltip', () => {
       await wrapper.trigger('pointerenter', { pointerType: 'mouse' })
       await wrapper.trigger('mouseenter')
       expect(tip.isVisible()).toBe(true)
-      wrapper.unmount()
     })
 
     it('shows for two seconds after each tap when brief', async () => {
@@ -103,7 +99,6 @@ describe('AppTooltip', () => {
         await after(200)
         expect(tip.isVisible()).toBe(false)
       }
-      wrapper.unmount()
     })
 
     it.each(['left', 'still there'])(
@@ -118,7 +113,6 @@ describe('AppTooltip', () => {
         expect(tip.isVisible()).toBe(true)
         await wrapper.get('button').trigger('focusout')
         expect(tip.isVisible()).toBe(false)
-        wrapper.unmount()
       }
     )
   })
@@ -135,6 +129,5 @@ describe('AppTooltip', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await nextTick()
     expect(tip.isVisible()).toBe(false)
-    wrapper.unmount()
   })
 })

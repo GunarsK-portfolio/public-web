@@ -151,6 +151,13 @@ export const isTall = (level: Carved, x: number, y: number) =>
   !isFloor(level, x, y - 1) &&
   !isFloor(level, x - 1, y - 1)
 
+// Which of a fence's frames stands on a rock cell that is not tall: along the floor behind it on one side, or round a corner
+export function fenceAt(level: Carved, x: number, y: number): 0 | 1 | 2 | 3 {
+  const isAbove = isFloor(level, x, y - 1)
+  if (isFloor(level, x - 1, y)) return isAbove ? 2 : 1
+  return isAbove ? 0 : 3
+}
+
 export const isOpen = (level: Carved, x: number, y: number) =>
   isFloor(level, x, y) && !level.blocked[indexAt(level, x, y)]
 

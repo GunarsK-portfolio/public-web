@@ -14,6 +14,7 @@ import {
 import { shineOf } from '../rules/light'
 import type { FrameRange } from '../types'
 import {
+  fenceAt,
   FLAT,
   indexAt,
   isFloor,
@@ -198,7 +199,10 @@ export class LevelView {
       const { x, y } = pointAt(this.level, cell)
       if (!cellsAround({ x, y }, 1).some((near) => isFloor(this.level, near.x, near.y))) return
       const isHigh = isTall(this.level, x, y)
-      const frame = variant(x, y, rangeOf(wall, isHigh ? 'tall' : 'low'))
+      const frame =
+        !isHigh && wall.fence
+          ? wall.fence[0] + fenceAt(this.level, x, y)
+          : variant(x, y, rangeOf(wall, isHigh ? 'tall' : 'low'))
       const image = standAt(addFrame(this.scene, TILES, frame), centreOf({ x, y }), 'wall')
       this.add(cell, { image })
       this.walls.add(cell)

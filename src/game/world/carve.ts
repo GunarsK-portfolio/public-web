@@ -151,7 +151,7 @@ function insideOf(random: Random, { x, y, w, h, cx, cy }: Room) {
   }
 }
 
-// An L with its bend halfway between the two rooms
+// From the middle of one room to the other's, with two bends halfway between them
 function bend(a: Room, b: Room): Point[] {
   const [from, to] = a.index < b.index ? [a, b] : [b, a]
   const isBeside = to.index - from.index === 1
@@ -184,13 +184,14 @@ function passage(random: Random, isWinding: boolean, from: Point, to: Point): Po
 const isInner = ({ width, height }: Size, x: number, y: number, margin = 1) =>
   isInside({ width: width - 2 * margin, height: height - 2 * margin }, x - margin, y - margin)
 
-// The rock cells between two of water, which would look like holes in it
+// The rock cells in gaps of up to four between water, which would look like holes in it
 const holesIn = (level: Carved) =>
   level.floor.flatMap((kind, cell) => {
     if (kind !== null) return []
     const { x, y } = pointAt(level, cell)
-    const isBetween = (dx: number, dy: number) =>
-      isWater(level, x - dx, y - dy) && isWater(level, x + dx, y + dy)
+    const toWater = (dx: number, dy: number) =>
+      [1, 2, 3, 4].find((far) => isWater(level, x + far * dx, y + far * dy)) ?? 5
+    const isBetween = (dx: number, dy: number) => toWater(dx, dy) + toWater(-dx, -dy) <= 5
     return isBetween(1, 0) || isBetween(0, 1) ? [cell] : []
   })
 

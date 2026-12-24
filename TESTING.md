@@ -16,7 +16,7 @@ task test:coverage
 
 ## Test Files
 
-54 test files, 654 tests. Every path is under `src/` except the last.
+54 test files, 670 tests. Every path is under `src/` except the last.
 
 | File                                        | Tests | Covers                                                         |
 | ------------------------------------------- | ----- | -------------------------------------------------------------- |
@@ -62,7 +62,7 @@ task test:coverage
 | `game/rules/steering.test.ts`               | 13    | monsters find the way and never walk on the spot               |
 | `game/run.test.ts`                          | 4     | a new run, rolling a place                                     |
 | `game/sfx.test.ts`                          | 6     | sound unlocked by a press, off, asleep, missing                |
-| `game/world/generate.test.ts`               | 142   | six places, 150 seeds: all in reach, lights, monsters          |
+| `game/world/generate.test.ts`               | 158   | six places, 150 seeds: all in reach, lights, monsters          |
 | `game/world/grid.test.ts`                   | 9     | paths, bodies, the seal, sight                                 |
 | `mock/index.test.ts`                        | 7     | 404 and 400 like public-api, slugs, themes and miniatures      |
 | `router/recovery.test.ts`                   | 4     | one reload for a page that fails to load, then a toast         |

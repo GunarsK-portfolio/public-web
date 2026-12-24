@@ -37,9 +37,9 @@
       "floor": { "grass": [53, 4], "dirt": [57, 3], "ash": [60, 2] }
     },
     "city": {
-      "wall": { "tall": [62, 6], "low": [68, 2] },
-      "floor": { "cobble": [70, 4], "flag": [74, 3], "marble": [77, 1] }
+      "wall": { "tall": [62, 6], "fence": [68, 4] },
+      "floor": { "cobble": [72, 4], "flag": [76, 3], "marble": [79, 1] }
     },
-    "swamp": { "floor": { "water": [78, 3], "mud": [81, 4], "plank": [85, 2], "ash": [87, 2] } }
+    "swamp": { "floor": { "water": [80, 3], "mud": [83, 4], "plank": [87, 2], "ash": [89, 2] } }
   }
 }

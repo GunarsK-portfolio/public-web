@@ -69,7 +69,10 @@ describe('sheets', () => {
     expect(Object.keys(tiles?.floor ?? {})).toEqual(
       expect.arrayContaining(ground.filter((kind) => kind))
     )
-    expect(Object.keys(tiles?.wall ?? {})).toEqual(hasWater ? [] : ['tall', 'low'])
+    const low = id === 'city' ? 'fence' : 'low'
+    expect(Object.keys(tiles?.wall ?? {})).toEqual(hasWater ? [] : ['tall', low])
+    // One for each answer of fenceAt
+    expect(tiles?.wall?.fence?.[1] ?? 4).toBe(4)
     expect(Object.keys(PROPS.meta.index)).toEqual(
       expect.arrayContaining([
         entrance,

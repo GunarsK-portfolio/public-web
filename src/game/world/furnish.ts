@@ -120,6 +120,9 @@ export function furnish(
       else scatter(kind, room, margin, FLAT.includes(kind) ? {} : LOOSE)
     }
   }
+  // A post there would stand before something with content, as the camera looks
+  const hides = ({ x, y }: Point) =>
+    objects.some((o) => o.content && x - o.x === y - o.y && [1, 2].includes(x - o.x))
   // Lights that stand on the floor: a fire inside the room, or posts at its rim, far from each other
   const light = (room: Room) => {
     if (setting.light === 'campfire') {
@@ -129,7 +132,9 @@ export function furnish(
       if (place) put('campfire', place, LOOSE)
       return
     }
-    const rim = random.shuffle(emptyCells(room).filter((cell) => !beside(cell).every(isDry)))
+    const rim = random.shuffle(
+      emptyCells(room).filter((cell) => !beside(cell).every(isDry) && !hides(cell))
+    )
     const posts = rim.slice(0, 1)
     const awayOf = (cell: Point) => Math.min(...posts.map((post) => distance(cell, post)))
     const count = room.w * room.h > TWO_LIGHTS ? 3 : 2
@@ -264,14 +269,19 @@ export function reachable(level: Carved): Uint8Array {
   return Uint8Array.from(steps, (far) => Number(far !== FAR))
 }
 
-// Thin props can wall off a pocket of floor: take away the loose ones around it
+// Thin props can wall off a pocket of floor: take away the loose ones that do
 function clearPockets(level: Carved, objects: LevelObject[]): LevelObject[] {
   let kept = objects
   for (;;) {
     const seen = reachable(level)
-    const inPocket = (object: LevelObject) =>
-      cellsAround(object, 1).some(({ x, y }) => isOpen(level, x, y) && !seen[indexAt(level, x, y)])
-    const cleared = kept.filter((o) => o.loose && inPocket(o))
+    const borders = (object: LevelObject, isReached: 0 | 1) =>
+      cellsAround(object, 1).some(
+        ({ x, y }) => isOpen(level, x, y) && seen[indexAt(level, x, y)] === isReached
+      )
+    const around = kept.filter((o) => o.loose && borders(o, 0))
+    // Those between it and the rest will do, unless they stand two deep
+    const between = around.filter((o) => borders(o, 1))
+    const cleared = between.length ? between : around
     if (!cleared.length) {
       // What fixed furniture still walls off is no floor to stand on
       seen.forEach((yes, cell) => {

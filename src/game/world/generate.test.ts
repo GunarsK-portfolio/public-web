@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { crypt } from '../../__tests__/map'
 import { cellsAround, centreOf, distance } from '../iso'
 import { shineOf } from '../rules/light'
 import { FINDING, readingOf, SEAL_LEVEL, spanOf } from '../rules/levels'
@@ -12,6 +13,7 @@ import {
   cellIndexAt,
   cellsOf,
   CHAMPION_IDS,
+  fenceAt,
   FLAT,
   indexAt,
   isFloor,
@@ -36,6 +38,12 @@ import { createRandom } from './rng'
 import { SETTING_IDS, SETTINGS, type RoomRole, type SettingId } from './settings'
 
 const SEEDS = Array.from({ length: 150 }, (_, i) => i + 1)
+const levelsOf = (id: SettingId, projects: number) =>
+  SEEDS.map((seed) => generate(seed, id, { projects }))
+const LEVELS = Object.fromEntries(SETTING_IDS.map((id) => [id, levelsOf(id, 3)])) as Record<
+  SettingId,
+  Level[]
+>
 
 // What a hero who fights, reads and finds everything has before the lair: the median over many levels
 const EXPERIENCE: Record<SettingId, number> = {
@@ -61,7 +69,7 @@ function experienceIn({ monsters, objects, rooms }: Level) {
 
 describe.each(SETTING_IDS)('generate: %s', (id) => {
   const setting = SETTINGS[id]
-  const levels = SEEDS.map((seed) => generate(seed, id, { projects: 3 }))
+  const levels = LEVELS[id]
   // Names the seeds whose level breaks the rule
   const always = (name: string, check: (level: Level) => boolean) =>
     it(name, () => {
@@ -178,15 +186,27 @@ describe.each(SETTING_IDS)('generate: %s', (id) => {
             cellsAround({ x, y }, 1).every((near) => isInside(level, near.x, near.y))
         ) &&
         cellsWhere(level, (x, y) => !isFloor(level, x, y)).every(
-          (rock) =>
-            !cellsAround(rock, 1).some(({ x, y }) => isLand(level, x, y)) &&
-            // Nor a hole one cell wide in it
-            !(isWater(level, rock.x - 1, rock.y) && isWater(level, rock.x + 1, rock.y)) &&
-            !(isWater(level, rock.x, rock.y - 1) && isWater(level, rock.x, rock.y + 1))
+          (rock) => !cellsAround(rock, 1).some(({ x, y }) => isLand(level, x, y))
         )
       )
     }
   )
+
+  always('leaves no gap of four cells or fewer in the water', (level) =>
+    cellsWhere(level, (x, y) => isWater(level, x, y)).every(({ x, y }) => {
+      const right = [1, 2, 3, 4, 5].find((far) => isFloor(level, x + far, y)) ?? 1
+      const down = [1, 2, 3, 4, 5].find((far) => isFloor(level, x, y + far)) ?? 1
+      return right === 1 && down === 1
+    })
+  )
+
+  always('stands no post before what a visitor reads', ({ objects }) => {
+    const posts = objects.filter(({ kind }) => kind === 'lamp' || kind === 'lantern')
+    return !objects.some(
+      ({ content, x, y }) =>
+        content && posts.some((post) => post.x - x === post.y - y && [1, 2].includes(post.x - x))
+    )
+  })
 
   always('tears the edge of every room of a ragged place, and winds its passages', (level) => {
     const isRock = (x: number, y: number) => !isLand(level, x, y)
@@ -288,7 +308,7 @@ describe.each(SETTING_IDS)('generate: %s', (id) => {
     expect(median).toBeGreaterThan(EXPERIENCE[id] * 0.9)
     expect(median).toBeLessThan(EXPERIENCE[id] * 1.1)
 
-    const without = SEEDS.map((seed) => experienceIn(generate(seed, id, { projects: 0 })))
+    const without = levelsOf(id, 0).map(experienceIn)
     expect(Math.min(...without)).toBeGreaterThan(spanOf(SEAL_LEVEL).levelStart)
   })
 
@@ -300,8 +320,6 @@ describe.each(SETTING_IDS)('generate: %s', (id) => {
 })
 
 describe('generate', () => {
-  const levelsOf = (id: SettingId, projects = 3) =>
-    SEEDS.map((seed) => generate(seed, id, { projects }))
   const share = (
     levels: Level[],
     check: (level: Level, index: number) => boolean,
@@ -328,16 +346,22 @@ describe('generate', () => {
     }
   )
 
+  it('turns a fence with the floor behind it, and round both kinds of corner', () => {
+    const { level } = crypt(['...#', '.###', '.###'])
+    expect([1, 2, 3].map((x) => fenceAt(level, x, 1))).toEqual([2, 0, 3])
+    expect(fenceAt(level, 1, 2)).toBe(1)
+  })
+
   it('has a chest of loot in six of ten rooms that hold nothing else', () => {
     const hasLoot = (level: Level, index: number) =>
       inRoom(level, index, ({ content }) => content === 'loot').length > 0
-    expect(share(levelsOf('crypt'), hasLoot)).toBeCloseTo(0.6, 1)
+    expect(share(LEVELS.crypt, hasLoot)).toBeCloseTo(0.6, 1)
   })
 
   it('makes a courtyard of half the plain rooms of the castle', () => {
     const { courtyard } = SETTINGS.castle
     const isYard = (level: Level, index: number) => level.rooms[index]?.floor === courtyard?.floor
-    expect(share(levelsOf('castle'), isYard)).toBeCloseTo(0.5, 1)
+    expect(share(LEVELS.castle, isYard)).toBeCloseTo(0.5, 1)
   })
 
   it.each([
@@ -353,13 +377,21 @@ describe('generate', () => {
       )
       return lights.length === count && isSpread
     }
-    expect(share(levelsOf(id), isLit, role)).toBeGreaterThan(0.95)
+    expect(share(LEVELS[id], isLit, role)).toBeGreaterThan(0.95)
+  })
+
+  it.each(['mines', 'city', 'swamp'] as const)('leaves no room of the %s dark', (id) => {
+    const isDark = (level: Level, { index }: Room) =>
+      !inRoom(level, index, ({ kind }) => kind === SETTINGS[id].light).length
+    const hasDark = (level: Level) =>
+      level.rooms.some((room) => room !== level.lair && isDark(level, room))
+    expect(SEEDS.filter((_, i) => hasDark(LEVELS[id][i] as Level))).toEqual([])
   })
 
   it('leaves four of ten plain rooms of the forest dark', () => {
     const hasFire = (level: Level, index: number) =>
       inRoom(level, index, ({ kind }) => kind === 'campfire').length > 0
-    expect(share(levelsOf('forest'), hasFire)).toBeCloseTo(0.6, 1)
+    expect(share(LEVELS.forest, hasFire)).toBeCloseTo(0.6, 1)
   })
 
   it.each(['mines', 'forest', 'city', 'swamp'] as const)(
@@ -368,13 +400,13 @@ describe('generate', () => {
       const { clutter, light } = SETTINGS[id]
       const isFull = (level: Level, index: number) =>
         inRoom(level, index, ({ kind }) => kind !== light && clutter.includes(kind)).length === 2
-      expect(share(levelsOf(id), isFull, 'library')).toBeGreaterThan(0.9)
+      expect(share(LEVELS[id], isFull, 'library')).toBeGreaterThan(0.9)
     }
   )
 
   it('grows reeds in three of ten cells of water at a bank, and has trees drown further out', () => {
     const counts = { reeds: 0, bank: 0, deadtree: 0, open: 0 }
-    for (const level of levelsOf('swamp')) {
+    for (const level of LEVELS.swamp) {
       const isGround = (x: number, y: number) => isLand(level, x, y)
       level.floor.forEach((kind, cell) => {
         if (kind !== WATER) return
@@ -401,7 +433,7 @@ describe('generate', () => {
       [7, 6],
     ])
     expect(Object.fromEntries(depth)).toEqual({ 11: 0, 10: 1, 7: 1, 9: 2, 6: 2, 5: 3 })
-    for (const { rooms, entrance, lair } of levelsOf('crypt')) {
+    for (const { rooms, entrance, lair } of LEVELS.crypt) {
       const depths = new Set(rooms.map((room) => room.depth))
       expect([...depths].every((one) => one === 0 || depths.has(one - 1))).toBe(true)
       expect(entrance.depth).toBe(0)

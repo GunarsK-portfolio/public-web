@@ -78,11 +78,26 @@ describe('an object', () => {
     orders.goUse(object)
     play(4)
     expect(game.run.rests.has(id)).toBe(true)
+    // The next one that waits does not send him there again
+    orders.actWith(0)
+    play(STEP)
+    orders.act(id)
+    play(4)
     expect(use).toHaveBeenCalledTimes(1)
   })
 
   it.each([
     ['used after another press of that one', () => orders.act('wind'), 1],
+    ['used though a click where no floor is follows', () => orders.goTo({ x: -9, y: -9 }), 1],
+    [
+      'used though one aimed at a monster comes to nothing',
+      () => {
+        game.run.resource = 0
+        orders.act('cleave')
+      },
+      1,
+    ],
+    ['given up for a later click on the floor', () => orders.goTo({ x: 5.5, y: 6.5 }), 0],
     ['given up for one aimed at a monster', () => orders.act('cleave'), 0],
     ['given up when the keys steer him', () => play(STEP, AWAY), 0],
   ])('waits behind what he does for himself, and is %s', (_, press, times) => {
@@ -105,6 +120,12 @@ describe('an object', () => {
     orders.act('shield')
     orders.goUse(object)
     game.run.health = 0
+    play(1)
+    // Nor does it come back in his next life
+    game.fight.revive()
+    orders.actWith(0)
+    play(STEP)
+    orders.act('shield')
     play(1)
     expect(use).not.toHaveBeenCalled()
   })

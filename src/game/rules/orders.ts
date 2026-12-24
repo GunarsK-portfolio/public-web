@@ -24,9 +24,9 @@ export class Orders {
   private followIn = 0
   // Seconds of steering until the ability asked for last is forgotten; none if it was before the keys
   private wantedFor = 0
-  // What is asked of him while his hands are full: an ability, and where he goes after it
+  // What is asked of him while his hands are full: an ability, and then the ways he is sent, of which the last counts
   next: (() => void) | undefined
-  private after: (() => void) | undefined
+  private after: (() => void)[] = []
 
   constructor(
     private readonly fight: Fight,
@@ -92,14 +92,15 @@ export class Orders {
     }
     // His first one throws out no other that waits
     if (next && id === this.abilities[0]) return
-    if (ABILITIES[id].aim) this.after = undefined
+    const ways = [...this.after]
     this.next = () => {
       const now = aim ?? fight.foeFor(id)
       // The swing he was in may have killed the one it was for
       const isGone = target instanceof Monster && !(now instanceof Monster && now.isAlive)
       const isVain = isGone && ABILITIES[id].aim === 'monster'
-      // The one that waited before it has its turn if this one comes to nothing
+      // What waited before it has its turn if this one comes to nothing
       if (isVain || !this.begin(id, now, isInPlace)) next?.()
+      else if (ABILITIES[id].aim) this.after = this.after.filter((go) => !ways.includes(go))
     }
   }
 
@@ -119,15 +120,15 @@ export class Orders {
   // steer: the way the keys point, over where he was sent
   update(dt: number, steer: Point | null) {
     const { hero, fight } = this
-    if (!fight.isHeroUp) this.next = this.after = this.goal = undefined
-    if (steer) this.after = undefined
+    if (!fight.isHeroUp) this.next = this.goal = undefined
+    if (steer || !fight.isHeroUp) this.after = []
     this.wantedFor = steer ? this.wantedFor - dt : 0
     hero.update(dt, steer)
     if (this.next && !hero.isBusy) {
-      const { next, after } = this
-      this.next = this.after = undefined
+      const { next } = this
+      this.next = undefined
       next()
-      after?.()
+      for (const go of this.after.splice(0)) go()
     }
     // The keys call him off, though not at once from an ability asked for under them
     if (steer && (!this.foe || this.wantedFor <= 0)) this.goal = undefined
@@ -164,7 +165,7 @@ export class Orders {
 
   // At once, or after an ability that waits, which would stop him again
   private setOff(go: () => void) {
-    if (this.next) this.after = go
+    if (this.next) this.after.push(go)
     else go()
   }
 

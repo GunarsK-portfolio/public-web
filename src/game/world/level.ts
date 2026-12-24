@@ -1,58 +1,9 @@
+import type props from '../art/sheets/props.json'
 import type { Point } from '../iso'
 import type { RoomRole, SettingId } from './settings'
 
-export type PropKind =
-  | 'anvil'
-  | 'armor'
-  | 'banner'
-  | 'bannerpole'
-  | 'barrel'
-  | 'board'
-  | 'boat'
-  | 'bones'
-  | 'boulder'
-  | 'bush'
-  | 'campfire'
-  | 'cart'
-  | 'chest'
-  | 'chestOpen'
-  | 'cobweb'
-  | 'crate'
-  | 'crystal'
-  | 'deadtree'
-  | 'diplomas'
-  | 'drafting'
-  | 'dummy'
-  | 'fountain'
-  | 'gate'
-  | 'gold'
-  | 'haycart'
-  | 'lamp'
-  | 'lantern'
-  | 'lectern'
-  | 'log'
-  | 'minis'
-  | 'mushroom'
-  | 'pillar'
-  | 'rack'
-  | 'reeds'
-  | 'sacks'
-  | 'seal'
-  | 'shelf'
-  | 'shrine'
-  | 'sign'
-  | 'stairs'
-  | 'stall'
-  | 'stocks'
-  | 'stump'
-  | 'table'
-  | 'tapestry'
-  | 'timber'
-  | 'torch'
-  | 'tree'
-  | 'trough'
-  | 'wagon'
-  | 'well'
+// As the sheet names them, what lies on the floor as loot among them
+export type PropKind = keyof typeof props.index
 
 // Lies on the floor: walked over, and drawn under all else
 export const FLAT: readonly PropKind[] = ['gold', 'bones']
@@ -117,9 +68,10 @@ const TO_WALL: Partial<Record<PropKind, number>> = {
   rack: 0.36,
   minis: 0.28,
 }
-export const leanOf = ({ kind, wall }: LevelObject): Point => {
+// There, as far from the object's own x and y
+export const leanOf = ({ kind, wall, x, y }: LevelObject): Point => {
   const off = wall ? (TO_WALL[kind] ?? 0) : 0
-  return wall === 'west' ? { x: -off, y: 0 } : { x: 0, y: -off }
+  return wall === 'west' ? { x: x - off, y } : { x, y: y - off }
 }
 
 // The projects that get a chest
@@ -144,7 +96,6 @@ export interface Room {
 }
 
 export interface Level {
-  seed: number
   setting: SettingId
   width: number
   height: number
@@ -162,19 +113,18 @@ export interface Level {
   monsters: Spawn[]
 }
 
-export type Carved = Omit<Level, 'seed' | 'setting' | 'objects' | 'monsters'>
+export type Carved = Omit<Level, 'setting' | 'objects' | 'monsters'>
 
-type Width = Pick<Level, 'width'>
 export type Size = Pick<Level, 'width' | 'height'>
 
 // Where a cell stands in the arrays by cell, and back
-export const indexAt = ({ width }: Width, x: number, y: number) => y * width + x
-export const pointAt = ({ width }: Width, index: number): Point => ({
+export const indexAt = ({ width }: Size, x: number, y: number) => y * width + x
+export const pointAt = ({ width }: Size, index: number): Point => ({
   x: index % width,
   y: Math.floor(index / width),
 })
 // The same for the cell a point is in
-export const cellIndexAt = (size: Width, { x, y }: Point) =>
+export const cellIndexAt = (size: Size, { x, y }: Point) =>
   indexAt(size, Math.floor(x), Math.floor(y))
 
 export const isInside = ({ width, height }: Size, x: number, y: number) =>
@@ -212,8 +162,11 @@ export const isOpenIn = (level: Carved, room: Room, x: number, y: number) =>
   level.room[indexAt(level, x, y)] === room.index && isOpen(level, x, y)
 
 // Row after row, those that are no floor of its own among them
-export const cellsOf = ({ x, y, w, h }: Room): Point[] =>
+export const cellsOf = ({ x, y, w, h }: Pick<Room, 'x' | 'y' | 'w' | 'h'>): Point[] =>
   Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }))
+
+export const openCellsOf = (level: Carved, room: Room) =>
+  cellsOf(room).filter(({ x, y }) => isOpenIn(level, room, x, y))
 
 // The middle stays clear for the portfolio's object and the hero
 export const isMiddle = ({ cx, cy }: Room, x: number, y: number) =>

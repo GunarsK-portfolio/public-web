@@ -15,6 +15,5 @@ describe('App', () => {
     expect(wrapper.find('header').exists()).toBe(true)
     expect(wrapper.find('.skip-link').exists()).toBe(true)
     expect(document.documentElement.dataset.theme).toBeUndefined()
-    wrapper.unmount()
   })
 })

@@ -22,7 +22,6 @@ const LIQUIDS = {
 const BRONZE = ['#1c1209', '#3a2712', '#5e421d', '#87642e', '#b38a47', '#dcbb72'].map(rgbOf)
 const OUTLINE = rgbOf('#070505')
 const DARK_GLASS = rgbOf('#040304')
-const WHITE = rgbOf('#ffffff')
 
 export type Liquid = keyof typeof LIQUIDS
 
@@ -107,7 +106,7 @@ export class Orb {
     })
     this.dark = ramp(7, (share) => mix(DARK_GLASS, key[3], share * 0.55))
     this.shine = mix(key[5], key[6], 0.5)
-    this.highlight = mix(key[6], WHITE, 0.45)
+    this.highlight = mix(key[6], rgbOf('#ffffff'), 0.45)
     this.image = pen.createImageData(ORB_SIZE, ORB_SIZE)
     this.build()
   }

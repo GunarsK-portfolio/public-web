@@ -32,41 +32,28 @@ describe('AbilityBar', () => {
       'Hotfix Potion, 2',
     ])
     expect(wizard.findAll('kbd').map((key) => key.text())).toEqual(['1', '2', '3', '4', '5', 'Q'])
-    wizard.unmount()
 
     const fighter = render({}, 'fighter')
     expect(buttonOf(fighter, 'Longsword').exists()).toBe(true)
-    fighter.unmount()
   })
 
   it('says which cannot be used now, and marks the one a right click repeats', () => {
     const wrapper = render({ level: 3, resource: 9, rests: { firebolt: { from: 1, until: 2 } } })
+    const names = ['Fire Bolt', 'Shield', 'Misty Step', 'Hotfix']
     const isOff = (name: string) => buttonOf(wrapper, name).attributes('aria-disabled') === 'true'
-    expect(['Fire Bolt', 'Shield', 'Misty Step', 'Hotfix'].map(isOff)).toEqual([
-      true,
-      true,
-      true,
-      false,
-    ])
+    expect(names.filter(isOff)).toEqual(['Fire Bolt', 'Shield', 'Misty Step'])
     expect(wrapper.findAll('.ability-bar__mark')).toHaveLength(1)
     expect(buttonOf(wrapper, 'Magic Missile').find('.ability-bar__mark').exists()).toBe(true)
     expect(buttonOf(wrapper, 'Misty Step').text()).toContain('Lv 4')
     expect(buttonOf(wrapper, 'Shield').classes()).toContain('ability-bar__button--spent')
     const isDim = (name: string) => buttonOf(wrapper, name).classes('ability-bar__button--dim')
     // One that only rests has its sweep
-    expect(['Fire Bolt', 'Shield', 'Misty Step', 'Hotfix'].map(isDim)).toEqual([
-      false,
-      true,
-      true,
-      false,
-    ])
-    wrapper.unmount()
+    expect(names.filter(isDim)).toEqual(['Shield', 'Misty Step'])
 
     for (const needless of [{ potions: 0 }, { health: VITALS.maxHealth }]) {
       const other = render(needless)
       expect(buttonOf(other, 'Hotfix').attributes('aria-disabled')).toBe('true')
       expect(buttonOf(other, 'Hotfix').classes()).toContain('ability-bar__button--dim')
-      other.unmount()
     }
   })
 
@@ -86,7 +73,6 @@ describe('AbilityBar', () => {
     expect(sweep().element).not.toBe(first)
     await wrapper.setProps({ vitals: VITALS })
     expect(sweep().exists()).toBe(false)
-    wrapper.unmount()
   })
 
   it('has a card with the cost, the text and the scrolls, one of which stands in for its level', () => {
@@ -105,11 +91,9 @@ describe('AbilityBar', () => {
     expect(buttonOf(wrapper, 'Fireball').attributes('aria-disabled')).toBeUndefined()
     // No cost while a scroll pays
     expect(buttonOf(wrapper, 'Fireball').find('.ability-bar__figure').exists()).toBe(false)
-    wrapper.unmount()
 
     const rich = render({ level: 5, resource: 60, scrolls: 2 })
     expect(buttonOf(rich, 'Fireball').get('.ability-bar__figure').text()).toBe('20')
-    rich.unmount()
   })
 
   it('acts once for a press, a second finger, a key or a screen reader, and not for the right button', async () => {
@@ -130,6 +114,5 @@ describe('AbilityBar', () => {
     // A screen reader's press in Firefox is a click alone
     await buttonOf(wrapper, 'Shield').trigger('click', { detail: 1, pointerType: '' })
     expect(wrapper.emitted('use')).toEqual([['firebolt'], ['potion'], ['shield']])
-    wrapper.unmount()
   })
 })

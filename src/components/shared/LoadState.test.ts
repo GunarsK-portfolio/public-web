@@ -13,6 +13,5 @@ describe('LoadState', () => {
 
     await wrapper.setProps({ loading: true, error: '' })
     expect(document.activeElement).toBe(wrapper.element)
-    wrapper.unmount()
   })
 })

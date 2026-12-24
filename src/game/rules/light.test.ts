@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { found } from '../../__tests__/found'
+import { crypt } from '../../__tests__/map'
 import {
   brightnessAt,
   createTintFor,
   HERO_LIGHT,
   multiplyTints,
+  seenFrom,
   shadeFor,
   staticLight,
 } from './light'
@@ -16,20 +19,23 @@ describe('light', () => {
   const level = generate(1, 'crypt', { projects: 3 })
   const light = staticLight(level)
   const at = (x: number, y: number) => light[indexAt(level, x, y)] ?? 0
+  const objectOf = (kind: PropKind) =>
+    found(
+      level.objects.find((object) => object.kind === kind),
+      kind
+    )
 
   it('is brighter at a torch than in the middle of a corridor', () => {
-    const torch = level.objects.find(({ kind }) => kind === 'torch')
+    const torch = objectOf('torch')
     const corridor = level.floor.findIndex(
       (kind, cell) => kind !== null && level.room[cell] === -1 && (light[cell] ?? 0) < 0.2
     )
-    if (!torch) throw new Error('The level has no torch')
     expect(corridor).toBeGreaterThan(-1)
     expect(at(torch.x, torch.y)).toBeGreaterThan(3 * (light[corridor] ?? 0))
   })
 
   it('goes with what gave it', () => {
-    const seal = level.objects.find(({ kind }) => kind === 'seal')
-    if (!seal) throw new Error('The level has no seal')
+    const seal = objectOf('seal')
     seal.hidden = true
     expect(staticLight(level)[indexAt(level, seal.x, seal.y)]).toBeLessThan(at(seal.x, seal.y))
     seal.hidden = false
@@ -68,6 +74,24 @@ describe('light', () => {
 
   it('does not come from a mushroom, which only glows', () => {
     expect(litBy('forest', 'mushroom').lit).toBe(0)
+  })
+
+  it('shows him twelve cells, and the walls beside the floor he sees', () => {
+    const { level: hall } = crypt([
+      '#'.repeat(20),
+      `#${'.'.repeat(18)}#`,
+      '###.'.repeat(5),
+      '#'.repeat(20),
+    ])
+    const walls = new Set([...hall.floor.keys()].filter((cell) => hall.floor[cell] === null))
+    const inSight = new Uint8Array(hall.floor.length)
+    const lit = seenFrom(hall, walls, { x: 1, y: 1 }, inSight)
+    const seen = [...inSight.keys()].filter((cell) => inSight[cell])
+    expect(seen).toContain(indexAt(hall, 13, 1))
+    expect(seen).not.toContain(indexAt(hall, 14, 1))
+    // Out of his own sight, beside the last cell in it
+    expect(seen).not.toContain(indexAt(hall, 14, 0))
+    expect(lit).toContain(indexAt(hall, 14, 0))
   })
 
   it('falls off to the still light at the edge of what the hero carries', () => {

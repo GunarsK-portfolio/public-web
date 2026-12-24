@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { found } from '../../__tests__/found'
 import { map } from '../../__tests__/map'
 import { generate } from './generate'
 import { canStand, canStep, findPath, look, walkOn } from './grid'
@@ -43,8 +44,7 @@ describe('canStand and canStep', () => {
 describe('walkOn', () => {
   it('stops at the seal and keeps out of the lair until it opens', () => {
     const level = generate(1, 'crypt', { projects: 0 })
-    const [cell] = level.seal
-    if (!cell) throw new Error('The level has no seal')
+    const cell = found(level.seal[0], 'seal')
     const { lair } = level
     let isOpen = false
     const walk = walkOn(level, () => isOpen)

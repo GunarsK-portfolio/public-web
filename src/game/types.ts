@@ -1,6 +1,6 @@
 import type { Point } from './iso'
 import type { AbilityId } from './rules/abilities'
-import type { Aid, Rest } from './run'
+import type { Aid, Rest, Run } from './run'
 import type { PanelId } from './world/level'
 import type { SettingId } from './world/settings'
 
@@ -45,19 +45,14 @@ export interface TilesMeta extends SheetMeta {
 export type ActionId = AbilityId | 'potion'
 
 // The hero's figures as the HUD shows them
-export interface Vitals {
-  health: number
+export interface Vitals extends Pick<
+  Run,
+  'health' | 'resource' | 'level' | 'experience' | 'potions' | 'scrolls' | 'second'
+> {
   maxHealth: number
-  resource: number
   maxResource: number
-  level: number
-  experience: number
-  potions: number
-  scrolls: number
   // What helps him now
   aid?: Aid | undefined
-  // The ability a right click repeats
-  second: AbilityId
   // Those he cannot use again yet
   rests: Partial<Record<AbilityId, Rest>>
 }
@@ -93,6 +88,16 @@ export interface MapView {
   foes: Point[]
 }
 
+// What the HUD shows, as the game tells it
+export interface HudView {
+  vitals?: Vitals
+  map?: MapView
+  target?: Target | undefined
+  banner?: Titled | undefined
+  // How often he had not enough mana or stamina
+  refusals: number
+}
+
 export interface GameEvents {
   // How much of the art has loaded, from 0 to 1
   progress: (share: number) => void
@@ -121,10 +126,7 @@ export interface GameStats {
   fps: number
 }
 
-export interface GameOptions {
-  cls: HeroClass
-  setting: SettingId
-  seed: number
+export interface GameOptions extends Pick<Run, 'cls' | 'seed' | 'setting'> {
   // How many projects get a chest
   projects: number
   reducedMotion: boolean

@@ -14,5 +14,5 @@ export function generate(
   const carved = carve(random, SETTINGS[setting])
   const objects = furnish(random, SETTINGS[setting], carved, projects)
   const monsters = populate(random, SETTINGS[setting], carved)
-  return { seed, setting, ...carved, objects, monsters }
+  return { setting, ...carved, objects, monsters }
 }

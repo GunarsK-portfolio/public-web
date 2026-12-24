@@ -3,10 +3,11 @@
     <span
       ref="glass"
       class="resource-orb"
-      :class="[
-        aid && `resource-orb--${aid}`,
-        { 'resource-orb--low': isLow, 'resource-orb--refused': isRefused },
-      ]"
+      :class="{
+        'resource-orb--aided': aid,
+        'resource-orb--low': isLow,
+        'resource-orb--refused': isRefused,
+      }"
       v-bind="meterOf(name, value, max)"
       tabindex="0"
     >
@@ -25,6 +26,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from
 import AppTooltip from '../shared/AppTooltip.vue'
 import { useTimer } from '../../composables/useTimer'
 import { Orb, ORB_SIZE, type Liquid } from '../../game/art/orb'
+import { AIDS } from '../../game/art/palette'
 import { penFor, shownAt } from '../../game/art/px'
 import type { Aid } from '../../game/run'
 import { figureOf, meterOf } from '../../utils/meter'
@@ -36,8 +38,6 @@ const props = defineProps<{
   value: number
   max: number
   paused: boolean
-  // It is the hero's life
-  vital?: boolean
   // What helps him now
   aid?: Aid | undefined
   // How often there was not enough in it
@@ -55,7 +55,7 @@ const SHAKE = [0, -4, 4, 0].map((x) => ({ transform: `translateX(${x}px)` }))
 const canvas = useTemplateRef('canvas')
 const glass = useTemplateRef('glass')
 const share = computed(() => props.value / props.max)
-const isLow = computed(() => props.vital && share.value < LOW)
+const isLow = computed(() => props.liquid === 'health' && share.value < LOW)
 const isRefused = ref(false)
 const isStill = prefersReducedMotion()
 
@@ -107,12 +107,8 @@ onBeforeUnmount(stop)
   border-radius: 50%;
 }
 
-.resource-orb--shield {
-  box-shadow: var(--glow) var(--ward);
-}
-
-.resource-orb--surge {
-  box-shadow: var(--glow) var(--surge);
+.resource-orb--aided {
+  box-shadow: var(--glow) v-bind('aid && AIDS[aid]');
 }
 
 /* Over the glow of what helps him */
@@ -135,6 +131,5 @@ onBeforeUnmount(stop)
   display: block;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
 }
 </style>

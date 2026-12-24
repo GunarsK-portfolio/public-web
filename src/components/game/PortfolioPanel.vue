@@ -89,12 +89,11 @@ const PARTS = {
   certifications: 'certifications',
   project: 'projects',
   built: 'projects',
+  miniatures: 'projects',
 } as const
 
 const portfolio = reactive(usePortfolioContent())
-const part = computed(
-  () => portfolio[props.content === 'miniatures' ? 'projects' : PARTS[props.content]]
-)
+const part = computed(() => portfolio[PARTS[props.content]])
 const profile = computed(() => portfolio.profile.data)
 
 // The chest's project, or the drafting table's

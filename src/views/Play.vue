@@ -21,20 +21,24 @@
         :failed="hasFailed"
         @enter="enter"
       />
-      <GameHud
-        v-else
-        :cls="cls"
-        :vitals="vitals"
-        :map="map"
-        :target="target"
-        :banner="banner"
-        :paused="isPaused"
-        :refusals="refusals"
-        @use="(id) => game?.use(id)"
-      />
+      <GameHud v-else :cls="cls" v-bind="hud" :paused="isPaused" @use="(id) => game?.use(id)" />
     </Transition>
-    <GameMenu v-model:open="isMenuOpen" v-model:sound="sound" @new-run="newRun" />
-    <DeathDialog :open="isDead" @update:open="rise" @new-run="newRun" />
+    <AppDialog v-model:open="isMenuOpen" title="Menu">
+      <ul class="inline-list">
+        <li><AppButton variant="main" @click="newRun">New run</AppButton></li>
+        <li>
+          <AppButton @click="sound = !sound">
+            {{ sound ? 'Turn sound off' : 'Turn sound on' }}
+          </AppButton>
+        </li>
+      </ul>
+    </AppDialog>
+    <AppDialog :open="isDead" title="You died" @update:open="rise">
+      <ul class="inline-list">
+        <li><AppButton variant="main" @click="rise">Rise again</AppButton></li>
+        <li><AppButton @click="newRun">New run</AppButton></li>
+      </ul>
+    </AppDialog>
     <PortfolioPanel
       v-if="panel"
       :content="panel.content"
@@ -54,23 +58,23 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  shallowReactive,
   shallowRef,
   useTemplateRef,
   watch,
 } from 'vue'
 import { useRoute } from 'vue-router'
-import DeathDialog from '../components/game/DeathDialog.vue'
 import GameHud from '../components/game/GameHud.vue'
-import GameMenu from '../components/game/GameMenu.vue'
 import TitleCard from '../components/game/TitleCard.vue'
 import AppButton from '../components/shared/AppButton.vue'
+import AppDialog from '../components/shared/AppDialog.vue'
 import { useGameSave } from '../composables/useGameSave'
 import { featuredOf, usePortfolioContent } from '../composables/usePortfolioContent'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { useToast } from '../composables/useToast'
 import { isHeroClass } from '../game/rules/classes'
 import { randomSeed, rollSetting } from '../game/run'
-import type { GameHandle, GameStats, MapView, Target, Titled, Vitals } from '../game/types'
+import type { GameHandle, GameStats, HudView } from '../game/types'
 import { MOST_CHESTS, type PanelId } from '../game/world/level'
 import { isSettingId, type SettingId } from '../game/world/settings'
 import { SITE } from '../site'
@@ -105,13 +109,7 @@ const isDead = ref(false)
 const panel = shallowRef<{ content: PanelId; project?: number | undefined }>()
 const hasFailed = ref(false)
 const stats = ref<GameStats>()
-
-// What the HUD shows, as the game tells it
-const vitals = shallowRef<Vitals>()
-const map = shallowRef<MapView>()
-const target = shallowRef<Target>()
-const banner = shallowRef<Titled>()
-const refusals = ref(0)
+const hud = shallowReactive<HudView>({ refusals: 0 })
 
 let game: GameHandle | undefined
 
@@ -168,13 +166,13 @@ const load = async () => {
       progress: (share) => (progress.value = share),
       ready: () => (isReady.value = true),
       error: fail,
-      hud: (now) => (vitals.value = now),
-      map: (now) => (map.value = now),
-      target: (now) => (target.value = now),
-      banner: (now) => (banner.value = now),
+      hud: (now) => (hud.vitals = now),
+      map: (now) => (hud.map = now),
+      target: (now) => (hud.target = now),
+      banner: (now) => (hud.banner = now),
       toast: (kind, text) => toast[kind](text),
       panel: (content, project) => (panel.value = { content, project }),
-      refused: () => refusals.value++,
+      refused: () => hud.refusals++,
       died: () => (isDead.value = true),
       stats: (now) => (stats.value = now),
     },
@@ -187,6 +185,7 @@ const enter = () => {
   game?.start()
 }
 
+// However the dialog closes but for a new run
 const rise = () => {
   isDead.value = false
   game?.rise()
@@ -209,8 +208,8 @@ const newRun = () => {
   panel.value = undefined
   isStarted.value = false
   // The new level tells of an object, and its first room, only once there is one
-  target.value = undefined
-  banner.value = undefined
+  hud.target = undefined
+  hud.banner = undefined
   toast.clearPassing()
   goTo(randomSeed(), isTest ? setting.value : rollSetting(setting.value))
   // The dialog may have handed it back to the HUD, which goes away

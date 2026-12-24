@@ -19,14 +19,12 @@ describe('AppDialog', () => {
 
     await wrapper.setProps({ open: true })
     expect(dialog.open).toBe(true)
-    wrapper.unmount()
   })
 
   it('is named by its title', () => {
     const wrapper = render(true)
     const titleId = wrapper.get('h2').attributes('id')
     expect(wrapper.get('dialog').attributes('aria-labelledby')).toBe(titleId)
-    wrapper.unmount()
   })
 
   it('reports the native close event through v-model', async () => {
@@ -34,7 +32,6 @@ describe('AppDialog', () => {
     wrapper.get('dialog').element.close()
     await nextTick()
     expect(wrapper.emitted('update:open')).toEqual([[false]])
-    wrapper.unmount()
   })
 
   it('closes on a click outside, but not after a press that started inside', async () => {
@@ -48,7 +45,6 @@ describe('AppDialog', () => {
     await dialog.trigger('pointerdown')
     await dialog.trigger('click')
     expect(dialog.element.open).toBe(false)
-    wrapper.unmount()
   })
 
   it('takes no Enter that is still held from the button that opened it', () => {
@@ -56,7 +52,6 @@ describe('AppDialog', () => {
     const close = wrapper.get('button[aria-label="Close"]').element
     expect(takesEnter(close, true)).toBe(false)
     expect(takesEnter(close)).toBe(true)
-    wrapper.unmount()
   })
 
   it('closes from its close button', async () => {
@@ -64,7 +59,6 @@ describe('AppDialog', () => {
     await wrapper.get('button[aria-label="Close"]').trigger('click')
     expect(wrapper.get('dialog').element.open).toBe(false)
     expect(wrapper.emitted('update:open')).toEqual([[false]])
-    wrapper.unmount()
   })
 
   it('hands focus back to its opener, else to the content', async () => {
@@ -86,8 +80,6 @@ describe('AppDialog', () => {
     opener.disabled = true
     close.click()
     expect(document.activeElement).toBe(main)
-    wrapper.unmount()
-    main.remove()
     opener.remove()
   })
 })

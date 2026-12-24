@@ -16,9 +16,6 @@
   --main-ink: light-dark(#ffffff, #fbe9c8);
   --good: light-dark(#2e7d4a, #9fd3a8);
   --bad: light-dark(#b3141f, #e8806a);
-  /* What helps the hero: Shield, and Action Surge */
-  --ward: #8ec4ff;
-  --surge: #ffb050;
   --backdrop: rgb(5 3 3 / 0.6);
 
   /* Fonts */

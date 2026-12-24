@@ -24,7 +24,6 @@ export function crypt(rows: string[], monsters: Spawn[] = []) {
     floor: 'stone',
   }
   const level: Level = {
-    seed: 1,
     setting: 'crypt',
     ...size,
     floor: [...cells].map((cell) => (cell === '#' ? null : cell === '~' ? WATER : 'stone')),

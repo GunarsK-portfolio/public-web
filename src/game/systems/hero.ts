@@ -1,11 +1,19 @@
 import { BlendModes, type GameObjects, type Scene } from 'phaser'
 import { TINTS } from '../art/palette'
 import { FALL_FPS, HERO_SHEETS } from '../art/sheets'
-import { depthAt, pixelAt } from '../iso'
 import type { Hero } from '../rules/hero'
 import type { TintFor } from '../rules/light'
 import { aidOf, type Aid, type Run } from '../run'
-import { addFrame, addShape, frameAt, frameIn, IDLE_FPS, originOf, rangeOf } from './textures'
+import {
+  addFrame,
+  addShape,
+  frameAt,
+  frameIn,
+  IDLE_FPS,
+  originOf,
+  rangeOf,
+  standAt,
+} from './textures'
 
 // The sprite never goes darker than this
 const MIN_BRIGHTNESS = 0.7
@@ -27,42 +35,31 @@ export class HeroView {
   ) {
     this.shadow = addShape(scene, 'shadow')
     this.ring = addShape(scene, 'ring').setBlendMode(BlendModes.ADD)
-    this.image = addFrame(scene, this.sheet, 0, 0, 0)
+    this.image = addFrame(scene, this.sheet, 0)
   }
 
   private get sheet() {
     return HERO_SHEETS[this.runOf().cls]
   }
 
-  // Once the run has its new class
-  changeClass() {
-    this.hero.stride = this.sheet.meta.stride
-    this.image.setOrigin(...originOf(this.sheet))
-  }
-
   update(time: number, dt: number, brightness = 1) {
     const { hero } = this
     const run = this.runOf()
     this.idleTime = hero.isWalking || hero.action ? 0 : this.idleTime + dt
-    // Rounded as the camera rounds them
-    const at = pixelAt(hero)
     const tint = this.tintFor(Math.max(MIN_BRIGHTNESS, brightness))
-    this.image
+    standAt(this.image, hero, 'body')
       .setTexture(...frameAt(this.sheet, this.frame()))
-      .setPosition(at.x, at.y)
-      .setDepth(depthAt(hero, 'body'))
+      .setOrigin(...originOf(this.sheet))
       .setTint(hero.flash > 0 ? TINTS.hurt : tint)
-    this.shadow.setPosition(at.x, at.y + 1).setDepth(depthAt(hero, 'shadow'))
+    standAt(this.shadow, hero, 'shadow', -1)
 
     const aid = aidOf(run)
     this.ring.setVisible(aid !== undefined)
     if (!aid) return
     const left = run.until[aid] - run.time
     const pulse = this.isStill ? 0 : Math.sin(time * 8) * 0.2
-    this.ring
+    standAt(this.ring, hero, 'ring', 1)
       .setTint(RINGS[aid])
-      .setPosition(at.x, at.y - 1)
-      .setDepth(depthAt(hero, 'ring'))
       // It goes out in its last second
       .setAlpha(left > 1 ? 0.7 + pulse : left * 0.6)
   }
@@ -76,7 +73,7 @@ export class HeroView {
     }
     if (downFor !== undefined) return show('die', () => downFor * FALL_FPS)
     if (action) return show(action.animation, (count) => (action.time / action.length) * count)
-    if (isWalking) return show('walk', (count) => gait * count)
+    if (isWalking) return show('walk', (count) => ((gait / meta.stride) % 1) * count)
     if (flinch > 0) return show('hit', () => 0)
     return show('idle', (count) => (this.idleTime * IDLE_FPS) % count)
   }

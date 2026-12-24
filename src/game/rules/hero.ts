@@ -36,7 +36,7 @@ export class Hero {
   y: number
   direction = 1
   isWalking = false
-  // How far through one walk cycle the feet are, from 0 to 1
+  // The cells his feet have covered
   gait = 0
   // The share of his speed that something leaves him
   pace = 1
@@ -51,9 +51,7 @@ export class Hero {
   constructor(
     // Where he begins, and rises again
     private readonly home: Point,
-    private readonly walk: Walk,
-    // Cells the feet cover in one walk cycle
-    public stride: number
+    private readonly walk: Walk
   ) {
     this.x = home.x
     this.y = home.y
@@ -145,9 +143,9 @@ export class Hero {
     const reach = Math.min(SPEED * this.pace * dt, steer ? Infinity : length)
     this.direction = directionOf(way)
     const moved = this.move((way.x / length) * reach, (way.y / length) * reach)
-    // Straight against a wall he stands; a picture that covers no time, as after a resize, stops nothing
+    // Straight against a wall he stands
     this.isWalking = moved >= reach / 100
-    this.gait = (this.gait + moved / this.stride) % 1
+    this.gait += moved
     if (!this.isWalking) this.stop()
   }
 

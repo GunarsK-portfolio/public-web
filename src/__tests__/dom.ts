@@ -1,10 +1,13 @@
 import { flushPromises, type DOMWrapper } from '@vue/test-utils'
+import { onTestFinished } from 'vitest'
+import { found } from './found'
 
-// The page's <main id="main">, where focus goes when it has nowhere else; the test removes it
+// The page's <main id="main">, where focus goes when it has nowhere else, until the test ends
 export const addMain = () => {
   const main = document.createElement('main')
   main.id = 'main'
   document.body.append(main)
+  onTestFinished(() => main.remove())
   return main
 }
 
@@ -23,8 +26,7 @@ export const buttonOf = (wrapper: Buttons, name: string) => {
   const button = wrapper
     .findAll('button')
     .find((other) => other.text() === name || other.attributes('aria-label')?.startsWith(name))
-  if (!button) throw new Error(`No button "${name}"`)
-  return button
+  return found(button, `button "${name}"`)
 }
 
 // Presses it; it takes the focus first, as in a browser

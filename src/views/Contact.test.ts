@@ -48,7 +48,6 @@ describe('Contact', () => {
     expect(errorOf(wrapper, 'subject')).toBe('Must be at most 500 characters')
     expect(errorOf(wrapper, 'name')).toBeUndefined()
     expect(api.sendContactMessage).not.toHaveBeenCalled()
-    wrapper.unmount()
   })
 
   it('sends the message with the trap empty, then clears the form and the error of a failed try', async () => {
@@ -74,6 +73,5 @@ describe('Contact', () => {
     expect(useToast().toasts.value).toEqual([
       expect.objectContaining({ kind: 'success', text: 'Message sent.' }),
     ])
-    wrapper.unmount()
   })
 })

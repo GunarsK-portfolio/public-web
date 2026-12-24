@@ -1,3 +1,5 @@
+import type { Aid } from '../run'
+
 // The colours several pictures painted in code share, each row from dark to light
 export const INK = '#120b1a'
 export const FIRE = ['#b8321e', '#f2782c', '#ffc94a', '#fff3c4'] as const
@@ -13,6 +15,8 @@ export const JELLY = ['#1d6b63', '#3fa38a'] as const
 export const GRAVE = ['#4a4466', '#8fa070'] as const
 export const SMOKE = ['#3a3038', '#5a4a48'] as const
 export const BLADE = '#d8dee6'
+// What helps the hero: the ring at his feet and the glow of his globe
+export const AIDS: Record<Aid, string> = { shield: FROST[2], surge: '#ffb050' }
 // Where nothing is: the page's own dark, --page in tokens.css
 export const VOID = '#050408'
 
@@ -46,7 +50,7 @@ export const TINTS = {
   memory: tintOf('#3b3648'),
   hurt: tintOf('#ff8080'),
   // The ring of Action Surge; that of Shield is painted in its own colour
-  surge: tintOf('#ffb050'),
+  surge: tintOf(AIDS.surge),
   spaghetti: tintOf('#ffd890'),
   nda: tintOf('#a9c0ff'),
 } as const

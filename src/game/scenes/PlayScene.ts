@@ -22,7 +22,7 @@ import { MonstersView } from '../systems/monsters'
 import { Particles } from '../systems/particles'
 import { ProjectilesView } from '../systems/projectiles'
 import { hasSheet, loadSheet, paintEffects } from '../systems/textures'
-import type { ActionId, GameOptions, HeroClass } from '../types'
+import type { GameOptions, HeroClass } from '../types'
 import { generate } from '../world/generate'
 import { walkOn } from '../world/grid'
 import type { Level, LevelObject } from '../world/level'
@@ -77,7 +77,7 @@ export class PlayScene extends Scene {
 
   create() {
     const { projects, reducedMotion, on } = this.options
-    const { seed, setting, cls } = this.run
+    const { seed, setting } = this.run
     this.isStale = false
     // What fails from here on ends no game
     this.load.removeAllListeners()
@@ -92,9 +92,9 @@ export class PlayScene extends Scene {
     this.lootView = new LootView(this, tintFor)
     this.projectilesView = new ProjectilesView(this, this.particles)
     const { explored, inSight } = this.light
-    this.fight = this.buildFight(cls)
+    this.fight = this.buildFight()
     this.heroView = new HeroView(this, this.fight.hero, this.runOf, tintFor, reducedMotion)
-    this.heroSystem = new Orders(this.level, this.fight, this.runOf, (object) => this.use(object))
+    this.heroSystem = new Orders(this.fight, (object) => this.use(object))
     const hover = new Hover(this.view, explored, this.fight)
     this.controls = new Input(this, this.heroSystem, hover)
     this.eye = new Eye()
@@ -127,7 +127,8 @@ export class PlayScene extends Scene {
   override update(time: number, delta: number) {
     // The old level would play on in the new run
     if (this.isStale) {
-      if (this.canRestart) this.scene.restart()
+      // Cut off in the middle, the loader would ask for its files twice
+      if (!this.load.isLoading()) this.scene.restart()
       return
     }
     const dt = Math.min(MAX_STEP, delta / 1000)
@@ -158,10 +159,6 @@ export class PlayScene extends Scene {
     this.controls.isOn = true
   }
 
-  act(id: ActionId) {
-    this.heroSystem.act(id)
-  }
-
   rise() {
     this.fight.revive()
     // There at once, not across the whole level
@@ -178,23 +175,15 @@ export class PlayScene extends Scene {
 
   setClass(cls: HeroClass) {
     this.run = createRun({ ...this.run, cls })
-    // The old level's picture stands still, and create() dresses the new hero
-    if (!this.isStale) this.heroView?.changeClass()
-  }
-
-  // Cut off in the middle, the loader would ask for its files twice; without a WebGL context Phaser builds no level
-  private get canRestart() {
-    const { contextLost } = this.renderer as Renderer.WebGL.WebGLRenderer
-    return !contextLost && !this.load.isLoading()
   }
 
   private readonly runOf = () => this.run
 
-  private buildFight(cls: HeroClass) {
+  private buildFight() {
     const { entrance } = this.level
     const walk = walkOn(this.level, () => this.run.isSealOpen)
     const home = centreOf({ x: entrance.cx, y: entrance.cy + 1 })
-    const hero = new Hero(home, walk, HERO_SHEETS[cls].meta.stride)
+    const hero = new Hero(home, walk)
     const { number, flare, shake } = this.effects
     const show = {
       number,

@@ -1,33 +1,35 @@
 import { centreOf, distance, nearest, type Point } from '../iso'
-import type { Run } from '../run'
 import type { ActionId } from '../types'
-import type { Level, LevelObject } from '../world/level'
+import type { LevelObject } from '../world/level'
 import { ABILITIES, abilitiesOf, barTo, type AbilityId } from './abilities'
 import type { Aim, Fight } from './fight'
-import type { Drop } from './loot'
+import { Drop } from './loot'
 import { Monster } from './monster'
-import type { Pointable } from './report'
+import { placeOf, type Pointable } from './report'
 
 // How close an object must be to be used, and to be picked by the key
 const REACH = 1.45
 const KEY_REACH = 1.7
 // Seconds between two looks at where a monster has gone
 const FOLLOW_EVERY = 0.4
+// Seconds of steering by the keys until a monster he wants to use an ability on is forgotten
+const FORGETS_AFTER = 1
 
-// What he is on his way to: an object to use, a drop to pick up, or a monster to use an ability on
-type Goal = { object: LevelObject } | { drop: Drop } | { monster: Monster; ability: AbilityId }
+// What he is on his way to: an object to use or a drop to pick up, or a monster to use an ability on
+type Goal = { thing: LevelObject | Drop } | { monster: Monster; ability: AbilityId }
 
 // What the hero is told to do, and what he is on his way to
 export class Orders {
   private goal: Goal | undefined
   private followIn = 0
-  // What is asked of him while his hands are full
+  // Seconds of steering until the ability asked for last is forgotten; none if it was before the keys
+  private wantedFor = 0
+  // What is asked of him while his hands are full: an ability, and where he goes after it
   next: (() => void) | undefined
+  private after: (() => void) | undefined
 
   constructor(
-    private readonly level: Level,
     private readonly fight: Fight,
-    private readonly runOf: () => Run,
     private readonly use: (object: LevelObject) => void
   ) {}
 
@@ -37,10 +39,8 @@ export class Orders {
 
   // The monster he is on his way to or hit a moment ago, else the lair's keeper, else the object or the drop he is on his way to, else the object the key would use
   get target(): Pointable | undefined {
-    const { goal, foe = this.fight.foe ?? this.fight.keeper } = this
-    if (foe) return foe
-    if (goal && 'object' in goal) return goal.object
-    return goal && 'drop' in goal ? goal.drop : this.inReach()
+    const { goal, fight, foe = fight.foe ?? fight.keeper } = this
+    return foe ?? (goal && 'thing' in goal ? goal.thing : this.inReach())
   }
 
   // The monster he is on his way to
@@ -55,19 +55,11 @@ export class Orders {
     })
   }
 
-  // Walks up to the object first
-  goUse(object: LevelObject) {
+  // Up to an object first, or over a drop, which picks it up
+  goUse(thing: LevelObject | Drop) {
     this.setOff(() => {
-      this.hero.goTo(centreOf(object))
-      this.goal = { object }
-    })
-  }
-
-  // Walking there picks it up
-  goPick(drop: Drop) {
-    this.setOff(() => {
-      this.hero.goTo(drop)
-      this.goal = { drop }
+      this.hero.goTo(placeOf(thing))
+      this.goal = { thing }
     })
   }
 
@@ -84,23 +76,30 @@ export class Orders {
 
   // With the one he used last, but for his first
   repeat(aim?: Aim) {
-    this.act(this.runOf().second, aim)
+    this.act(this.fight.run.second, aim)
   }
 
   // An ability on a monster, at a point, or without either on the nearest monster
   act(id: ActionId, aim?: Aim, isInPlace = false) {
-    const { fight } = this
+    const { fight, next } = this
     if (id === 'potion') return fight.drinkPotion()
-    const isLocked = barTo(id, this.runOf()) === 'level'
+    this.wantedFor = FORGETS_AFTER
+    const isLocked = barTo(id, fight.run) === 'level'
     const target = aim ?? fight.foeFor(id)
-    if (!this.hero.isBusy || isLocked) return this.begin(id, target, isInPlace)
+    if (!this.hero.isBusy || isLocked) {
+      this.begin(id, target, isInPlace)
+      return
+    }
     // His first one throws out no other that waits
-    if (this.next && id === this.abilities[0]) return
+    if (next && id === this.abilities[0]) return
+    if (ABILITIES[id].aim) this.after = undefined
     this.next = () => {
       const now = aim ?? fight.foeFor(id)
       // The swing he was in may have killed the one it was for
       const isGone = target instanceof Monster && !(now instanceof Monster && now.isAlive)
-      if (!isGone || ABILITIES[id].aim !== 'monster') this.begin(id, now, isInPlace)
+      const isVain = isGone && ABILITIES[id].aim === 'monster'
+      // The one that waited before it has its turn if this one comes to nothing
+      if (isVain || !this.begin(id, now, isInPlace)) next?.()
     }
   }
 
@@ -113,65 +112,69 @@ export class Orders {
     if (goal && 'monster' in goal && !(isAtMonster && goal.ability === first)) return
     // The one he struck may have left the mouse, which is over the floor now
     this.begin(first, isAtMonster ? aim : (fight.foe ?? aim ?? fight.foeFor(first)), false)
+    // Under the keys, held on, it is for what is in reach only
+    if (!goal && this.wantedFor) this.goal = undefined
   }
 
-  // steer: the way the keys point, over what he is on his way to
+  // steer: the way the keys point, over where he was sent
   update(dt: number, steer: Point | null) {
     const { hero, fight } = this
-    if (steer || !fight.isHeroUp) this.goal = undefined
-    if (!fight.isHeroUp) this.next = undefined
+    if (!fight.isHeroUp) this.next = this.after = this.goal = undefined
+    if (steer) this.after = undefined
+    this.wantedFor = steer ? this.wantedFor - dt : 0
     hero.update(dt, steer)
     if (this.next && !hero.isBusy) {
-      const { next } = this
-      this.next = undefined
+      const { next, after } = this
+      this.next = this.after = undefined
       next()
+      after?.()
     }
+    // The keys call him off, though not at once from an ability asked for under them
+    if (steer && (!this.foe || this.wantedFor <= 0)) this.goal = undefined
     const { goal } = this
     if (!goal) return
-    if ('monster' in goal) return this.follow(dt, goal.monster, goal.ability)
-    const isGone = 'drop' in goal ? !fight.loot.drops.includes(goal.drop) : goal.object.hidden
-    if (isGone) this.giveUp()
-    else if ('object' in goal && distance(centreOf(goal.object), hero) < REACH)
-      this.arrive(goal.object)
+    if ('monster' in goal) return this.follow(dt, goal.monster, goal.ability, !steer)
+    const { thing } = goal
+    const isDrop = thing instanceof Drop
+    if (isDrop ? !fight.loot.drops.includes(thing) : thing.hidden) this.giveUp()
+    else if (!isDrop && distance(centreOf(thing), hero) < REACH) this.arrive(thing)
     else if (!hero.isOnTheMove) this.goal = undefined
   }
 
   private get abilities() {
-    return abilitiesOf(this.runOf().cls)
+    return abilitiesOf(this.fight.run.cls)
   }
 
-  // Uses it, or sets off for a monster out of its reach
-  private begin(id: AbilityId, target: Aim | undefined, isInPlace: boolean) {
+  // Uses it, or sets off for a monster out of its reach; tells whether either came of it
+  private begin(id: AbilityId, target: Aim | undefined, isInPlace: boolean): boolean {
     const { goal, fight } = this
     const isOnHisWay = goal && 'monster' in goal && goal.ability === id
-    if (isOnHisWay && !isInPlace && (!target || target === goal.monster)) return
-    const canPay = !barTo(id, this.runOf())
+    if (isOnHisWay && !isInPlace && (!target || target === goal.monster)) return true
+    const canPay = !barTo(id, fight.run)
     const isTooFar = target instanceof Monster && canPay && !fight.canReach(id, target)
     if (isTooFar && !isInPlace) {
       this.goal = { monster: target, ability: id }
       this.followIn = 0
-    } else if (fight.use(id, target) && ABILITIES[id].aim) {
-      this.goal = undefined
+      return true
     }
+    const isUsed = fight.use(id, target)
+    if (isUsed && ABILITIES[id].aim) this.goal = undefined
+    return isUsed
   }
 
   // At once, or after an ability that waits, which would stop him again
   private setOff(go: () => void) {
-    const { next } = this
-    if (!next) return go()
-    this.next = () => {
-      next()
-      go()
-    }
+    if (this.next) this.after = go
+    else go()
   }
 
-  // What he was after is gone
+  // Lets go of what he was after
   private giveUp() {
     this.goal = undefined
     this.hero.stop()
   }
 
-  private follow(dt: number, monster: Monster, ability: AbilityId) {
+  private follow(dt: number, monster: Monster, ability: AbilityId, canWalk: boolean) {
     if (!monster.isAlive) {
       this.giveUp()
     } else if (this.fight.canReach(ability, monster)) {
@@ -179,7 +182,7 @@ export class Orders {
       if (!this.fight.isReady(ability)) return
       this.goal = undefined
       this.fight.use(ability, monster)
-    } else {
+    } else if (canWalk) {
       this.followIn -= dt
       if (this.followIn > 0) return
       this.followIn = FOLLOW_EVERY
@@ -191,15 +194,14 @@ export class Orders {
   private inReach(): LevelObject | undefined {
     if (!this.fight.isHeroUp) return undefined
     const awayOf = (object: LevelObject) => distance(centreOf(object), this.hero)
-    const near = this.level.objects.filter(
+    const near = this.fight.level.objects.filter(
       (object) => this.fight.canUse(object) && awayOf(object) < KEY_REACH
     )
     return nearest(near, awayOf)
   }
 
   private arrive(object: LevelObject) {
-    this.goal = undefined
-    this.hero.stop()
+    this.giveUp()
     this.hero.face(centreOf(object))
     this.use(object)
   }

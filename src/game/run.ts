@@ -24,7 +24,7 @@ export interface Run {
   setting: SettingId
   // For what changes a fight, apart from the level's
   random: Random
-  // Seconds played
+  // Seconds it has gone on, those behind the title card among them
   time: number
   level: number
   experience: number
@@ -67,16 +67,15 @@ export const lasts = ({ until, time }: Run, effect: keyof Run['until']) => time 
 export const aidOf = (run: Run) => AIDS.find((aid) => lasts(run, aid))
 
 export function createRun({ cls, seed, setting }: Pick<Run, 'cls' | 'seed' | 'setting'>): Run {
-  const level = 1
   return {
     cls,
     seed,
     setting,
     random: createRandom(seed),
     time: 0,
-    level,
+    level: 1,
     experience: 0,
-    ...limitsOf({ cls, level }),
+    ...limitsOf({ cls, level: 1 }),
     potions: 2,
     scrolls: 0,
     second: abilitiesOf(cls)[1] as AbilityId,
@@ -87,12 +86,4 @@ export function createRun({ cls, seed, setting }: Pick<Run, 'cls' | 'seed' | 'se
     objectsRead: new Set(),
     shrines: new Map(),
   }
-}
-
-// Fills both globes; false while the pot is empty
-export function drink(run: Run, shrine: LevelObject): boolean {
-  if (run.time < (run.shrines.get(shrine) ?? 0)) return false
-  fill(run)
-  run.shrines.set(shrine, run.time + REFILL)
-  return true
 }

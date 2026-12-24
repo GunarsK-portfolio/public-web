@@ -17,7 +17,6 @@ describe('PhotoGallery', () => {
     expect(wrapper.get('.photo-gallery__main img').attributes('alt')).toBe('Front')
     const thumbs = wrapper.findAll('.photo-gallery__thumb')
     expect(thumbs.map((thumb) => thumb.attributes('aria-pressed'))).toEqual(['true', 'false'])
-    wrapper.unmount()
   })
 
   it('switches to the thumbnail clicked, naming an uncaptioned photo after the miniature', async () => {
@@ -31,7 +30,6 @@ describe('PhotoGallery', () => {
       true,
       false,
     ])
-    wrapper.unmount()
   })
 
   it('opens the photo in a dialog', async () => {
@@ -41,6 +39,5 @@ describe('PhotoGallery', () => {
     expect(wrapper.get('dialog').element.open).toBe(true)
     // The Enter that closed it opens it no more while it is held
     expect(takesEnter(photo.element, true)).toBe(false)
-    wrapper.unmount()
   })
 })

@@ -23,14 +23,12 @@ describe('AppHeader', () => {
       'Contact',
       'Play the dungeon',
     ])
-    wrapper.unmount()
   })
 
   it("marks the current page's link", async () => {
     const wrapper = await render('/projects')
     const current = wrapper.findAll('a[aria-current="page"]').map((link) => link.text())
     expect(current).toEqual(['Projects', 'Projects'])
-    wrapper.unmount()
   })
 
   it.each<[string, (wrapper: Wrapper) => Promise<unknown>]>([
@@ -50,7 +48,6 @@ describe('AppHeader', () => {
     await leave(wrapper)
     await flushPromises()
     expect(dialog.open).toBe(false)
-    wrapper.unmount()
   })
 
   it('names the theme the button switches to', async () => {
@@ -60,6 +57,5 @@ describe('AppHeader', () => {
 
     await button.trigger('click')
     expect(button.attributes('aria-label')).not.toBe(before)
-    wrapper.unmount()
   })
 })

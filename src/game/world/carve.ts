@@ -1,4 +1,4 @@
-import { cellsAround, distance, towards, type Point } from '../iso'
+import { along, cellsAround, distance, towards, type Point } from '../iso'
 import {
   cellsOf,
   indexAt,
@@ -13,7 +13,7 @@ import {
 } from './level'
 import { LAIRS } from './names'
 import type { Random } from './rng'
-import type { RoomRole, Setting } from './settings'
+import { CONTENT_ROLES, type RoomRole, type Setting } from './settings'
 
 // Each room stands somewhere inside its own slot
 const COLS = 4
@@ -34,7 +34,6 @@ const SIZES: Partial<Record<RoomRole, [w: number, h: number]>> = {
   lair: [15, 14],
   shrine: [7, 7],
 }
-const CONTENT_ROLES: RoomRole[] = ['library', 'armory', 'records', 'treasury', 'workshop', 'making']
 
 // Cells a winding passage strays from its line at most, and from its start until it may stray that far
 const MOST_DRIFT = 2
@@ -62,20 +61,20 @@ function neighbours(slot: number) {
 
 // A random tree from the entrance; the deepest slot is a leaf, so the lair gets a single link
 function plan(random: Random) {
-  const depth = new Map([[START, 0]])
+  const found = new Set([START])
   const links: Link[] = []
   const stack = [START]
   for (let slot = stack.at(-1); slot !== undefined; slot = stack.at(-1)) {
-    const next = random.shuffle(neighbours(slot).filter((other) => !depth.has(other)))[0]
+    const next = random.shuffle(neighbours(slot).filter((other) => !found.has(other)))[0]
     if (next === undefined) {
       stack.pop()
       continue
     }
-    depth.set(next, stack.length)
+    found.add(next)
     links.push([slot, next])
     stack.push(next)
   }
-  const byDepth = [...depth.keys()].sort((a, b) => (depth.get(a) ?? 0) - (depth.get(b) ?? 0))
+  const byDepth = [...depthOf(links).keys()]
   const lair = byDepth.pop() as number
 
   for (let i = 0; i < LOOPS; i++) {
@@ -155,20 +154,13 @@ function insideOf(random: Random, { x, y, w, h, cx, cy }: Room) {
 // An L with its bend halfway between the two rooms
 function bend(a: Room, b: Room): Point[] {
   const [from, to] = a.index < b.index ? [a, b] : [b, a]
-  if (to.index - from.index === 1) {
-    const x = Math.floor((from.x + from.w + to.x) / 2)
-    return [
-      { x: from.cx, y: from.cy },
-      { x, y: from.cy },
-      { x, y: to.cy },
-      { x: to.cx, y: to.cy },
-    ]
-  }
+  const isBeside = to.index - from.index === 1
+  const x = Math.floor((from.x + from.w + to.x) / 2)
   const y = Math.floor((from.y + from.h + to.y) / 2)
   return [
     { x: from.cx, y: from.cy },
-    { x: from.cx, y },
-    { x: to.cx, y },
+    isBeside ? { x, y: from.cy } : { x: from.cx, y },
+    isBeside ? { x, y: to.cy } : { x: to.cx, y },
     { x: to.cx, y: to.cy },
   ]
 }
@@ -176,6 +168,7 @@ function bend(a: Room, b: Room): Point[] {
 // The middles of a passage from one corner to the next; a winding one sets off from the corner itself, so its stretches meet
 function passage(random: Random, isWinding: boolean, from: Point, to: Point): Point[] {
   const way = towards(from, to)
+  const across = { x: Math.abs(way.y), y: Math.abs(way.x) }
   let drift = 0
   return Array.from({ length: distance(from, to) + 1 }, (_, step) => {
     if (isWinding && step % 2) {
@@ -183,11 +176,7 @@ function passage(random: Random, isWinding: boolean, from: Point, to: Point): Po
       drift = Math.max(-MOST_DRIFT, Math.min(MOST_DRIFT, next))
     }
     const share = Math.sin((Math.min(1, (step + 1) / DRIFTS_IN) * Math.PI) / 2)
-    const off = Math.round(drift * share)
-    return {
-      x: from.x + way.x * step + Math.abs(way.y) * off,
-      y: from.y + way.y * step + Math.abs(way.x) * off,
-    }
+    return along(along(from, way, step), across, Math.round(drift * share))
   })
 }
 

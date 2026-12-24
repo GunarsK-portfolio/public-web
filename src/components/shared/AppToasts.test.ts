@@ -26,20 +26,17 @@ describe('AppToasts', () => {
 
     expect(wrapper.find('button[aria-label="Dismiss"]').exists()).toBe(false)
     expect(document.activeElement).toBe(send)
-    wrapper.unmount()
     send.remove()
   })
 
   it('takes focus to the content when where it came from was disabled', async () => {
     const main = addMain()
-    const { send, wrapper, dismiss } = await raise()
+    const { send, dismiss } = await raise()
     send.disabled = true
     dismiss.click()
     await nextTick()
 
     expect(document.activeElement).toBe(main)
-    wrapper.unmount()
-    main.remove()
     send.remove()
   })
 })

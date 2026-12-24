@@ -1,3 +1,4 @@
+import type { BurstKind } from '../art/bursts'
 import { HERO_SHEETS, impactOf } from '../art/sheets'
 import {
   along,
@@ -13,7 +14,7 @@ import {
   wayOf,
   type Point,
 } from '../iso'
-import { drink, fill, lasts, limitsOf, noEffects, type Run } from '../run'
+import { fill, lasts, limitsOf, noEffects, REFILL, type Run } from '../run'
 import type { SoundId } from '../sfx'
 import { canStand, FAR, flowTo, hasClearWay, walkOn, type Walk } from '../world/grid'
 import {
@@ -46,15 +47,15 @@ import {
 import { heal, hurtHero, wound, type Harm } from './combat'
 import { roll } from './dice'
 import { ARRIVED, HERO_RADIUS, type Hero } from './hero'
-import { Lair } from './lair'
+import { hoardOf, Lair } from './lair'
 import { FINDING, gain, readingOf } from './levels'
 import { canDrink, chestOf, dropsOf, healingOf, Loot } from './loot'
-import { Monster, type Surroundings } from './monster'
+import { Monster } from './monster'
 import { MONSTERS, WIDEST } from './monsters'
 import { FLIGHTS, Projectile, type ProjectileKind, type Shot } from './projectiles'
 import { Ways } from './steering'
 
-// The rules go on in steps no longer than this, or a slow device's bolts would pass through things
+// The rules go on in steps no longer than this, so he walks, his darts turn and blows land on a slow device as on a fast one
 export const RULE_STEP = 0.05
 // Mana or stamina that comes back each second
 const RECOVERY = 10 / 30
@@ -86,9 +87,10 @@ const LENIENT = 0.4
 const EDGE = 0.6
 // A body this near needs no aim
 const BESIDE = 0.6
-// Radians either side of where he points: a swing, a sweep and a shove
+// Radians either side of where he points: a swing or a shove, and a sweep
 const SWING = 0.9
 const SWEEP = 1.9
+// Seconds from a Longsword's blow to its second
 const SECOND_SWING = 0.2
 // The share of his attacks that hit twice as hard: the wizard's, the fighter's, and his from a level on
 const BOLT_CRITICAL = 0.06
@@ -108,25 +110,6 @@ const CHEST_HIGH = 20
 const OVERHEAD = 44
 
 export type NumberKind = 'dealt' | 'critical' | 'taken' | 'healed'
-export type BurstKind =
-  | 'ember'
-  | 'spark'
-  | 'ward'
-  | 'mist'
-  | 'cut'
-  | 'sweep'
-  | 'shove'
-  | 'breath'
-  | 'surge'
-  | 'blast'
-  | 'smoke'
-  | 'bone'
-  | 'jelly'
-  | 'rubble'
-  | 'grave'
-  | 'web'
-  | 'potion'
-  | 'level'
 
 // What there is to see and to hear of a fight; the scene draws and plays it
 export interface Show {
@@ -149,8 +132,11 @@ export type Aim = Monster | Point
 // What a blow or a blast looks at: a monster, or a mimic that still passes for a chest
 type Struck = Point & Pick<Monster, 'breadth'>
 
+// What a shot can run into
+type Met = Monster | 'hero' | 'wall'
+
 // The monsters, what flies and what lies there, what the hero does to them and they to him, and what he gains by it
-export class Fight implements Surroundings {
+export class Fight {
   readonly monsters: Monster[]
   projectiles: Projectile[] = []
   readonly ways: Ways
@@ -165,7 +151,7 @@ export class Fight implements Surroundings {
   private pending: { at: number; act: () => void }[] = []
 
   constructor(
-    private readonly level: Level,
+    readonly level: Level,
     readonly hero: Hero,
     readonly walk: Walk,
     private readonly inSight: Uint8Array,
@@ -178,12 +164,13 @@ export class Fight implements Surroundings {
     this.overWater = walkOn(level, () => this.run.isSealOpen, isOpenOrWater)
     this.mimics = level.objects.filter(({ mimic }) => mimic)
     this.ways = new Ways(level, walk, WIDEST)
-    this.loot = new Loot(walk)
+    this.loot = new Loot(walk, hoardOf(level))
     this.lair = new Lair(
       level,
       this.monsters.find(({ isFinal }) => isFinal),
       show,
-      this.isSeen
+      this.isSeen,
+      this.isFree
     )
   }
 
@@ -229,16 +216,12 @@ export class Fight implements Surroundings {
     return this.isSeen(keeper) || distance(keeper, this.hero) < STAYS ? keeper : undefined
   }
 
-  private get run() {
+  get run() {
     return this.runOf()
   }
 
   private get random() {
     return this.run.random
-  }
-
-  private get room() {
-    return roomAt(this.level, this.hero)
   }
 
   update(dt: number) {
@@ -286,20 +269,20 @@ export class Fight implements Surroundings {
     if (!this.isHeroUp) return
     if (!canDrink(run, limitsOf(run).health)) return show.play('tink')
     run.potions--
-    show.play('heal')
-    this.restore(healingOf(this.random), 'potion')
+    this.restore(healingOf(this.random), 'potion', 'heal')
   }
 
-  // From a coffee shrine; false while its pot is empty
+  // Fills both globes from a coffee shrine; false while its pot is empty
   drinkAt(shrine: LevelObject): boolean {
-    const { run, show } = this
-    const missing = limitsOf(run).health - run.health
-    if (!drink(run, shrine)) {
-      show.play('tink')
+    const { run } = this
+    if (run.time < (run.shrines.get(shrine) ?? 0)) {
+      this.show.play('tink')
       return false
     }
-    show.play('heal')
-    this.restore(missing, 'potion')
+    run.shrines.set(shrine, run.time + REFILL)
+    const { health, resource } = limitsOf(run)
+    run.resource = resource
+    this.restore(health - run.health, 'potion', 'heal')
     return true
   }
 
@@ -317,6 +300,16 @@ export class Fight implements Surroundings {
   }
 
   readonly isSeen = (point: Point) => this.inSight[cellIndexAt(this.level, point)] === 1
+
+  // Whether nobody stands on any of a cell
+  private readonly isFree = ({ x, y }: Point) => {
+    const isBeside: Walk = (cx, cy) => cx !== x || cy !== y
+    const bodies = this.monsters.filter(({ isAlive }) => isAlive)
+    return (
+      canStand(isBeside, this.hero, HERO_RADIUS) &&
+      bodies.every((body) => canStand(isBeside, body, body.radius))
+    )
+  }
 
   // The one an ability takes when it is pointed at nothing: the nearest, sooner one with nothing in between
   foeFor(id: AbilityId): Monster | undefined {
@@ -346,8 +339,7 @@ export class Fight implements Surroundings {
     const { throws, range = FINDS } = ABILITIES[id]
     if (!throws) return monster
     const { level, walk, hero } = this
-    const steps = new Uint16Array(level.width * level.height)
-    flowTo(level, walk, hero.cell, steps, Infinity)
+    const steps = flowTo(level, walk, hero.cell)
     const stepsTo = (cell: Point) => steps[indexAt(level, cell.x, cell.y)] ?? FAR
     const spots = cellsAround(monster, Math.ceil(range))
       .filter((cell) => walk(cell.x, cell.y) && stepsTo(cell) < FAR)
@@ -391,10 +383,10 @@ export class Fight implements Surroundings {
     if (meantFor) {
       hero.stop()
       hero.face(aim)
+      if (aim instanceof Monster) this.lastFoe = { monster: aim, at: run.time }
     }
     hero.act(animation, seconds)
     if (reach) show.play('slash')
-    if (aim instanceof Monster) this.lastFoe = { monster: aim, at: run.time }
     const impact = impactOf(HERO_SHEETS[cls], animation) ?? 0
     this.after(impact * seconds, () => this.abilities[id](aim))
     return true
@@ -441,11 +433,12 @@ export class Fight implements Surroundings {
     this.show.burst('rubble', along(monster, towards(monster, this.hero), 1.2), 4)
   }
 
-  // spare: cells its way must have clear on top of its own
+  // Whether such a shot meets nothing on its way; spare: cells that must be clear on top of its own
   fliesTo(kind: ProjectileKind, from: Point, to: Point, spare = 0) {
     return hasClearWay(this.walkOf(kind), from, to, (FLIGHTS[kind].berth ?? BERTH) + spare)
   }
 
+  // Whether a blow of its that lands so many cells away gets to the hero
   canStrike(monster: Monster, reach: number) {
     return this.lands(distance(monster, this.hero), reach, monster)
   }
@@ -544,8 +537,7 @@ export class Fight implements Surroundings {
       })
     },
     wind: () => {
-      this.show.play('ward')
-      this.restore(roll(this.random, DICE.wind) + 2 * this.run.level, 'breath')
+      this.restore(roll(this.random, DICE.wind) + 2 * this.run.level, 'breath', 'ward')
     },
     cleave: (aim) => {
       const angle = angleOf(this.hero, aim)
@@ -571,7 +563,8 @@ export class Fight implements Surroundings {
     },
   }
 
-  private restore(health: number, burst: BurstKind) {
+  private restore(health: number, burst: BurstKind, sound: SoundId) {
+    this.show.play(sound)
     heal(this.run, health)
     if (health > 0) this.show.number('healed', health, this.hero, OVERHEAD)
     this.show.burst(burst, this.hero, CHEST_HIGH)
@@ -579,16 +572,15 @@ export class Fight implements Surroundings {
 
   private earn(experience: number) {
     const { hero, show } = this
-    if (!experience) return
     // His last bolt may land after his fall, and a new level would fill his globes
-    if (!this.isHeroUp || !gain(this.run, experience)) return
+    if (!experience || !this.isHeroUp || !gain(this.run, experience)) return
     show.play('win')
     show.burst('level', hero, 4)
     show.flare(hero, 6, 0.9, 1.2)
   }
 
   private find() {
-    const { room } = this
+    const room = roomAt(this.level, this.hero)
     const { roomsFound } = this.run
     if (!room || roomsFound.has(room.index)) return
     roomsFound.add(room.index)
@@ -605,17 +597,19 @@ export class Fight implements Surroundings {
     return canStand(this.overWater, at, 0) ? at : { x: from.x, y: from.y }
   }
 
+  // The living one among them that something so wide touches there
+  private bodyAt(at: Point, radius: number, among: readonly Monster[] = this.monsters) {
+    return among.find((body) => body.isAlive && distance(at, body) < body.breadth + radius)
+  }
+
   // The furthest spot that way he sees, fits on and has to himself
   private landingFor(aim: Point): Point | undefined {
     const { hero } = this
     const way = towards(hero, aim)
-    const isFree = (at: Point) =>
-      !this.monsters.some(
-        (monster) => monster.isAlive && distance(monster, at) < monster.breadth + HERO_RADIUS
-      )
     for (let far = Math.min(STEP_RANGE, distance(hero, aim)); far >= 1; far -= LOOK_EVERY) {
       const at = along(hero, way, far)
-      if (this.isSeen(at) && canStand(this.walk, at, HERO_RADIUS) && isFree(at)) return at
+      const isFree = canStand(this.walk, at, HERO_RADIUS) && !this.bodyAt(at, HERO_RADIUS)
+      if (isFree && this.isSeen(at)) return at
     }
     return undefined
   }
@@ -629,8 +623,7 @@ export class Fight implements Surroundings {
   // off: radians it flies beside the way to its target
   private launch(kind: ProjectileKind, shooter: Point, angle: number, shot: Shot, off = 0) {
     const { sound } = FLIGHTS[kind]
-    // Several at a time sound as one
-    if (sound && !shot.delay) this.show.play(sound)
+    if (sound) this.show.play(sound)
     const start = this.inFrontOf(shooter, angle, shot.end)
     this.projectiles.push(new Projectile(kind, start, angle + off, shot))
   }
@@ -731,16 +724,14 @@ export class Fight implements Surroundings {
       show.number('taken', taken, hero, OVERHEAD)
       show.play('hurt')
       hero.react()
-      if (!this.isHeroUp) this.fell()
+      if (!this.isHeroUp) {
+        run.until = noEffects()
+        hero.fall()
+      }
     } else if (lasts(run, 'shield')) {
       show.burst('ward', hero, CHEST_HIGH)
       show.play('tink')
     }
-  }
-
-  private fell() {
-    this.run.until = noEffects()
-    this.hero.fall()
   }
 
   private mimicAt({ x, y }: Point) {
@@ -773,16 +764,11 @@ export class Fight implements Surroundings {
   }
 
   // Bodies first, so one close to the furniture can still be hit
-  private meet(shot: Projectile, at: Point): Monster | 'hero' | 'wall' | undefined {
+  private meet(shot: Projectile, at: Point): Met | undefined {
     if (shot.flight.isHostile) {
       if (this.isHeroUp && distance(at, this.hero) < HERO_RADIUS + SHOT_HITS) return 'hero'
     } else {
-      const body = this.monsters.find(
-        (monster) =>
-          monster.isAlive &&
-          (!shot.prey || shot.prey === monster) &&
-          distance(at, monster) < monster.breadth + SHOT_HITS
-      )
+      const body = this.bodyAt(at, SHOT_HITS, shot.prey && [shot.prey])
       if (body) return body
     }
     const cell = cellOf(at)
@@ -791,10 +777,10 @@ export class Fight implements Surroundings {
     return this.walkOf(shot.kind)(cell.x, cell.y) ? undefined : 'wall'
   }
 
-  private land(shot: Projectile, met: Monster | 'hero' | 'wall' | undefined) {
+  private land(shot: Projectile, met: Met | undefined) {
     const { damage, isCritical, flight } = shot
     shot.isSpent = true
-    if (flight.blast) return this.explode(shot, flight.blast)
+    if (flight.blast) return this.explode(shot, flight.blast, met)
     if (met === 'hero') {
       if (flight.slows) this.run.until.web = this.run.time + flight.slows
       if (flight.burst) this.show.burst(flight.burst, this.hero, flight.height)
@@ -810,7 +796,7 @@ export class Fight implements Surroundings {
     for (const monster of this.monsters) if (distance(monster, shot) < HEARS) this.wake(monster)
   }
 
-  private explode(shot: Projectile, blast: number) {
+  private explode(shot: Projectile, blast: number, met: Met | undefined) {
     const { show, level } = this
     const { x, y } = cellOf(shot)
     // In rock it burns what lies at its foot
@@ -821,7 +807,10 @@ export class Fight implements Surroundings {
     show.burst('smoke', shot, CHEST_HIGH)
     show.flare(shot, 6, 1.6, 0.55)
     if (!burnt.some((cell) => isWater(level, cell.x, cell.y))) show.scorch(shot)
-    const isBurned = (body: Struck) => this.gapTo(body, shot) < blast
+    // A corner may stand between it and the middle of the one it bursts on
+    const isBurned = (body: Struck) =>
+      body === met ||
+      (this.gapTo(body, shot) < blast && hasClearWay(this.overhead, shot.last, body, 0))
     this.wakeMimics(isBurned)
     for (const monster of this.monsters.filter(isBurned))
       this.hit(monster, shot.damage, shot.flight.harm)

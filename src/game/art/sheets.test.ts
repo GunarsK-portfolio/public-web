@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CUBE_INSIDE, HERO_SHEETS, MONSTER_SHEETS, PROPS, TILES, type Sheet } from './sheets'
+import { CUBE_INSIDE, HERO_SHEETS, MONSTER_SHEETS, PROPS, TILES } from './sheets'
 import type { FrameRange } from '../types'
 import { WATER } from '../world/level'
 import { SETTING_IDS, SETTINGS } from '../world/settings'
@@ -14,20 +14,22 @@ const FILES = import.meta.glob<string>('./sheets/*.png', {
 const MOST_PIXELS = 4096
 
 const actors = [...Object.values(HERO_SHEETS), ...Object.values(MONSTER_SHEETS), CUBE_INSIDE]
-const actorRanges = actors.map((sheet): [Sheet, FrameRange[]] => [
-  sheet,
-  Object.values(sheet.meta.anims).map(([first, count]) => [first, count * sheet.meta.dirs]),
-])
-const SHEETS: [Sheet, FrameRange[]][] = [
-  ...actorRanges,
-  [PROPS, Object.values(PROPS.meta.index)],
-  [
-    TILES,
-    Object.values(TILES.meta.index).flatMap(({ wall, floor }) => [
+const SHEETS = [
+  ...actors.map((sheet) => ({
+    ...sheet,
+    ranges: Object.values(sheet.meta.anims).map(([first, count]): FrameRange => [
+      first,
+      count * sheet.meta.dirs,
+    ]),
+  })),
+  { ...PROPS, ranges: Object.values(PROPS.meta.index) },
+  {
+    ...TILES,
+    ranges: Object.values(TILES.meta.index).flatMap(({ wall, floor }) => [
       ...Object.values(wall ?? {}),
       ...Object.values(floor),
     ]),
-  ],
+  },
 ]
 
 // A PNG's IHDR holds its size right after the signature
@@ -40,28 +42,25 @@ function pngSize(file: string) {
 
 describe('sheets', () => {
   it('registers every page in the folder', () => {
-    const pages = SHEETS.flatMap(([{ name, urls }]) =>
+    const pages = SHEETS.flatMap(({ name, urls }) =>
       urls.map((_, page) => `./sheets/${name}-${page}.png`)
     )
     expect(Object.keys(FILES).sort()).toEqual(pages.sort())
   })
 
-  it.each(SHEETS.map(([sheet, ranges]) => ({ name: sheet.name, meta: sheet.meta, ranges })))(
-    '$name: the description fits its pages',
-    ({ name, meta, ranges }) => {
-      const { fw, fh, cols, perPage, pages } = meta
-      const sizes = Array.from({ length: pages }, (_, page) => pngSize(`${name}-${page}.png`))
-      for (const { width, height } of sizes) {
-        expect(width).toBe(fw * cols)
-        expect(height % fh).toBe(0)
-        expect(Math.max(width, height)).toBeLessThanOrEqual(MOST_PIXELS)
-      }
-      const lastRows = (sizes.at(-1)?.height ?? 0) / fh
-      const last = Math.max(...ranges.map(([first, count]) => first + count))
-      expect(last).toBeGreaterThan(perPage * (pages - 1) + (lastRows - 1) * cols)
-      expect(last).toBeLessThanOrEqual(perPage * (pages - 1) + lastRows * cols)
+  it.each(SHEETS)('$name: the description fits its pages', ({ name, meta, ranges }) => {
+    const { fw, fh, cols, perPage, pages } = meta
+    const sizes = Array.from({ length: pages }, (_, page) => pngSize(`${name}-${page}.png`))
+    for (const { width, height } of sizes) {
+      expect(width).toBe(fw * cols)
+      expect(height % fh).toBe(0)
+      expect(Math.max(width, height)).toBeLessThanOrEqual(MOST_PIXELS)
     }
-  )
+    const lastRows = (sizes.at(-1)?.height ?? 0) / fh
+    const last = Math.max(...ranges.map(([first, count]) => first + count))
+    expect(last).toBeGreaterThan(perPage * (pages - 1) + (lastRows - 1) * cols)
+    expect(last).toBeLessThanOrEqual(perPage * (pages - 1) + lastRows * cols)
+  })
 
   it.each(SETTING_IDS)('hold the walls, the floors and the props of the %s', (id) => {
     const { floors, courtyard, hasWater, entrance, light, lairLight, stone, clutter } = SETTINGS[id]

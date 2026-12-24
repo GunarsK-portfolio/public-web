@@ -24,9 +24,12 @@ import {
   MOST_CHESTS,
   pointAt,
   roomAt,
+  WATER,
   type Level,
   type LevelObject,
   type MonsterKind,
+  type PropKind,
+  type Room,
 } from './level'
 import { OBJECT_NAMES, SUBJECTS } from './names'
 import { createRandom } from './rng'
@@ -59,233 +62,224 @@ function experienceIn({ monsters, objects, rooms }: Level) {
 describe.each(SETTING_IDS)('generate: %s', (id) => {
   const setting = SETTINGS[id]
   const levels = SEEDS.map((seed) => generate(seed, id, { projects: 3 }))
-  const failing = (check: (level: Level) => boolean) =>
-    levels.filter((level) => !check(level)).map(({ seed }) => seed)
+  // Names the seeds whose level breaks the rule
+  const always = (name: string, check: (level: Level) => boolean) =>
+    it(name, () => {
+      expect(SEEDS.filter((_, i) => !check(levels[i] as Level))).toEqual([])
+    })
   const cellsWhere = (level: Level, check: (x: number, y: number) => boolean) =>
     Array.from(level.floor, (_, cell) => pointAt(level, cell)).filter(({ x, y }) => check(x, y))
+  const isRoomReached = (level: Level, seen: Uint8Array, { index }: Room) =>
+    level.room.some((room, cell) => room === index && seen[cell])
+  const isReached = (level: Level, seen: Uint8Array, object: LevelObject) =>
+    cellsAround(object, 1).some(({ x, y }) => seen[indexAt(level, x, y)])
 
-  it('walls off no floor but the corner behind the library shelves, or a cell of a ragged room', () => {
-    expect(
-      failing((level) => {
-        const used = new Set(level.objects.map((object) => cellIndexAt(level, object)))
-        const shut = cellsWhere(
-          level,
-          (x, y) => isLand(level, x, y) && !isOpen(level, x, y) && !used.has(indexAt(level, x, y))
-        )
-        const library = level.rooms.find(({ role }) => role === 'library')
-        const isCorner =
-          setting.hasBackWalls && shut[0]?.x === library?.x && shut[0]?.y === library?.y
-        return !shut.length || (shut.length === 1 && Boolean(isCorner || setting.isRagged))
-      })
-    ).toEqual([])
-  })
+  always(
+    'walls off no floor but the corner behind the library shelves, or a cell of a ragged room',
+    (level) => {
+      const blocking = level.objects.filter(({ blocks }) => blocks)
+      const used = new Set(blocking.map((object) => cellIndexAt(level, object)))
+      const shut = cellsWhere(
+        level,
+        (x, y) => isLand(level, x, y) && !isOpen(level, x, y) && !used.has(indexAt(level, x, y))
+      )
+      const library = level.rooms.find(({ role }) => role === 'library')
+      const isCorner =
+        setting.hasBackWalls && shut[0]?.x === library?.x && shut[0]?.y === library?.y
+      return !shut.length || (shut.length === 1 && Boolean(isCorner || setting.isRagged))
+    }
+  )
 
-  it('puts every room and every portfolio object within reach, each with a name', () => {
+  always('puts every room and every portfolio object within reach, each with a name', (level) => {
     const wanted = [...Object.keys(SUBJECTS), 'shrine']
-    expect(
-      failing((level) => {
-        const seen = reachable(level)
-        const rooms = level.rooms.every((room) =>
-          level.room.some((r, k) => r === room.index && seen[k])
+    const seen = reachable(level)
+    const objects = level.objects.filter(({ content }) => content)
+    return (
+      level.rooms.every((room) => isRoomReached(level, seen, room)) &&
+      wanted.every((content) => objects.some((object) => object.content === content)) &&
+      objects.every((object) => OBJECT_NAMES[object.kind] && isReached(level, seen, object))
+    )
+  })
+
+  always(
+    'stands nothing on rock, and in the cell of a blocking object only what hangs',
+    (level) => {
+      const blocking = level.objects.filter(({ blocks }) => blocks)
+      const others = level.objects.filter(({ blocks, wall }) => !blocks && !wall)
+      const cells = new Set(blocking.map((object) => cellIndexAt(level, object)))
+      return (
+        level.objects.every(({ x, y }) => isFloor(level, x, y)) &&
+        cells.size === blocking.length &&
+        !others.some((object) => cells.has(cellIndexAt(level, object)))
+      )
+    }
+  )
+
+  always('hangs one thing in one place, and none on a low wall', (level) => {
+    const hung = level.objects.filter(({ wall }) => wall)
+    const places = new Set(hung.map(({ x, y, wall }) => `${x},${y},${wall}`))
+    return (
+      places.size === hung.length &&
+      hung.length > 0 === Boolean(setting.hasBackWalls) &&
+      hung.every(({ x, y, wall }) =>
+        wall === 'north' ? isTall(level, x, y - 1) : isTall(level, x - 1, y)
+      )
+    )
+  })
+
+  always('has the way in at the entrance, and four lights in the lair', (level) => {
+    const isIn = (role: string) => (object: LevelObject) => roomAt(level, object)?.role === role
+    const ways = level.objects.filter(isIn('entrance')).filter((o) => o.kind === setting.entrance)
+    const lights = level.objects
+      .filter(isIn('lair'))
+      .filter((o) => o.kind === setting.lairLight && shineOf(o)?.light)
+    // Not between the camera and the hero, who starts in the middle
+    const isBehind = ways.every(({ x, y }) => x + y < level.entrance.cx + level.entrance.cy)
+    return ways.length === 1 && isBehind && lights.length === 4
+  })
+
+  always('lets the hero walk over what lies flat, in every room', ({ objects }) =>
+    objects.every(({ kind, blocks }) => !FLAT.includes(kind) || !blocks)
+  )
+
+  always('leaves nothing of the lair open behind the closed seal', (level) => {
+    const walk = walkOn(level, () => false)
+    return !cellsOf(level.lair).some(({ x, y }) => walk(x, y))
+  })
+
+  always('leaves the cell of the hoard open until it comes', (level) => {
+    const hidden = level.objects.filter((object) => object.hidden)
+    return hidden.length === 1 && hidden.every(({ x, y }) => isOpen(level, x, y))
+  })
+
+  always('closes the lair and nothing else with the seal, across the whole passage', (level) => {
+    const blocked = level.blocked.slice()
+    for (const cell of level.seal) blocked[cellIndexAt(level, cell)] = 1
+    const seen = reachable({ ...level, blocked })
+    return (
+      level.seal.length >= setting.passage &&
+      level.rooms.every((room) => isRoomReached(level, seen, room) === (room !== level.lair)) &&
+      level.objects
+        .filter(({ content }) => content && content !== 'contact')
+        .every((object) => isReached(level, seen, object))
+    )
+  })
+
+  always(
+    'has water all around the floor of a place in water but on the edge of the map, and none elsewhere',
+    (level) => {
+      const water = cellsWhere(level, (x, y) => isWater(level, x, y))
+      if (!setting.hasWater) return !water.length
+      return (
+        water.every(
+          ({ x, y }) =>
+            level.room[indexAt(level, x, y)] === -1 &&
+            !isOpen(level, x, y) &&
+            cellsAround({ x, y }, 1).every((near) => isInside(level, near.x, near.y))
+        ) &&
+        cellsWhere(level, (x, y) => !isFloor(level, x, y)).every(
+          (rock) =>
+            !cellsAround(rock, 1).some(({ x, y }) => isLand(level, x, y)) &&
+            // Nor a hole one cell wide in it
+            !(isWater(level, rock.x - 1, rock.y) && isWater(level, rock.x + 1, rock.y)) &&
+            !(isWater(level, rock.x, rock.y - 1) && isWater(level, rock.x, rock.y + 1))
         )
-        const objects = level.objects.filter(({ content }) => content)
-        return (
-          rooms &&
-          wanted.every((content) => objects.some((object) => object.content === content)) &&
-          objects.every(
-            (object) =>
-              OBJECT_NAMES[object.kind] &&
-              cellsAround(object, 1).some(({ x, y }) => seen[indexAt(level, x, y)])
+      )
+    }
+  )
+
+  always('tears the edge of every room of a ragged place, and winds its passages', (level) => {
+    const isRock = (x: number, y: number) => !isLand(level, x, y)
+    const isTorn = (room: Room) => cellsOf(room).some(({ x, y }) => isRock(x, y))
+    // Where the edge of a passage turns; a straight one has few of those
+    const turns = cellsWhere(
+      level,
+      (x, y) =>
+        !isRock(x, y) &&
+        level.room[indexAt(level, x, y)] === -1 &&
+        isRock(x - 1, y) !== isRock(x + 1, y) &&
+        isRock(x, y - 1) !== isRock(x, y + 1)
+    )
+    const isRagged = Boolean(setting.isRagged)
+    return level.rooms.every((room) => isTorn(room) === isRagged) && turns.length > 33 === isRagged
+  })
+
+  always(
+    'fills a courtyard with its own things, and a plain room with those of the place',
+    (level) =>
+      level.objects
+        .filter((object) => object.loose && object.kind !== setting.light)
+        .every((object) => {
+          const { role, floor } = roomAt(level, object) ?? {}
+          const { courtyard, clutter } = setting
+          const kinds = floor === courtyard?.floor ? courtyard?.clutter : clutter
+          return role !== 'filler' || kinds?.includes(object.kind)
+        })
+  )
+
+  always('has stones in the hall of records, and three poles where no banner hangs', (level) => {
+    const count = (kind: PropKind) =>
+      level.objects.filter((o) => o.kind === kind && roomAt(level, o)?.role === 'records').length
+    const [stones, poles] = setting.hasBackWalls ? [4, 0] : [2, 3]
+    return count(setting.stone) === stones && count('bannerpole') === poles
+  })
+
+  always(
+    'stands every monster on open floor of its own, off the middle of a room it may live in',
+    (level) => {
+      const cells = level.monsters.map(({ x, y }) => `${x},${y}`)
+      return (
+        new Set(cells).size === cells.length &&
+        level.monsters.every((monster) => {
+          const room = roomAt(level, monster)
+          if (!room || !isOpen(level, monster.x, monster.y)) return false
+          if (monster.isFinal) return room === level.lair
+          return (
+            !['entrance', 'shrine', 'lair'].includes(room.role) &&
+            !isMiddle(room, monster.x, monster.y)
           )
-        )
-      })
-    ).toEqual([])
-  })
+        })
+      )
+    }
+  )
 
-  it('stands nothing on rock and no two blocking objects in one cell', () => {
-    expect(
-      failing((level) => {
-        const blocking = level.objects.filter(({ blocks }) => blocks).map(({ x, y }) => `${x},${y}`)
-        return (
-          level.objects.every(({ x, y }) => isFloor(level, x, y)) &&
-          new Set(blocking).size === blocking.length
-        )
-      })
-    ).toEqual([])
-  })
-
-  it('hangs one thing in one place, and none on a low wall', () => {
-    expect(
-      failing((level) => {
-        const hung = level.objects.filter(({ wall }) => wall)
-        const places = new Set(hung.map(({ x, y, wall }) => `${x},${y},${wall}`))
-        return (
-          places.size === hung.length &&
-          hung.length > 0 === Boolean(setting.hasBackWalls) &&
-          hung.every(({ x, y, wall }) =>
-            wall === 'north' ? isTall(level, x, y - 1) : isTall(level, x - 1, y)
-          )
-        )
-      })
-    ).toEqual([])
-  })
-
-  it('has the way in at the entrance, and four lights in the lair', () => {
-    expect(
-      failing((level) => {
-        const isIn = (role: string) => (object: LevelObject) => roomAt(level, object)?.role === role
-        const ways = level.objects
-          .filter(isIn('entrance'))
-          .filter((o) => o.kind === setting.entrance)
-        const lights = level.objects
-          .filter(isIn('lair'))
-          .filter((o) => o.kind === setting.lairLight && shineOf(o)?.light)
-        // Not between the camera and the hero, who starts in the middle
-        const isBehind = ways.every(({ x, y }) => x + y < level.entrance.cx + level.entrance.cy)
-        return ways.length === 1 && isBehind && lights.length === 4
-      })
-    ).toEqual([])
-  })
-
-  it('lets the hero walk over what lies flat, in every room', () => {
-    expect(
-      failing(({ objects }) => objects.every(({ kind, blocks }) => !FLAT.includes(kind) || !blocks))
-    ).toEqual([])
-  })
-
-  it('puts nothing in the cell of a blocking object', () => {
-    expect(
-      failing(({ objects }) => {
-        const blocking = new Set(objects.filter((o) => o.blocks).map(({ x, y }) => `${x},${y}`))
-        return !objects.some((o) => !o.blocks && !o.wall && blocking.has(`${o.x},${o.y}`))
-      })
-    ).toEqual([])
-  })
-
-  it('leaves nothing of the lair open behind the closed seal', () => {
-    expect(
-      failing((level) => {
-        const walk = walkOn(level, () => false)
-        return !cellsOf(level.lair).some(({ x, y }) => walk(x, y))
-      })
-    ).toEqual([])
-  })
-
-  it('closes the only way into the lair with the seal, across the whole passage', () => {
-    expect(
-      failing((level) => {
-        const blocked = level.blocked.slice()
-        for (const cell of level.seal) blocked[cellIndexAt(level, cell)] = 1
-        const seen = reachable({ ...level, blocked })
-        return (
-          level.seal.length >= setting.passage &&
-          !level.room.some((r, k) => r === level.lair.index && seen[k])
-        )
-      })
-    ).toEqual([])
-  })
-
-  it('has water all around the floor of a place in water but on the edge of the map, and none elsewhere', () => {
-    expect(
-      failing((level) => {
-        const water = cellsWhere(level, (x, y) => isWater(level, x, y))
-        if (!setting.hasWater) return !water.length
-        return (
-          water.every(
-            ({ x, y }) =>
-              level.room[indexAt(level, x, y)] === -1 &&
-              !isOpen(level, x, y) &&
-              cellsAround({ x, y }, 1).every((near) => isInside(level, near.x, near.y))
-          ) &&
-          cellsWhere(level, (x, y) => !isFloor(level, x, y)).every(
-            (rock) =>
-              !cellsAround(rock, 1).some(({ x, y }) => isLand(level, x, y)) &&
-              // Nor a hole one cell wide in it
-              !(isWater(level, rock.x - 1, rock.y) && isWater(level, rock.x + 1, rock.y)) &&
-              !(isWater(level, rock.x, rock.y - 1) && isWater(level, rock.x, rock.y + 1))
-          )
-        )
-      })
-    ).toEqual([])
-  })
-
-  it('stands every monster on open floor of its own, off the middle of a room it may live in', () => {
-    expect(
-      failing((level) => {
-        const cells = level.monsters.map(({ x, y }) => `${x},${y}`)
-        return (
-          new Set(cells).size === cells.length &&
-          level.monsters.every((monster) => {
-            const room = roomAt(level, monster)
-            if (!room || !isOpen(level, monster.x, monster.y)) return false
-            if (monster.isFinal) return room === level.lair
-            const isHome = !['entrance', 'shrine', 'lair'].includes(room.role)
-            return isHome && !isMiddle(room, monster.x, monster.y)
-          })
-        )
-      })
-    ).toEqual([])
-  })
-
-  it('keeps cubes and spiders few, and a cube alone of its kind in a room', () => {
+  it('keeps cubes and spiders few', () => {
     const count = ({ monsters }: Level, wanted: MonsterKind) =>
       monsters.filter(({ kind }) => kind === wanted).length
     const most = (wanted: MonsterKind) => Math.max(...levels.map((level) => count(level, wanted)))
     const lives = (wanted: MonsterKind) => setting.monsters.flat().includes(wanted)
     expect(most('cube')).toBe(lives('cube') ? 2 : 0)
     expect(most('spider')).toBe(lives('spider') ? 4 : 0)
-    expect(
-      failing((level) => {
-        const cubes = level.monsters.filter(({ kind }) => kind === 'cube')
-        return new Set(cubes.map((cube) => roomAt(level, cube))).size === cubes.length
-      })
-    ).toEqual([])
   })
 
-  it('has rats in pairs', () => {
+  always('has a cube alone of its kind in a room', (level) => {
+    const cubes = level.monsters.filter(({ kind }) => kind === 'cube')
+    return new Set(cubes.map((cube) => roomAt(level, cube))).size === cubes.length
+  })
+
+  always('has rats in pairs', ({ monsters }) => {
     // A torn edge can come between two free cells
     const apart = setting.isRagged ? 6 : 3
-    expect(
-      failing(({ monsters }) => {
-        const rats = monsters.filter(({ kind }) => kind === 'rat')
-        return rats.every((_, i) => {
-          const [one, other] = rats.slice(i - (i % 2))
-          return one && other && distance(one, other) < apart
-        })
-      })
-    ).toEqual([])
+    const rats = monsters.filter(({ kind }) => kind === 'rat')
+    return rats.every((_, i) => {
+      const [one, other] = rats.slice(i - (i % 2))
+      return one && other && distance(one, other) < apart
+    })
   })
 
-  it('has both champions, two rooms or more from the entrance', () => {
-    expect(
-      failing((level) => {
-        const champions = level.monsters.filter(({ champion }) => champion)
-        const isDeep = champions.every((one) => (roomAt(level, one)?.depth ?? 0) >= 2)
-        return (
-          isDeep &&
-          champions
-            .map(({ champion }) => champion)
-            .sort()
-            .join() === [...CHAMPION_IDS].sort().join()
-        )
-      })
-    ).toEqual([])
+  always('has both champions, two rooms or more from the entrance', (level) => {
+    const champions = level.monsters.filter(({ champion }) => champion)
+    const ids = champions.map(({ champion }) => champion)
+    return (
+      champions.every((one) => (roomAt(level, one)?.depth ?? 0) >= 2) &&
+      ids.sort().join() === [...CHAMPION_IDS].sort().join()
+    )
   })
 
-  it('has room for the keeper of the lair where it stands', () => {
-    expect(
-      failing((level) => {
-        const boss = level.monsters.find(({ isFinal }) => isFinal)
-        return (
-          boss?.kind === setting.keeper &&
-          canStand(
-            walkOn(level, () => true),
-            centreOf(boss),
-            girthOf(boss.kind)
-          )
-        )
-      })
-    ).toEqual([])
+  always('has room for the keeper of the lair where it stands', (level) => {
+    const boss = level.monsters.find(({ isFinal }) => isFinal)
+    const walk = walkOn(level, () => true)
+    return boss?.kind === setting.keeper && canStand(walk, centreOf(boss), girthOf(boss.kind))
   })
 
   it('offers the experience for level 5 to most, and for the seal to all', () => {
@@ -318,6 +312,8 @@ describe('generate', () => {
     )
     return rooms.filter(Boolean).length / rooms.length
   }
+  const inRoom = (level: Level, index: number, check: (object: LevelObject) => boolean) =>
+    level.objects.filter((object) => check(object) && roomAt(level, object)?.index === index)
 
   it.each([0, 1, MOST_CHESTS, MOST_CHESTS + 2])(
     'holds a chest for each of %i projects, up to the most',
@@ -334,9 +330,7 @@ describe('generate', () => {
 
   it('has a chest of loot in six of ten rooms that hold nothing else', () => {
     const hasLoot = (level: Level, index: number) =>
-      level.objects.some(
-        (object) => object.content === 'loot' && roomAt(level, object)?.index === index
-      )
+      inRoom(level, index, ({ content }) => content === 'loot').length > 0
     expect(share(levelsOf('crypt'), hasLoot)).toBeCloseTo(0.6, 1)
   })
 
@@ -352,9 +346,7 @@ describe('generate', () => {
     ['city', 'treasury', 3],
   ] as const)('stands lights in the %s: in a %s %i, unless one closes a way', (id, role, count) => {
     const isLit = (level: Level, index: number) => {
-      const lights = level.objects.filter(
-        (object) => object.kind === SETTINGS[id].light && roomAt(level, object)?.index === index
-      )
+      const lights = inRoom(level, index, ({ kind }) => kind === SETTINGS[id].light)
       // Far from each other
       const isSpread = lights.every((one, i) =>
         lights.slice(i + 1).every((other) => distance(one, other) > 3)
@@ -366,10 +358,36 @@ describe('generate', () => {
 
   it('leaves four of ten plain rooms of the forest dark', () => {
     const hasFire = (level: Level, index: number) =>
-      level.objects.some(
-        (object) => object.kind === 'campfire' && roomAt(level, object)?.index === index
-      )
+      inRoom(level, index, ({ kind }) => kind === 'campfire').length > 0
     expect(share(levelsOf('forest'), hasFire)).toBeCloseTo(0.6, 1)
+  })
+
+  it.each(['mines', 'forest', 'city', 'swamp'] as const)(
+    'fills the library of the %s, which has no shelves, with two things of the place',
+    (id) => {
+      const { clutter, light } = SETTINGS[id]
+      const isFull = (level: Level, index: number) =>
+        inRoom(level, index, ({ kind }) => kind !== light && clutter.includes(kind)).length === 2
+      expect(share(levelsOf(id), isFull, 'library')).toBeGreaterThan(0.9)
+    }
+  )
+
+  it('grows reeds in three of ten cells of water at a bank, and has trees drown further out', () => {
+    const counts = { reeds: 0, bank: 0, deadtree: 0, open: 0 }
+    for (const level of levelsOf('swamp')) {
+      const isGround = (x: number, y: number) => isLand(level, x, y)
+      level.floor.forEach((kind, cell) => {
+        if (kind !== WATER) return
+        const { x, y } = pointAt(level, cell)
+        const isAtBank =
+          isGround(x - 1, y) || isGround(x + 1, y) || isGround(x, y - 1) || isGround(x, y + 1)
+        counts[isAtBank ? 'bank' : 'open']++
+      })
+      for (const { kind, x, y } of level.objects)
+        if (isWater(level, x, y) && (kind === 'reeds' || kind === 'deadtree')) counts[kind]++
+    }
+    expect(counts.reeds / counts.bank).toBeCloseTo(0.3)
+    expect(counts.deadtree / counts.open).toBeCloseTo(0.06)
   })
 
   it('counts how many rooms each is from the entrance, over the shortest way', () => {

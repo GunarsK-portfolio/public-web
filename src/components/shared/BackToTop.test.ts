@@ -29,7 +29,6 @@ describe('BackToTop', () => {
   })
 
   afterEach(() => {
-    wrapper.unmount()
     window.scrollTo = originalScrollTo
     if (originalScrollY) Object.defineProperty(window, 'scrollY', originalScrollY)
   })
@@ -61,7 +60,6 @@ describe('BackToTop', () => {
     const main = addMain()
     await wrapper.get('button').trigger('click')
     expect(document.activeElement).toBe(main)
-    main.remove()
   })
 
   it('jumps to the top when the user prefers reduced motion', async () => {
@@ -74,6 +72,5 @@ describe('BackToTop', () => {
     const removeEventListener = vi.spyOn(window, 'removeEventListener')
     wrapper.unmount()
     expect(removeEventListener).toHaveBeenCalledWith('scroll', expect.any(Function))
-    wrapper = mount(BackToTop)
   })
 })

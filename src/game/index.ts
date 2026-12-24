@@ -46,6 +46,8 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
       type: WEBGL,
       parent,
       pixelArt: true,
+      // Nothing uses one, and Phaser throws making it while the browser has taken the WebGL context away
+      stencil: false,
       // On a laptop with two graphics cards the small one is plenty
       powerPreference: 'low-power',
       banner: false,
@@ -64,6 +66,8 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
     new Pace(options.reducedMotion ? STILL : CALM),
     () => scene.isLively
   )
+  // Phaser would send each picture to the graphics card a second time, to set a filter the renderer has set by itself
+  Object.assign(game.config, { antialias: true })
   // An application, so a screen reader hands it the keys
   game.canvas.role = 'application'
   game.canvas.ariaLabel = 'The dungeon'
@@ -123,7 +127,7 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
     },
     setClass: (cls) => scene.setClass(cls),
     setSound: (isOn) => sfx.setOn(isOn),
-    use: (id) => scene.act(id),
+    use: (id) => scene.heroSystem.act(id),
     pause: () => game.pause(),
     resume: () => {
       game.resume()

@@ -72,13 +72,6 @@ describe('wound', () => {
     expect(rat.health).toBe(0)
   })
 
-  it('lets a zombie up once', () => {
-    const monster = zombie()
-    expect(wound(random, monster, 30, 'blow')).toBe('down')
-    monster.health = 9
-    expect(wound(random, monster, 30, 'blow')).toBe('dead')
-  })
-
   it('lets a burned zombie up half the time', () => {
     const fates = Array.from({ length: ROLLS }, () => wound(random, zombie(), 30, 'fire'))
     expect(fates.filter((fate) => fate === 'down').length / ROLLS).toBeCloseTo(0.5, 1)

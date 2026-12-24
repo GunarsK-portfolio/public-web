@@ -19,6 +19,25 @@ export class PacedGame extends Game {
     if (covered !== null) this.draw(time, covered)
   }
 
+  // Nothing is due behind a dialog, so the loop sleeps
+  override pause() {
+    super.pause()
+    this.loop.sleep()
+  }
+
+  override resume() {
+    super.resume()
+    // Or the first picture would cover the whole pause
+    this.loop.resetDelta()
+    this.loop.wake()
+  }
+
+  // Phaser destroys the game in its next step
+  override destroy(removeCanvas: boolean) {
+    super.destroy(removeCanvas)
+    if (this.isPaused) this.loop.wake()
+  }
+
   // At once, paused or not: a canvas is blank after its size changes
   redraw() {
     if (!this.isRunning) return
@@ -29,7 +48,7 @@ export class PacedGame extends Game {
   }
 
   private draw(time: number, covered: number) {
-    if (!this.isPaused) this.drawn++
+    this.drawn++
     super.step(time, covered)
   }
 }

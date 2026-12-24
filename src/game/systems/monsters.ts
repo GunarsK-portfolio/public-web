@@ -1,7 +1,7 @@
 import { TintModes, type GameObjects, type Scene } from 'phaser'
 import { GLEAMS, TINTS } from '../art/palette'
 import { CUBE_INSIDE, FALL_FPS, fallOf, MONSTER_SHEETS } from '../art/sheets'
-import { depthAt, FLATNESS, pixelAt } from '../iso'
+import { FLATNESS } from '../iso'
 import { multiplyTints, type TintFor } from '../rules/light'
 import type { Monster } from '../rules/monster'
 import {
@@ -13,6 +13,7 @@ import {
   hasSheet,
   IDLE_FPS,
   lightUp,
+  standAt,
 } from './textures'
 
 // How much of what floats in the cube its jelly hides
@@ -30,9 +31,9 @@ interface Look {
 }
 
 // The first of these the sheet has names the picture
-function animationOf({ state, isWalking, isSecondArm, flinch }: Monster): string[] {
+function animationOf({ state, isWalking, swing, flinch }: Monster): string[] {
   if (state === 'dead' || state === 'down') return ['die']
-  if (state === 'attacking') return [isSecondArm ? 'attack2' : 'attack']
+  if (state === 'attacking') return [swing]
   if (state === 'stunned' || flinch > 0) return ['hit', 'idle']
   return isWalking ? ['walk'] : ['idle']
 }
@@ -74,14 +75,9 @@ export class MonstersView {
     const { glow } = rules
     const look: Look = {
       shadow: addShape(this.scene, 'shadow').setScale(rules.shadow * scale),
-      inside: rules.isJelly ? addFrame(this.scene, CUBE_INSIDE, 0, 0, 0) : undefined,
-      glow:
-        glow &&
-        addGlow(this.scene, 0, 0, glow.key, glow.scale, glow.alpha).setScale(
-          glow.scale,
-          glow.scale * FLATNESS
-        ),
-      image: addFrame(this.scene, sheet, 0, 0, 0)
+      inside: rules.isJelly ? addFrame(this.scene, CUBE_INSIDE, 0) : undefined,
+      glow: glow && addGlow(this.scene, glow).setScale(glow.scale, glow.scale * FLATNESS),
+      image: addFrame(this.scene, sheet, 0)
         .setScale(scale)
         .setAlpha(rules.isJelly ? JELLY : (title?.opacity ?? 1)),
       phase: Math.random() * 10,
@@ -105,19 +101,12 @@ export class MonstersView {
   ) {
     const { image, shadow, inside } = look
     const { kind, isAlive, title, flash, rules } = monster
-    const at = pixelAt(monster)
     const clock = time + look.phase
-    image
-      .setTexture(...frameAt(MONSTER_SHEETS[kind], this.frameOf(monster, clock)))
-      .setPosition(at.x, at.y)
-      .setDepth(depthAt(monster, isAlive ? 'body' : 'fallen'))
-    for (const under of [shadow, look.glow])
-      under?.setPosition(at.x, at.y + 1).setDepth(depthAt(monster, 'shadow'))
+    image.setTexture(...frameAt(MONSTER_SHEETS[kind], this.frameOf(monster, clock)))
+    standAt(image, monster, isAlive ? 'body' : 'fallen')
+    for (const under of [shadow, look.glow]) if (under) standAt(under, monster, 'shadow', -1)
     if (rules.isJelly) this.wobble(monster, look, clock)
-    inside
-      ?.setPosition(image.x, image.y)
-      .setDepth(depthAt(monster, 'inside'))
-      .setTint(this.tintFor(brightness))
+    if (inside) standAt(inside, monster, 'inside').setTint(this.tintFor(brightness))
 
     const isHit = flash > 0
     // White all over, one that fills the window would flicker

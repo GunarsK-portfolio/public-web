@@ -3,7 +3,6 @@ import type { Run } from '../run'
 import { canStand, hasClearWay, type Walk } from '../world/grid'
 import type { Random } from '../world/rng'
 import { ABILITIES } from './abilities'
-import { CLASSES } from './classes'
 import { roll, written, type Dice } from './dice'
 import { HERO_RADIUS } from './hero'
 import type { Monster } from './monster'
@@ -14,8 +13,8 @@ const POTION: Dice = { count: 4, sides: 4, plus: 4 }
 // What a potion heals: doubled, as its text says
 export const healingOf = (random: Random) => 2 * roll(random, POTION)
 
-// What a scroll casts
-const SPELL = ABILITIES.fireball.name
+// What a scroll casts: only its class finds any
+const SPELL = ABILITIES.fireball
 
 interface LootRules {
   name: string
@@ -32,8 +31,8 @@ export const LOOT: Record<LootKind, LootRules> = {
   },
   scroll: {
     name: 'Scroll of Friday Deploy',
-    base: `Spell scroll: ${SPELL}`,
-    text: `Casts ${SPELL} once. What could go wrong.`,
+    base: `Spell scroll: ${SPELL.name}`,
+    text: `Casts ${SPELL.name} once. What could go wrong.`,
   },
 }
 
@@ -51,15 +50,14 @@ const APART = 0.5
 const NEAR = 2
 
 const either = ({ cls, random }: Run): LootKind =>
-  CLASSES[cls].readsScrolls && random.chance(0.5) ? 'scroll' : 'potion'
+  cls === SPELL.cls && random.chance(0.5) ? 'scroll' : 'potion'
 
 // What a monster leaves; a champion always something, the lair's keeper opens the hoard instead
 export function dropsOf(run: Run, { rules, champion, isFinal }: Monster): LootKind[] {
   const { cls, random, potions } = run
   if (isFinal) return []
   const drops: LootKind[] = []
-  if (CLASSES[cls].readsScrolls && (rules.isHoarder || random.chance(SCROLL_ODDS)))
-    drops.push('scroll')
+  if (cls === SPELL.cls && (rules.isHoarder || random.chance(SCROLL_ODDS))) drops.push('scroll')
   if (random.chance(POTION_ODDS) || (!potions && random.chance(NEEDED_ODDS))) drops.push('potion')
   if (!drops.length && (champion || rules.isHoarder)) drops.push(either(run))
   return drops
@@ -103,7 +101,11 @@ export class Drop {
 export class Loot {
   drops: Drop[] = []
 
-  constructor(private readonly walk: Walk) {}
+  // hoard: the cell that closes once the keeper has fallen
+  constructor(
+    private readonly walk: Walk,
+    private readonly hoard?: Point
+  ) {}
 
   // Side by side, where the hero can stand over each and get to it from `from`
   drop(kinds: readonly LootKind[], at: Point, from: Point) {
@@ -126,8 +128,10 @@ export class Loot {
 
   // Against a wall or furniture it goes to the middle of the nearest cell that will do
   private landingFor(at: Point, from: Point): Point {
+    const { walk, hoard } = this
+    const staysOpen: Walk = (x, y) => walk(x, y) && !(x === hoard?.x && y === hoard.y)
     const isGood = (point: Point) =>
-      canStand(this.walk, point, HERO_RADIUS) && hasClearWay(this.walk, from, point, HERO_RADIUS)
+      canStand(staysOpen, point, HERO_RADIUS) && hasClearWay(walk, from, point, HERO_RADIUS)
     if (isGood(at)) return at
     const cells = cellsAround(at, NEAR).map(centreOf).filter(isGood)
     return nearest(cells, (cell) => distance(cell, at)) ?? from

@@ -12,7 +12,6 @@
           :value="vitals.health"
           :max="vitals.maxHealth"
           :paused="paused"
-          vital
           :aid="vitals.aid"
           class="game-hud__life"
         />
@@ -49,18 +48,9 @@ import ResourceOrb from './ResourceOrb.vue'
 import TargetReadout from './TargetReadout.vue'
 import TitleBanner from './TitleBanner.vue'
 import { CLASSES } from '../../game/rules/classes'
-import type { ActionId, HeroClass, MapView, Target, Titled, Vitals } from '../../game/types'
+import type { ActionId, HeroClass, HudView } from '../../game/types'
 
-defineProps<{
-  cls: HeroClass
-  vitals: Vitals | undefined
-  map: MapView | undefined
-  target: Target | undefined
-  banner: Titled | undefined
-  paused: boolean
-  // How often he had not enough mana or stamina
-  refusals: number
-}>()
+defineProps<HudView & { cls: HeroClass; paused: boolean }>()
 
 const emit = defineEmits<{ use: [id: ActionId] }>()
 </script>
@@ -76,6 +66,8 @@ const emit = defineEmits<{ use: [id: ActionId] }>()
   justify-content: center;
   padding: var(--space-3) var(--gutter);
   pointer-events: none;
+  image-rendering: pixelated;
+  text-shadow: var(--shadow-text);
 }
 
 .game-hud--paused :deep(*) {
@@ -114,10 +106,7 @@ body:has(.app-toast) .game-hud__banner {
   width: min(var(--hud-width), 100%);
 }
 
-.game-hud__life,
-.game-hud__experience,
-.game-hud__abilities,
-.game-hud__resource {
+.game-hud__foot > :not(.game-hud__target) {
   pointer-events: auto;
 }
 

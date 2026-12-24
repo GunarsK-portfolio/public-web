@@ -1,7 +1,8 @@
+import type { BurstKind } from '../art/bursts'
 import { centreOf, type Point } from '../iso'
 import type { Run } from '../run'
-import type { Level, LevelObject } from '../world/level'
-import type { BurstKind, Show } from './fight'
+import { cellIndexAt, type Level, type LevelObject } from '../world/level'
+import type { Show } from './fight'
 import { SEAL_LEVEL } from './levels'
 import type { Monster } from './monster'
 
@@ -21,16 +22,22 @@ export class Lair {
     private readonly level: Level,
     readonly keeper: Monster | undefined,
     private readonly show: Show,
-    private readonly isSeen: (point: Point) => boolean
+    private readonly isSeen: (point: Point) => boolean,
+    private readonly isFree: (cell: Point) => boolean
   ) {}
 
-  // Tells whether the way in opened just now
+  // Tells whether a cell opened or closed just now
   update(dt: number, run: Run): boolean {
-    const { keeper, show } = this
-    const hoard = hoardOf(this.level)
-    if (hoard?.hidden && keeper && !keeper.isAlive && keeper.time >= OPENS_AFTER) {
+    const { keeper, level, show } = this
+    const hoard = hoardOf(level)
+    const isWon = keeper && !keeper.isAlive && keeper.time >= OPENS_AFTER
+    // Its cell closes with it, and nobody could leave a closed one
+    if (hoard?.hidden && isWon && this.isFree(hoard)) {
+      level.blocked[cellIndexAt(level, hoard)] = 1
       this.turn(hoard, false, 'level')
+      show.change()
       show.play('win')
+      return true
     }
     if (run.isSealOpen || run.level < SEAL_LEVEL) return false
     this.breaksIn -= dt
@@ -43,6 +50,7 @@ export class Lair {
     run.isSealOpen = true
     for (const object of this.level.objects)
       if (object.kind === 'seal') this.turn(object, true, 'ember')
+    this.show.change()
     this.show.play('door')
   }
 
@@ -50,6 +58,5 @@ export class Lair {
   private turn(object: LevelObject, isHidden: boolean, burst: BurstKind) {
     object.hidden = isHidden
     if (this.isSeen(object)) this.show.burst(burst, centreOf(object), 12)
-    this.show.change()
   }
 }

@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Pace } from './pace'
-
-const CALM = 12
+import { CALM, Pace } from './pace'
 
 // Which of a second's ticks draw, on a screen of that rate
 const drawnIn = (pace: Pace, rate: number, isLively: boolean) =>

@@ -4,7 +4,6 @@ import {
   BANNER_SECONDS,
   type GameEvents,
   type MapCell,
-  type MapView,
   type Target,
   type Titled,
   type Vitals,
@@ -14,6 +13,7 @@ import { OBJECT_NAMES, ROOM_SUBJECTS, SUBJECTS } from '../world/names'
 import { SETTINGS } from '../world/settings'
 import { ABILITIES, abilitiesOf } from './abilities'
 import { CLASSES } from './classes'
+import type { Aim } from './fight'
 import { hoardOf } from './lair'
 import { SEAL_LEVEL } from './levels'
 import { Drop, LOOT } from './loot'
@@ -34,6 +34,9 @@ interface Sight {
 
 // What a visitor can point at
 export type Pointable = LevelObject | Monster | Drop
+// Where it stands: an object knows only its cell
+export const placeOf = (target: Pointable): Aim =>
+  target instanceof Monster || target instanceof Drop ? target : centreOf(target)
 
 function describe(target: Pointable | undefined): Target | undefined {
   if (target instanceof Drop) {
@@ -49,17 +52,34 @@ function describe(target: Pointable | undefined): Target | undefined {
   return title ? { title, about } : undefined
 }
 
+// The hero's figures as the HUD shows them
+export function vitalsOf(run: Run): Vitals {
+  const { level, experience, potions, scrolls, second, rests, time } = run
+  const limits = limitsOf(run)
+  return {
+    health: Math.ceil(run.health),
+    maxHealth: limits.health,
+    resource: Math.floor(run.resource),
+    maxResource: limits.resource,
+    level,
+    experience,
+    potions,
+    scrolls,
+    aid: aidOf(run),
+    second,
+    rests: Object.fromEntries([...rests].filter(([, { until }]) => time < until)),
+  }
+}
+
 // Tells the page what its HUD shows, each thing only when it changes
 export class Report {
   private readonly told = new Map<string, string>()
-  private isAtSeal = false
   private mapWait = 0
   private banners: Titled[] = []
   private bannerWait = 0
   private roomsTold = 0
   private levelTold = 1
   private scrollsTold = 0
-  private isDead = false
 
   constructor(
     private readonly on: Pick<GameEvents, 'hud' | 'target' | 'map' | 'banner' | 'toast' | 'died'>,
@@ -102,21 +122,7 @@ export class Report {
   }
 
   private tellVitals(run: Run) {
-    const { level, experience, potions, scrolls, second, time } = run
-    const limits = limitsOf(run)
-    const vitals: Vitals = {
-      health: Math.ceil(run.health),
-      maxHealth: limits.health,
-      resource: Math.floor(run.resource),
-      maxResource: limits.resource,
-      level,
-      experience,
-      potions,
-      scrolls,
-      aid: aidOf(run),
-      second,
-      rests: Object.fromEntries([...run.rests].filter(([, { until }]) => time < until)),
-    }
+    const vitals = vitalsOf(run)
     if (this.isNews('hud', vitals)) this.on.hud(vitals)
   }
 
@@ -171,34 +177,28 @@ export class Report {
 
   private tellDeath(downFor = 0) {
     const isDead = downFor >= 1.3
-    if (isDead && !this.isDead) this.on.died()
-    this.isDead = isDead
+    if (this.isNews('death', isDead) && isDead) this.on.died()
   }
 
   private tellSeal({ cls, level }: Run, hero: Point) {
     const isNear = this.level.seal.some((cell) => distance(centreOf(cell), hero) < AT_SEAL)
-    if (isNear && !this.isAtSeal && level < SEAL_LEVEL) {
+    if (this.isNews('atSeal', isNear) && isNear && level < SEAL_LEVEL) {
       const name = CLASSES[cls].name.toLowerCase()
       this.on.toast('info', `The seal holds. It opens for a level ${SEAL_LEVEL} ${name}.`)
     }
-    this.isAtSeal = isNear
   }
 
   // Nothing on it changes while all stand still, he reads nothing and the hoard stays hidden
   private tellMap(dt: number, { objectsRead }: Run, hero: Point) {
     this.mapWait -= dt
     if (this.mapWait > 0) return
+    const { width, height, objects } = this.level
+    const { explored } = this.sight
     const foes = this.foesOf().map(({ x, y }) => ({ x, y }))
     if (!this.isNews('map', [hero.x, hero.y, foes, objectsRead.size, hoardOf(this.level)?.hidden]))
       return
     this.mapWait = MAP_EVERY
-    this.on.map(this.mapFor(hero, foes, objectsRead))
-  }
-
-  private mapFor(hero: Point, foes: Point[], objectsRead: ReadonlySet<LevelObject>): MapView {
-    const { width, height, objects } = this.level
-    const { explored } = this.sight
-    return {
+    this.on.map({
       width,
       height,
       cells: Array.from(explored, (isExplored, cell) => (isExplored ? this.cellAt(cell) : null)),
@@ -207,7 +207,7 @@ export class Report {
         .filter((object) => isUsable(object) && explored[cellIndexAt(this.level, object)])
         .map((object) => ({ ...centreOf(object), isRead: objectsRead.has(object) })),
       foes,
-    }
+    })
   }
 
   private cellAt(cell: number): MapCell {

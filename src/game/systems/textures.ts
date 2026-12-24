@@ -1,9 +1,10 @@
 import { BlendModes, TintModes, type GameObjects, type Scene } from 'phaser'
-import type { Sheet } from '../art/sheets'
-import type { ActorMeta, FrameRange } from '../types'
-import { SHAPES, SOFT, type TextureKey } from '../art/effects'
+import { SHAPES, SOFT, type GlowArt, type TextureKey } from '../art/effects'
 import { penOn } from '../art/px'
-import { DEPTHS } from '../iso'
+import { PROPS, type Sheet } from '../art/sheets'
+import { depthAt, DEPTHS, pixelAt, type Layer, type Point } from '../iso'
+import type { ActorMeta, FrameRange } from '../types'
+import type { PropKind } from '../world/level'
 
 const pageKey = (name: string, page: number) => `${name}-${page}`
 
@@ -29,6 +30,8 @@ export function rangeOf(ranges: Record<string, FrameRange> | undefined, kind: st
   return range
 }
 
+export const propFrame = (kind: PropKind) => rangeOf(PROPS.meta.index, kind)[0]
+
 // Pictures a second of a body that only breathes
 export const IDLE_FPS = 3
 
@@ -45,17 +48,18 @@ export const originOf = ({ meta }: Sheet): [x: number, y: number] => [
   meta.ay / meta.fh,
 ]
 
-// A picture of a sheet's frame, standing on (x, y)
-export const addFrame = (
-  scene: Scene,
-  sheet: Sheet,
-  i: number,
-  x: number,
-  y: number
-): GameObjects.Image => scene.add.image(x, y, ...frameAt(sheet, i)).setOrigin(...originOf(sheet))
+// A picture of a sheet's frame, standing on its point of the ground
+export const addFrame = (scene: Scene, sheet: Sheet, i: number): GameObjects.Image =>
+  scene.add.image(0, 0, ...frameAt(sheet, i)).setOrigin(...originOf(sheet))
 
 export const addShape = (scene: Scene, key: TextureKey): GameObjects.Image =>
   scene.add.image(0, 0, key)
+
+// On a point of the level, so many pixels above the floor, in whole pixels as the camera rounds them
+export function standAt(image: GameObjects.Image, point: Point, layer: Layer, height = 0) {
+  const { x, y } = pixelAt(point)
+  return image.setPosition(x, y - height).setDepth(depthAt(point, layer))
+}
 
 // Shines in that colour, however dark it is there; without one only the light's tint is left
 export const lightUp = (image: GameObjects.Image, colour = 0) =>
@@ -66,16 +70,8 @@ export type Reel = readonly [TextureKey, ...TextureKey[]]
 export const pictureAt = (reel: Reel, step: number) =>
   reel[Math.floor(step) % reel.length] ?? reel[0]
 
-export const addGlow = (
-  scene: Scene,
-  x: number,
-  y: number,
-  key: keyof typeof SOFT,
-  scale: number,
-  alpha: number
-): GameObjects.Image =>
+export const addGlow = (scene: Scene, { key, scale, alpha }: GlowArt) =>
   addShape(scene, key)
-    .setPosition(x, y)
     .setBlendMode(BlendModes.ADD)
     .setScale(scale)
     .setAlpha(alpha)
@@ -113,14 +109,15 @@ export function boxOf({ textures }: Scene, sheet: Sheet, i: number): Box {
   const pen = penOn(fw, fh)
   pen.drawImage(source.image as HTMLImageElement, cutX, cutY, fw, fh, 0, 0, fw, fh)
   const { data } = pen.getImageData(0, 0, fw, fh)
-  const drawn = Array.from({ length: fw * fh }, (_, pixel) => pixel).filter((p) => data[p * 4 + 3])
-  const xs = drawn.map((pixel) => pixel % fw)
-  const ys = drawn.map((pixel) => Math.floor(pixel / fw))
-  const box = {
-    left: Math.min(...xs) - ax,
-    top: Math.min(...ys) - ay,
-    right: Math.max(...xs) + 1 - ax,
-    bottom: Math.max(...ys) + 1 - ay,
+  const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
+  for (let pixel = 0; pixel < fw * fh; pixel++) {
+    if (!data[pixel * 4 + 3]) continue
+    const x = (pixel % fw) - ax
+    const y = Math.floor(pixel / fw) - ay
+    box.left = Math.min(box.left, x)
+    box.top = Math.min(box.top, y)
+    box.right = Math.max(box.right, x + 1)
+    box.bottom = Math.max(box.bottom, y + 1)
   }
   boxes.set(id, box)
   return box

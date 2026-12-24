@@ -1,11 +1,10 @@
 import { Input as PhaserInput, type Scene } from 'phaser'
 import { ABILITY_KEYS, DRINK, STEER, USE } from '../controls'
-import { centreOf, toWorld, type Point } from '../iso'
+import { toWorld, type Point } from '../iso'
 import type { Aim } from '../rules/fight'
-import { Drop } from '../rules/loot'
 import { Monster } from '../rules/monster'
 import type { Orders } from '../rules/orders'
-import type { Pointable } from '../rules/report'
+import { placeOf, type Pointable } from '../rules/report'
 import type { Hover } from './hover'
 
 const GAME_KEYS = new Set([
@@ -85,8 +84,7 @@ export class Input {
 
   // What stands under the pointer is aimed at where it stands, not at the floor its picture hides
   private aimAt(target: Pointable | undefined, pointer: PhaserInput.Pointer): Aim {
-    if (!target) return this.floorAt(pointer)
-    return target instanceof Monster || target instanceof Drop ? target : centreOf(target)
+    return target ? placeOf(target) : this.floorAt(pointer)
   }
 
   // A lifted finger, or a mouse on the page's own controls or never seen on the level, points at nothing
@@ -144,7 +142,6 @@ export class Input {
     if (isRight) return this.orders.repeat(aim)
     this.letGoOfPointer()
     if (pointer.event.shiftKey) return this.orders.actWith(0, aim, true)
-    if (target instanceof Drop) return this.orders.goPick(target)
     if (target && !(target instanceof Monster)) return this.orders.goUse(target)
     this.pointer = pointer
     if (target) {

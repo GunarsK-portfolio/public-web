@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { after, useFakeClock } from '../../__tests__/clock'
+import { found } from '../../__tests__/found'
 import { VITALS } from '../../__tests__/vitals'
 import type { MapView } from '../../game/types'
+import AppTooltip from '../shared/AppTooltip.vue'
 import GameHud from './GameHud.vue'
 
 const map: MapView = {
@@ -68,7 +70,14 @@ describe('GameHud', () => {
     expect(life?.isVisible()).toBe(true)
     expect(life?.text()).toBe('Health 27 / 34')
     expect(experience?.text()).toBe('Experience 50 / 300')
-    wrapper.unmount()
+  })
+
+  it('shows a figure for a moment at a tap, and no card of an ability over the fight', () => {
+    const taps = render()
+      .findAllComponents(AppTooltip)
+      .map((tip) => tip.props('tap'))
+    const abilities = Array<string>(6).fill('nothing')
+    expect(taps).toEqual(['brief', 'brief', ...abilities, 'brief'])
   })
 
   it('shows how far the hero is on the way from his level to the next, if there is one', async () => {
@@ -88,7 +97,6 @@ describe('GameHud', () => {
     await wrapper.setProps({ vitals: { ...VITALS, level: 5, experience: 6500 } })
     expect(width()).toBe('100%')
     expect(bar.get('[role="meter"]').attributes('aria-valuetext')).toBe('6500')
-    wrapper.unmount()
   })
 
   it('pulses the life globe below three tenths, and lets it glow while something helps him', async () => {
@@ -99,9 +107,8 @@ describe('GameHud', () => {
     expect(lit()).toEqual([['resource-orb--low'], []])
     for (const aid of ['shield', 'surge'] as const) {
       await wrapper.setProps({ vitals: { ...VITALS, aid } })
-      expect(lit()).toEqual([[`resource-orb--${aid}`], []])
+      expect(lit()).toEqual([['resource-orb--aided'], []])
     }
-    wrapper.unmount()
   })
 
   it('shakes the globe that has not enough, once for each time', async () => {
@@ -109,7 +116,6 @@ describe('GameHud', () => {
     for (const refusals of [1, 2]) await wrapper.setProps({ refusals })
     const shaken = vi.mocked(Element.prototype.animate).mock.contexts as Element[]
     expect(shaken.map((orb) => orb.getAttribute('aria-label'))).toEqual(['Stamina', 'Stamina'])
-    wrapper.unmount()
   })
 
   it('leaves the focus with the hero and opens no menu of the browser at a press on the foot', () => {
@@ -121,7 +127,6 @@ describe('GameHud', () => {
         wrapper.get(part).element.dispatchEvent(event)
         expect(event.defaultPrevented, `${kind} on ${part}`).toBe(true)
       }
-    wrapper.unmount()
   })
 
   it('turns the globes twelve times a second, and not while paused or gone', async () => {
@@ -157,14 +162,12 @@ describe('GameHud', () => {
     expect(orb?.classes()).toContain('resource-orb--refused')
     await after(300)
     expect(orb?.classes()).not.toContain('resource-orb--refused')
-    wrapper.unmount()
   })
 
   it('draws each known cell, the monsters, the marks and the hero, hidden from screen readers', async () => {
     const wrapper = render()
     expect(wrapper.get('.mini-map').attributes('aria-hidden')).toBe('true')
-    const [pen] = pensOf(wrapper, '.mini-map')
-    if (!pen) throw new Error('No map')
+    const pen = found(pensOf(wrapper, '.mini-map')[0], 'map')
     const painted = vi.mocked(pen.fillRect).mock.calls
     expect(painted).toEqual([
       // Under each cell its edge
@@ -185,7 +188,6 @@ describe('GameHud', () => {
     painted.length = 0
     await wrapper.setProps({ map: { ...map, marks: [], foes: [] } })
     expect(painted).toHaveLength(9)
-    wrapper.unmount()
   })
 
   it('names what the hero is at', async () => {
@@ -205,6 +207,5 @@ describe('GameHud', () => {
 
     await wrapper.setProps({ target: undefined })
     expect(readout.text()).toBe('')
-    wrapper.unmount()
   })
 })

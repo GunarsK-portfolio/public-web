@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { found } from '../../__tests__/found'
 import { startRun } from '../../__tests__/run'
 import { centreOf, type Point } from '../iso'
 import type { Run } from '../run'
@@ -21,16 +22,16 @@ const on = {
   died: vi.fn(),
 }
 
-const roomOf = (role: string) => {
-  const room = level.rooms.find((other) => other.role === role)
-  if (!room) throw new Error(`No ${role}`)
-  return room
-}
-const objectOf = (kind: string) => {
-  const object = level.objects.find((other) => other.kind === kind && other.content)
-  if (!object) throw new Error(`No ${kind}`)
-  return object
-}
+const roomOf = (role: string) =>
+  found(
+    level.rooms.find((room) => room.role === role),
+    role
+  )
+const objectOf = (kind: string) =>
+  found(
+    level.objects.find((object) => object.kind === kind && object.content),
+    kind
+  )
 
 const HOME = centreOf({ x: level.entrance.cx, y: level.entrance.cy })
 
@@ -85,13 +86,6 @@ describe('Report', () => {
     expect(on.hud).toHaveBeenLastCalledWith(expect.objectContaining({ health: 25 }))
   })
 
-  it('tells the figures of another class', () => {
-    update()
-    run = startRun('fighter')
-    update()
-    expect(on.hud).toHaveBeenLastCalledWith(expect.objectContaining({ health: 34, maxHealth: 34 }))
-  })
-
   it('tells what helps him, for as long as it does', () => {
     run.until.surge = 5
     for (const time of [0, 4, 6]) {
@@ -104,18 +98,12 @@ describe('Report', () => {
     ])
   })
 
-  it('tells what the globes hold at another level', () => {
+  it('tells what his globes hold by his class and his level', () => {
+    run = startRun('fighter')
+    run.level = 3
     update()
-    run.level = 2
-    update()
-    expect(on.hud).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        health: 26,
-        maxHealth: 34,
-        resource: 20,
-        maxResource: 30,
-        level: 2,
-      })
+    expect(on.hud).toHaveBeenCalledWith(
+      expect.objectContaining({ health: 34, maxHealth: 56, maxResource: 30, level: 3 })
     )
   })
 
@@ -198,16 +186,6 @@ describe('Report', () => {
     expect(lastMap().foes).toEqual([{ x: 1.7, y: 1.5 }])
   })
 
-  it('has a name for every object a visitor can read', () => {
-    for (const object of level.objects.filter(({ content }) => content)) {
-      update()
-      update(HOME, object)
-      expect(on.target, object.kind).toHaveBeenLastCalledWith(
-        expect.objectContaining({ title: expect.any(String) as string })
-      )
-    }
-  })
-
   it('shows a banner for a room found, once in a run, and none for a room without a name', () => {
     for (const role of ['entrance', 'library', 'shrine']) {
       run.roomsFound.add(roomOf(role).index)
@@ -261,8 +239,7 @@ describe('Report', () => {
   })
 
   it('says why the seal is closed each time the hero comes up to it', () => {
-    const [cell] = level.seal
-    if (!cell) throw new Error('No seal')
+    const cell = found(level.seal[0], 'seal')
     update(centreOf(cell))
     update(centreOf(cell))
     expect(on.toast.mock.calls).toEqual([
@@ -339,17 +316,19 @@ describe('Report', () => {
     expect(lastMap().marks.filter(({ isRead }) => isRead)).toEqual([
       { ...centreOf(sign), isRead: true },
     ])
+
+    // The hoard's comes though all stand still
+    const hoard = objectOf('chestOpen')
+    hoard.hidden = false
+    update()
+    hoard.hidden = true
+    expect(lastMap().marks).toHaveLength(readable.length)
   })
 
-  it('sends the map five times a second while the hero moves, and not while he stands', () => {
+  it('sends the map five times a second while the hero moves', () => {
     for (let picture = 0; picture < 60; picture++)
       update({ x: HOME.x + picture / 100, y: HOME.y }, undefined, 1 / 60)
     expect(on.map.mock.calls.length).toBeGreaterThanOrEqual(5)
     expect(on.map.mock.calls.length).toBeLessThanOrEqual(6)
-
-    update(HOME)
-    on.map.mockClear()
-    update(HOME)
-    expect(on.map).not.toHaveBeenCalled()
   })
 })

@@ -4,29 +4,23 @@ import ChoiceGroup from './ChoiceGroup.vue'
 
 const options = [
   { value: 'tea', name: 'Tea', text: 'Leaves' },
-  { value: 'coffee', name: 'Coffee', text: 'Beans' },
+  { value: 'coffee', name: 'Coffee' },
 ]
 
-describe('ChoiceGroup', () => {
-  it('names the group and each choice', () => {
-    const wrapper = mount(ChoiceGroup, { props: { label: 'Drink', options, modelValue: 'tea' } })
-    expect(wrapper.get('fieldset > legend').text()).toBe('Drink')
-    expect(wrapper.findAll('label').map((label) => label.text())).toEqual([
-      'TeaLeaves',
-      'CoffeeBeans',
-    ])
-  })
+const render = () => mount(ChoiceGroup, { props: { label: 'Drink', options, modelValue: 'tea' } })
 
-  it('has choices of a name alone', () => {
-    const plain = [{ value: 'tea', name: 'Tea' }]
-    const wrapper = mount(ChoiceGroup, {
-      props: { label: 'Drink', options: plain, modelValue: 'tea' },
-    })
-    expect(wrapper.findAll('label span').map((span) => span.text())).toEqual(['Tea'])
+describe('ChoiceGroup', () => {
+  it('names the group and each choice, with a line about it if there is one', () => {
+    const wrapper = render()
+    expect(wrapper.get('fieldset > legend').text()).toBe('Drink')
+    const parts = wrapper
+      .findAll('label')
+      .map((label) => label.findAll('span').map((span) => span.text()))
+    expect(parts).toEqual([['Tea', 'Leaves'], ['Coffee']])
   })
 
   it('is one set of radios, so the browser moves the choice with the arrow keys', async () => {
-    const wrapper = mount(ChoiceGroup, { props: { label: 'Drink', options, modelValue: 'tea' } })
+    const wrapper = render()
     const radios = wrapper.findAll<HTMLInputElement>('input[type="radio"]')
     const [name, ...others] = radios.map((radio) => radio.element.name)
     expect(name).not.toBe('')

@@ -1,7 +1,11 @@
-import type { SOFT } from '../art/effects'
-import { along, distance, type Point } from '../iso'
+import type { GlowArt } from '../art/effects'
+import { cellsAround, distance, type Point } from '../iso'
+import { look } from '../world/grid'
 import {
+  cellsOf,
   indexAt,
+  isFloor,
+  isInside,
   leanOf,
   roomAt,
   type Level,
@@ -11,7 +15,9 @@ import {
 } from '../world/level'
 import { SETTINGS, type Setting } from '../world/settings'
 
-// What the hero sees by without a torch near, out to this many cells
+// He sees every cell nearer than this
+const SIGHT = 13
+// What he sees by without a torch near, out to this many cells
 export const HERO_LIGHT = 8.2
 // Explored cells out of sight stay on the map this dark
 export const MEMORY_SHADE = 212
@@ -25,22 +31,11 @@ export interface Lamp extends Point {
   power: number
 }
 
-// The room it lights with the walls around it, else all that is near
-interface FixedLamp extends Lamp {
-  room?: Room | undefined
-}
-
 // The light of a prop, and the flame or the glow it is drawn with, so many pixels above the floor and to the right
 interface Shine {
   light?: Pick<Lamp, 'radius' | 'power'> & { leavesRoom?: boolean }
   flame?: { height: number; scale: number }
-  glow?: {
-    key: keyof typeof SOFT
-    height: number
-    right?: number
-    scale: number
-    alpha: number
-  }
+  glow?: GlowArt & { height: number; right?: number }
 }
 
 const SHINES: Partial<Record<PropKind, Shine>> = {
@@ -81,51 +76,58 @@ const BRAZIER: Shine = { light: { radius: 5.5, power: 0.9 }, flame: { height: 47
 export const shineOf = ({ kind, brazier }: LevelObject) =>
   SHINES[kind] ?? (brazier ? BRAZIER : undefined)
 
-const lampsOf = (level: Level): FixedLamp[] =>
-  level.objects.flatMap((object) => {
-    const { light } = shineOf(object) ?? {}
-    if (!light || object.hidden) return []
-    const { radius, power, leavesRoom } = light
-    const { x, y } = along(object, leanOf(object), 1)
-    return [{ x, y, radius, power, room: leavesRoom ? undefined : roomAt(level, object) }]
-  })
-
 // What of a lamp's light gets to a point
 const lightOf = (lamp: Lamp, point: Point) =>
   lamp.power * Math.max(0, 1 - distance(lamp, point) / lamp.radius)
 
 // The light each cell has of its own, before the hero's and the flicker
 export function staticLight(level: Level): Float32Array {
-  const { width, height, rooms, lair } = level
+  const { width, height, objects, rooms, lair } = level
   const light = new Float32Array(width * height)
-  const each = (
-    { x, y, w, h }: Pick<Room, 'x' | 'y' | 'w' | 'h'>,
-    add: (x: number, y: number) => number
-  ) => {
-    for (let cy = Math.max(0, y); cy < Math.min(height, y + h); cy++)
-      for (let cx = Math.max(0, x); cx < Math.min(width, x + w); cx++) {
-        const cell = indexAt(level, cx, cy)
-        light[cell] = (light[cell] ?? 0) + add(cx, cy)
-      }
-  }
-  // A room with the walls around it
-  const withWalls = ({ x, y, w, h }: Room) => ({ x: x - 1, y: y - 1, w: w + 2, h: h + 2 })
-
-  for (const lamp of lampsOf(level)) {
-    const { x, y, radius, room } = lamp
-    const reach = Math.ceil(radius)
-    const around = {
-      x: Math.floor(x) - reach,
-      y: Math.floor(y) - reach,
-      w: 2 * reach + 2,
-      h: 2 * reach + 2,
+  const add = (cells: Point[], lightAt: (cell: Point) => number) => {
+    for (const at of cells) {
+      if (!isInside(level, at.x, at.y)) continue
+      const cell = indexAt(level, at.x, at.y)
+      light[cell] = (light[cell] ?? 0) + lightAt(at)
     }
-    each(room ? withWalls(room) : around, (cx, cy) => lightOf(lamp, { x: cx, y: cy }))
   }
-  for (const room of rooms) each(withWalls(room), () => ROOM_LIGHT)
-  each(withWalls(lair), () => LAIR_LIGHT)
+  const withWalls = ({ x, y, w, h }: Room) => cellsOf({ x: x - 1, y: y - 1, w: w + 2, h: h + 2 })
+
+  for (const object of objects) {
+    const { light: shine } = shineOf(object) ?? {}
+    if (!shine || object.hidden) continue
+    const lamp = { ...shine, ...leanOf(object) }
+    const room = shine.leavesRoom ? undefined : roomAt(level, object)
+    const cells = room ? withWalls(room) : cellsAround(lamp, Math.ceil(lamp.radius))
+    add(cells, (cell) => lightOf(lamp, cell))
+  }
+  for (const room of rooms) add(withWalls(room), () => ROOM_LIGHT)
+  add(withWalls(lair), () => LAIR_LIGHT)
   const { ambient } = SETTINGS[level.setting]
   return light.map((value) => value + ambient)
+}
+
+// Looks around from a cell: fills inSight, and gives back what is lit then
+export function seenFrom(
+  level: Level,
+  walls: ReadonlySet<number>,
+  origin: Point,
+  inSight: Uint8Array
+): Set<number> {
+  const { width, height, floor } = level
+  look(level, (x, y) => !isFloor(level, x, y), origin, SIGHT, inSight)
+  // Walls beside floor in sight count as seen, or corners would drop out
+  const lit = new Set<number>()
+  for (let y = Math.max(1, origin.y - SIGHT); y <= Math.min(height - 2, origin.y + SIGHT); y++)
+    for (let x = Math.max(1, origin.x - SIGHT); x <= Math.min(width - 2, origin.x + SIGHT); x++) {
+      const cell = indexAt(level, x, y)
+      if (!inSight[cell]) continue
+      lit.add(cell)
+      if (floor[cell] === null) continue
+      for (const dy of [-width, 0, width])
+        for (const dx of [-1, 0, 1]) if (walls.has(cell + dy + dx)) lit.add(cell + dy + dx)
+    }
+  return lit
 }
 
 // By the still light with its flicker, and the lamps that move: the hero's, spells and bursts

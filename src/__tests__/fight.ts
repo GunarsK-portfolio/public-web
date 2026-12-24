@@ -1,8 +1,10 @@
 import { vi } from 'vitest'
+import { found } from './found'
 import { crypt } from './map'
 import { startRun } from './run'
 import { Fight, RULE_STEP, type Show } from '../game/rules/fight'
 import { Hero } from '../game/rules/hero'
+import { spanOf } from '../game/rules/levels'
 import type { Monster } from '../game/rules/monster'
 import { fill } from '../game/run'
 import type { HeroClass } from '../game/types'
@@ -29,6 +31,8 @@ export const show = {
   refuse: vi.fn(),
 } satisfies Show
 
+export const burstsOf = (kind: string) => show.burst.mock.calls.filter(([other]) => other === kind)
+
 export const put = (kind: MonsterKind, x: number, y: number): Spawn => ({ kind, x, y })
 
 // A hero in the hall, which is its lair too, with everything in sight
@@ -40,7 +44,7 @@ export function startFight(
   const { level: hall, walk } = crypt(rows, monsters)
   for (const object of objects) {
     hall.objects.push(object)
-    hall.blocked[cellIndexAt(hall, object)] = 1
+    if (!object.hidden) hall.blocked[cellIndexAt(hall, object)] = 1
   }
   // The other room is the corner far from the hero
   if (rooms > 1) {
@@ -48,10 +52,10 @@ export function startFight(
     hall.room[indexAt(hall, 1, 1)] = 1
   }
   const run = startRun(cls)
-  run.level = level
-  run.isSealOpen = true
+  // With the experience it takes, or his next would set him back to the first
+  Object.assign(run, { level, experience: spanOf(level).levelStart, isSealOpen: true })
   fill(run)
-  const hero = new Hero(HERO, walk, 2)
+  const hero = new Hero(HERO, walk)
   const inSight = new Uint8Array(hall.width * hall.height).fill(1)
   const fight = new Fight(hall, hero, walk, inSight, show, () => run)
   return { hall, run, hero, inSight, fight }
@@ -75,9 +79,9 @@ const ENDLESS = 10000
 
 // One that neither moves nor dies
 export function dummyOf(monster: Monster | undefined) {
-  if (!monster) throw new Error('No monster')
-  monster.daze(1000)
-  monster.health = ENDLESS
-  return monster
+  const dummy = found(monster, 'monster')
+  dummy.daze(1000)
+  dummy.health = ENDLESS
+  return dummy
 }
-export const lostBy = (dummy: Monster) => ENDLESS - dummy.health
+export const lostBy = (dummy: Monster | undefined) => ENDLESS - found(dummy, 'dummy').health

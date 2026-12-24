@@ -25,7 +25,6 @@ defineProps<{ target: Target | undefined }>()
 <style scoped>
 .target-readout {
   text-align: center;
-  text-shadow: var(--shadow-text);
 }
 
 .target-readout--final {

@@ -1,7 +1,7 @@
-import { angleOf, distance, stepAt, turnTo, type Point } from '../iso'
+import { along, angleOf, distance, stepAt, turnTo, type Point } from '../iso'
+import type { BurstKind } from '../art/bursts'
 import type { SoundId } from '../sfx'
 import type { Harm } from './combat'
-import type { BurstKind } from './fight'
 import type { Monster } from './monster'
 
 export type ProjectileKind = 'bolt' | 'dart' | 'fireball' | 'arrow' | 'web'
@@ -48,7 +48,7 @@ export const FLIGHTS: Record<ProjectileKind, Flight> = {
     height: 22,
     life: 2.2,
     isOverFurniture: true,
-    berth: 0.21,
+    berth: 0.23,
     harm: 'force',
     sound: 'zap',
     burst: 'spark',
@@ -92,6 +92,8 @@ export interface Shot {
 export class Projectile {
   x: number
   y: number
+  // Where it was one look ago: in the open, though rock has stopped it since
+  last: Point
   age = 0
   delay: number
   isSpent = false
@@ -112,6 +114,7 @@ export class Projectile {
     const { speed, life = Infinity } = FLIGHTS[kind]
     this.x = x
     this.y = y
+    this.last = { x, y }
     this.damage = damage
     this.isCritical = isCritical
     this.delay = delay
@@ -141,8 +144,8 @@ export class Projectile {
     for (let step = 0; step < steps; step++) {
       const met = meet(this)
       if (met) return met
-      this.x += (way.x * this.speed * flown) / steps
-      this.y += (way.y * this.speed * flown) / steps
+      this.last = { x: this.x, y: this.y }
+      Object.assign(this, along(this, way, (this.speed * flown) / steps))
     }
     if (this.age >= this.life) this.isSpent = true
     return undefined

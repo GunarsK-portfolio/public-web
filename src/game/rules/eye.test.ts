@@ -3,6 +3,7 @@ import { Eye } from './eye'
 
 // The hero's pace along a wall, across the screen: never a whole pixel a picture
 const PIXELS_A_SECOND = 49.6
+const RATES = [30, 60, 83, 144]
 
 // Follows a hero walking right, then standing or walking back; no two pictures of a real screen cover quite the same time
 function walk(rate: number, seconds: number, after = 0, way = 0) {
@@ -40,19 +41,16 @@ describe('Eye', () => {
     expect(new Set(seen.slice(60)).size).toBe(1)
   })
 
-  it.each([30, 60, 83, 144])(
-    'never steps back, nor does he on the screen, at %i a second',
-    (rate) => {
-      const { seen, eyes } = walk(rate, 2, 1)
-      expect(eyes).toEqual(inOrder(eyes))
-      const walked = seen.slice(0, 2 * rate)
-      const stood = seen.slice(2 * rate)
-      expect(walked).toEqual(inOrder(walked))
-      expect(stood).toEqual(inOrder(stood).reverse())
-    }
-  )
+  it.each(RATES)('never steps back, nor does he on the screen, at %i a second', (rate) => {
+    const { seen, eyes } = walk(rate, 2, 1)
+    expect(eyes).toEqual(inOrder(eyes))
+    const walked = seen.slice(0, 2 * rate)
+    const stood = seen.slice(2 * rate)
+    expect(walked).toEqual(inOrder(walked))
+    expect(stood).toEqual(inOrder(stood).reverse())
+  })
 
-  it.each([30, 60, 83, 144])('turns round once when he does, at %i a second', (rate) => {
+  it.each(RATES)('turns round once when he does, at %i a second', (rate) => {
     // From several places within a pixel
     for (const seconds of [1, 1.05, 1.1, 1.15, 1.2]) {
       const { eyes } = walk(rate, seconds, 1, -1)

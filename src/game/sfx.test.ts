@@ -12,14 +12,19 @@ const param = () => ({
 const node = (rest: object) => ({ connect: vi.fn((next: unknown) => next), ...rest })
 
 const created = vi.fn()
+const suspend = vi.fn()
 let state: AudioContextState
+let currentTime: number
 class FakeContext {
-  currentTime = 0
   destination = {}
+  get currentTime() {
+    return currentTime
+  }
   get state() {
     return state
   }
   resume = resume
+  suspend = suspend
   createGain = () => node({ gain: param() })
   createOscillator = () => node({ frequency: param(), start, stop: vi.fn() })
   sampleRate = 100
@@ -33,6 +38,7 @@ class FakeContext {
 
 beforeEach(() => {
   state = 'running'
+  currentTime = 0
   vi.stubGlobal('AudioContext', FakeContext)
 })
 afterEach(() => {
@@ -59,7 +65,21 @@ describe('Sfx', () => {
     expect(start).toHaveBeenCalledTimes(2)
   })
 
-  it('opens no audio while off, and plays once turned on', () => {
+  it('plays one sound for all of its kind that begin together, and again a moment later', () => {
+    const sfx = new Sfx(true)
+    sfx.unlock()
+    sfx.play('tink')
+    sfx.play('tink')
+    expect(start).toHaveBeenCalledTimes(1)
+
+    sfx.play('hurt')
+    expect(start).toHaveBeenCalledTimes(2)
+    currentTime = 0.05
+    sfx.play('tink')
+    expect(start).toHaveBeenCalledTimes(3)
+  })
+
+  it('opens no audio while off, plays once turned on, and lets the device sleep when off again', () => {
     const sfx = new Sfx(false)
     sfx.unlock()
     sfx.play('open')
@@ -70,7 +90,10 @@ describe('Sfx', () => {
     expect(start).toHaveBeenCalled()
 
     start.mockClear()
+    expect(suspend).not.toHaveBeenCalled()
     sfx.setOn(false)
+    expect(suspend).toHaveBeenCalled()
+    currentTime = 1
     sfx.play('open')
     expect(start).not.toHaveBeenCalled()
   })

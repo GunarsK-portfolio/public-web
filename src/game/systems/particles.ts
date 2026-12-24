@@ -1,5 +1,5 @@
 import { BlendModes, type GameObjects, type Scene } from 'phaser'
-import { RECIPES, type BurstKind, type Recipe, type Span } from '../art/bursts'
+import { RECIPES, within, type BurstKind, type Recipe } from '../art/bursts'
 import { SPECK } from '../art/effects'
 import { depthAt, FLATNESS, toScreen, type Point } from '../iso'
 import { addShape } from './textures'
@@ -19,9 +19,6 @@ interface Particle {
   left: number
   life: number
 }
-
-// Chance here is the picture's own: drawn from the run's, it would change the fight
-const within = ([least, most]: Span) => least + Math.random() * (most - least)
 
 // Sparks, dust and trails, each a pixel or a few; spent ones are used again
 export class Particles {

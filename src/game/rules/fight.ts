@@ -1,5 +1,5 @@
 import type { BurstKind } from '../art/bursts'
-import { HERO_SHEETS, impactOf } from '../art/sheets'
+import { HERO_SHEETS, impactsOf } from '../art/sheets'
 import {
   along,
   angleOf,
@@ -24,6 +24,7 @@ import {
   isOpenOrWater,
   isUsable,
   isWater,
+  keeperOf,
   roomAt,
   type Level,
   type LevelObject,
@@ -51,7 +52,7 @@ import { hoardOf, Lair } from './lair'
 import { FINDING, gain, readingOf } from './levels'
 import { canDrink, chestOf, dropsOf, healingOf, Loot } from './loot'
 import { Monster } from './monster'
-import { MONSTERS, WIDEST } from './monsters'
+import { drawnFor, MONSTERS, WIDEST } from './monsters'
 import { FLIGHTS, Projectile, type ProjectileKind, type Shot } from './projectiles'
 import { Ways } from './steering'
 
@@ -97,17 +98,32 @@ const BOLT_CRITICAL = 0.06
 const SWORD_CRITICAL = 0.05
 const SHARP_CRITICAL = 0.1
 const SHARP_AT = 3
-// Seconds a charge dazes, and the lair's keeper; and the cells it moves a heavy body
+// Seconds a charge dazes, and the lair's keeper; and the cells it moves that one at most
 const DAZES = 1.4
 const DAZES_KEEPER = 0.8
-const PUSHES_HEAVY = 1
+const PUSHES_KEEPER = 1
 // How near the lair's keeper is while the readout stays with it, in cells
 const STAYS = 12
 // Cells between two looks along a leap or a push
 const LOOK_EVERY = 0.25
+// The share of a bolt or a blow that one who turns it back gives him
+const TURNED = 0.6
+// The floor a censer sets alight: cells from it at most, its radius and how far beside it burns him still
+const CENSER_REACH = 1.8
+export const FIRE_RADIUS = 0.85
+const SINGES = 0.2
+// The seconds it burns, until it hurts first, and from then on
+export const FIRE_SECONDS = 3.2
+const FIRST_BURN = 0.25
+const BURNS_EVERY = 0.5
+const BURN = [2, 3] as const
 // Pixels above the floor
 const CHEST_HIGH = 20
 const OVERHEAD = 44
+
+// A point, or as near to it as so many cells get
+const upTo = (from: Point, to: Point, most: number) =>
+  along(from, towards(from, to), Math.min(most, distance(from, to)))
 
 export type NumberKind = 'dealt' | 'critical' | 'taken' | 'healed'
 
@@ -126,6 +142,13 @@ export interface Show {
   refuse: () => void
 }
 
+// A patch of floor alight
+export interface Fire extends Point {
+  // Seconds it has burned, and until it hurts again
+  age: number
+  hurtsIn: number
+}
+
 // What an ability is meant for; a monster takes the aim along
 export type Aim = Monster | Point
 
@@ -137,8 +160,11 @@ type Met = Monster | 'hero' | 'wall'
 
 // The monsters, what flies and what lies there, what the hero does to them and they to him, and what he gains by it
 export class Fight {
-  readonly monsters: Monster[]
+  readonly monsters: Monster[] = []
+  // Those whose pictures are still on their way
+  private awaited: Monster[]
   projectiles: Projectile[] = []
+  fires: Fire[] = []
   readonly ways: Ways
   readonly loot: Loot
   readonly lair: Lair
@@ -155,23 +181,21 @@ export class Fight {
     readonly hero: Hero,
     readonly walk: Walk,
     private readonly inSight: Uint8Array,
-    private readonly show: Show,
-    private readonly runOf: () => Run
+    readonly show: Show,
+    private readonly runOf: () => Run,
+    // Whether the pictures of a kind are there
+    private readonly hasArt: (kind: MonsterKind) => boolean
   ) {
     const { random } = this.run
-    this.monsters = level.monsters.map((spawn) => new Monster(spawn, random))
+    this.awaited = level.monsters.map((spawn) => new Monster(spawn, random))
+    const keeper = keeperOf(this.awaited)
+    this.letIn()
     this.overhead = walkOn(level, () => this.run.isSealOpen, isFloor)
     this.overWater = walkOn(level, () => this.run.isSealOpen, isOpenOrWater)
     this.mimics = level.objects.filter(({ mimic }) => mimic)
     this.ways = new Ways(level, walk, WIDEST)
     this.loot = new Loot(walk, hoardOf(level))
-    this.lair = new Lair(
-      level,
-      this.monsters.find(({ isFinal }) => isFinal),
-      show,
-      this.isSeen,
-      this.isFree
-    )
+    this.lair = new Lair(level, keeper, show, this.isSeen, this.isFree, this.canJoin)
   }
 
   get isHeroUp() {
@@ -227,6 +251,7 @@ export class Fight {
   update(dt: number) {
     const { run, hero } = this
     hero.pace = lasts(run, 'web') ? WEBBED : 1
+    this.letIn()
 
     const due = this.pending.filter(({ at }) => at <= run.time)
     this.pending = this.pending.filter(({ at }) => at > run.time)
@@ -245,6 +270,7 @@ export class Fight {
       )
     for (const monster of this.monsters) monster.update(dt, this)
     this.fly(dt)
+    this.smoulder(dt)
     if (this.loot.update(dt, this.isHeroUp ? hero : undefined, run)) this.show.play('tink')
   }
 
@@ -286,7 +312,7 @@ export class Fight {
     return true
   }
 
-  // Back at the entrance with both globes full; the monsters fall asleep where they stand
+  // Back where he began with both globes full; the monsters fall asleep where they stand
   revive() {
     fill(this.run)
     this.hero.revive()
@@ -294,12 +320,25 @@ export class Fight {
     this.inSight.fill(0)
     this.show.change()
     this.projectiles = []
+    this.fires = []
     this.pending = []
     this.lastFoe = undefined
     for (const monster of this.monsters) monster.calm()
   }
 
   readonly isSeen = (point: Point) => this.inSight[cellIndexAt(this.level, point)] === 1
+
+  // Whether it can be drawn, with what it breaks into
+  private readonly canJoin = ({ kind }: Monster) => drawnFor([kind]).every(this.hasArt)
+
+  // Asleep where they belong, unless somebody stands there
+  private letIn() {
+    const ready = this.awaited.filter(
+      (monster) => this.canJoin(monster) && this.isFree(cellOf(monster))
+    )
+    this.monsters.push(...ready)
+    this.awaited = this.awaited.filter((monster) => !ready.includes(monster))
+  }
 
   // Whether nobody stands on any of a cell
   private readonly isFree = ({ x, y }: Point) => {
@@ -387,7 +426,7 @@ export class Fight {
     }
     hero.act(animation, seconds)
     if (reach) show.play('slash')
-    const impact = impactOf(HERO_SHEETS[cls], animation) ?? 0
+    const [impact = 0] = impactsOf(HERO_SHEETS[cls], animation) ?? []
     this.after(impact * seconds, () => this.abilities[id](aim))
     return true
   }
@@ -431,6 +470,15 @@ export class Fight {
   slam(monster: Monster) {
     this.show.shake(0.14, 1)
     this.show.burst('rubble', along(monster, towards(monster, this.hero), 1.2), 4)
+  }
+
+  // Its censer lands at the hero, or as near to him as it gets
+  burn(monster: Monster) {
+    const at = upTo(monster, this.hero, CENSER_REACH)
+    if (!canStand(this.walk, at, 0)) return
+    this.fires.push({ ...at, age: 0, hurtsIn: FIRST_BURN })
+    this.show.play('boom')
+    this.show.burst('ember', at, 6)
   }
 
   // Whether such a shot meets nothing on its way; spare: cells that must be clear on top of its own
@@ -521,11 +569,9 @@ export class Fight {
       this.show.flare(landing, 4, 0.8, 0.4)
     },
     fireball: (aim) => {
-      const { hero } = this
-      const far = Math.min(ABILITIES.fireball.range ?? Infinity, distance(hero, aim))
       this.throwAt('fireball', aim, {
         damage: roll(this.random, DICE.fireball),
-        end: along(hero, towards(hero, aim), far),
+        end: upTo(this.hero, aim, ABILITIES.fireball.range ?? Infinity),
       })
     },
     strike: (aim) => {
@@ -542,8 +588,9 @@ export class Fight {
     cleave: (aim) => {
       const angle = angleOf(this.hero, aim)
       this.show.burst('sweep', this.inFrontOf(this.hero, angle), CHEST_HIGH)
+      // One of them may turn it back and fell him
       for (const monster of this.metBy(angle, 'cleave', SWEEP))
-        this.cut(monster, roll(this.random, DICE.cleave))
+        if (this.isHeroUp) this.cut(monster, roll(this.random, DICE.cleave))
     },
     shove: (aim) => {
       const monster = this.foeMetBy(aim, 'shove')
@@ -552,7 +599,8 @@ export class Fight {
       this.show.shake(0.12, 1)
       this.hit(monster, roll(this.random, DICE.shove), 'blow')
       if (!monster.isAlive) return
-      this.push(monster, monster.rules.isHeavy ? PUSHES_HEAVY : PUSHES)
+      const { shoved = PUSHES } = monster.rules
+      this.push(monster, monster.isFinal ? Math.min(PUSHES_KEEPER, shoved) : shoved)
       if (monster.state !== 'down') monster.daze(monster.isFinal ? DAZES_KEEPER : DAZES)
     },
     surge: () => {
@@ -681,16 +729,22 @@ export class Fight {
 
   private push(monster: Monster, cells: number) {
     const way = towards(this.hero, monster)
-    for (let pushed = 0; pushed < cells; pushed += LOOK_EVERY) {
-      const to = along(monster, way, LOOK_EVERY)
-      if (!canStand(this.walk, to, monster.radius)) return
-      Object.assign(monster, to)
-    }
+    for (let pushed = 0; pushed < cells; pushed += LOOK_EVERY)
+      if (!monster.stepTo(along(monster, way, LOOK_EVERY), this.walk)) return
   }
 
-  private hit(monster: Monster, damage: number, harm: Harm, isCritical = false) {
+  // answer: what comes back where the monster turns it
+  private hit(
+    monster: Monster,
+    damage: number,
+    harm: Harm,
+    isCritical = false,
+    answer?: ProjectileKind
+  ) {
     if (!monster.isAlive) return
     this.lastFoe = { monster, at: this.run.time }
+    if ((harm === 'blow' || answer) && monster.turnsBack())
+      return this.turnBack(monster, Math.ceil(damage * TURNED), answer)
     this.show.number(isCritical ? 'critical' : 'dealt', damage, monster, monster.box[1] * 0.9)
     this.show.play('hit')
     if (monster.rules.isBony) this.show.burst('bone', monster, CHEST_HIGH)
@@ -707,6 +761,15 @@ export class Fight {
     this.gather(SETTINGS[this.level.setting].helpers, monster, [2, 3.5], 'grave')
   }
 
+  // It takes nothing, and he takes a share: from a bolt on its way back, or at once from his own blow
+  private turnBack(monster: Monster, damage: number, answer: ProjectileKind | undefined) {
+    this.show.play('tink')
+    this.show.burst('ward', monster, monster.box[1] * 0.6)
+    this.wake(monster)
+    if (answer) this.launch(answer, monster, angleOf(monster, this.hero), { damage })
+    else this.hurt(damage)
+  }
+
   private kill(monster: Monster) {
     monster.enter('dead')
     this.show.play('kill')
@@ -716,10 +779,10 @@ export class Fight {
     this.loot.drop(dropsOf(this.run, monster), { x, y: y + 0.3 }, monster)
   }
 
-  // A blow at the hero
-  private hurt(damage: number) {
+  // A blow at the hero, or what is sure to hurt him
+  private hurt(damage: number, isSure = false) {
     const { run, hero, show } = this
-    const taken = hurtHero(run, damage)
+    const taken = hurtHero(run, damage, isSure)
     if (taken) {
       show.number('taken', taken, hero, OVERHEAD)
       show.play('hurt')
@@ -788,12 +851,25 @@ export class Fight {
     }
     if (flight.isHostile) return
     if (flight.burst) this.show.burst(flight.burst, shot, flight.height)
-    if (met instanceof Monster) return this.hit(met, damage, flight.harm, isCritical)
+    if (met instanceof Monster) return this.hit(met, damage, flight.harm, isCritical, flight.answer)
     if (met !== 'wall') return
     if (flight.wallSound) this.show.play(flight.wallSound)
     const chest = this.mimicAt(cellOf(shot))
     if (chest) this.hit(this.wakeMimic(chest), damage, flight.harm, isCritical)
     for (const monster of this.monsters) if (distance(monster, shot) < HEARS) this.wake(monster)
+  }
+
+  // The floor that burns, and him on it
+  private smoulder(dt: number) {
+    this.fires = this.fires.filter(({ age }) => age + dt < FIRE_SECONDS)
+    for (const fire of this.fires) {
+      fire.age += dt
+      fire.hurtsIn -= dt
+      const isOnIt = this.isHeroUp && distance(fire, this.hero) < FIRE_RADIUS + SINGES
+      if (!isOnIt || fire.hurtsIn > 0) continue
+      fire.hurtsIn = BURNS_EVERY
+      this.hurt(this.random.int(...BURN), true)
+    }
   }
 
   private explode(shot: Projectile, blast: number, met: Met | undefined) {

@@ -84,6 +84,16 @@ describe('Hero', () => {
     expect(hero.isOnTheMove).toBe(false)
   })
 
+  it('begins and rises again where it is at home, with its eyes on what waits there', () => {
+    const home = { x: 1.5, y: 2.5, facing: { x: 1.5, y: 9 } }
+    const hero = new Hero(home, walk)
+    expect(hero.direction).toBe(0)
+    run(hero, 0.5, { x: -1, y: -1 })
+    hero.fall()
+    hero.revive()
+    expect(hero).toMatchObject({ x: 1.5, y: 2.5, direction: 0 })
+  })
+
   it('faces the way it walks', () => {
     const hero = heroAt(1.5, 2.5)
     hero.update(FRAME, { x: -1, y: 0 })

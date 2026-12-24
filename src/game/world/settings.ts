@@ -1,4 +1,4 @@
-import type { MonsterKind, PropKind } from './level'
+import type { BossKind, MonsterKind, PropKind } from './level'
 
 // The rooms that hold the portfolio
 export const CONTENT_ROLES = [
@@ -39,15 +39,16 @@ export interface Setting {
   clutter: readonly PropKind[]
   // By depth, the shallowest rooms' first
   monsters: readonly [Pool, Pool, ...Pool[]]
-  // The one that waits in the lair
-  keeper: MonsterKind
-  // Those it calls
+  // One of these is met on the way, and one of those keeps the lair
+  miniBosses: readonly BossKind[]
+  finalBosses: readonly BossKind[]
+  // Those a final boss calls
   helpers: Pool
   // Light with no lamp near
   ambient: number
   // What the light there leaves of red, green and blue
   tint: readonly [red: number, green: number, blue: number]
-  // The lair is named after its keeper
+  // The lair is named after its boss
   roomNames: Partial<Record<RoomRole, string>>
 }
 
@@ -77,7 +78,8 @@ export const SETTINGS: Record<SettingId, Setting> = {
       ['zombie', 'archer', 'spider', 'skel'],
       ['spider', 'zombie', 'archer', 'cube'],
     ],
-    keeper: 'monolith',
+    miniBosses: ['reviewer', 'creep'],
+    finalBosses: ['monolith'],
     helpers: ['zombie', 'zombie', 'archer', 'spider'],
     ambient: 0.12,
     tint: [1, 1, 1],
@@ -120,7 +122,8 @@ export const SETTINGS: Record<SettingId, Setting> = {
       ['archer', 'skel', 'zombie', 'spider'],
       ['archer', 'skel', 'zombie', 'cube'],
     ],
-    keeper: 'monolith',
+    miniBosses: ['check', 'reviewer', 'conflict'],
+    finalBosses: ['angel'],
     helpers: ['archer', 'archer', 'skel', 'zombie'],
     ambient: 0.13,
     tint: [1, 1, 1.03],
@@ -156,7 +159,8 @@ export const SETTINGS: Record<SettingId, Setting> = {
       ['spider', 'cube', 'zombie', 'skel'],
       ['cube', 'spider', 'zombie', 'archer'],
     ],
-    keeper: 'monolith',
+    miniBosses: ['conflict', 'creep'],
+    finalBosses: ['monolith'],
     helpers: ['spider', 'spider', 'zombie', 'skel'],
     ambient: 0.08,
     tint: [1, 0.97, 0.92],
@@ -186,7 +190,8 @@ export const SETTINGS: Record<SettingId, Setting> = {
       ['spider', 'zombie', 'archer'],
       ['spider', 'archer', 'zombie', 'spider'],
     ],
-    keeper: 'monolith',
+    miniBosses: ['creep', 'conflict'],
+    finalBosses: ['angel'],
     helpers: ['spider', 'spider', 'zombie', 'archer'],
     ambient: 0.3,
     tint: [0.84, 0.92, 1.12],
@@ -222,7 +227,8 @@ export const SETTINGS: Record<SettingId, Setting> = {
       ['zombie', 'archer', 'skel'],
       ['archer', 'zombie', 'skel', 'cube'],
     ],
-    keeper: 'monolith',
+    miniBosses: ['reviewer', 'creep'],
+    finalBosses: ['angel', 'monolith'],
     helpers: ['zombie', 'zombie', 'archer', 'skel'],
     ambient: 0.24,
     tint: [0.9, 0.93, 1.06],
@@ -253,7 +259,8 @@ export const SETTINGS: Record<SettingId, Setting> = {
       ['zombie', 'spider', 'archer'],
       ['zombie', 'spider', 'cube'],
     ],
-    keeper: 'monolith',
+    miniBosses: ['conflict', 'creep'],
+    finalBosses: ['monolith'],
     helpers: ['zombie', 'zombie', 'spider', 'archer'],
     ambient: 0.22,
     tint: [0.86, 1.02, 0.88],

@@ -11,7 +11,6 @@ import {
   type Room,
   type Size,
 } from './level'
-import { LAIRS } from './names'
 import type { Random } from './rng'
 import { CONTENT_ROLES, type RoomRole, type Setting } from './settings'
 
@@ -132,7 +131,7 @@ function placeRoom(
     cy: y + Math.floor(h / 2),
     depth,
     floor: isCourtyard ? courtyard.floor : (floors[role] ?? floors.room),
-    name: role === 'lair' ? LAIRS[setting.keeper] : setting.roomNames[role],
+    name: setting.roomNames[role],
   }
 }
 

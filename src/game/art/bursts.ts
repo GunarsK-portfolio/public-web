@@ -15,6 +15,8 @@ import {
 } from './palette'
 
 export type Span = readonly [least: number, most: number]
+// Chance here is the picture's own: drawn from the run's, it would change the fight
+export const within = ([least, most]: Span) => least + Math.random() * (most - least)
 
 export interface Recipe {
   count: number

@@ -15,6 +15,8 @@ declare global {
 // About as many game pixels as a desktop window shows
 const VIEW = { width: 620, height: 390 }
 const MAX_SIZE = 7
+// What a browser takes for a press
+const PRESSES = ['mousedown', 'touchend', 'keydown']
 
 // The canvas has one pixel for each of the game's, and the browser enlarges it by a whole number of the screen's
 function viewOf(parent: HTMLElement) {
@@ -101,6 +103,8 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
   document.addEventListener('touchstart', keepTouch)
   // Once the scene has drawn its floor again; paused, nothing else would draw the picture
   game.renderer.on(Renderer.Events.RESTORE_WEBGL, () => queueMicrotask(() => game.redraw()))
+  // No sound starts before a press on the page, and a boss's fight begins without one
+  const unlock = () => sfx.unlock()
   let statsTimer: number | undefined
   if (options.test) window.__game = scene
 
@@ -122,7 +126,8 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
       // Focusable from here on, so Tab on the title card never lands behind it
       game.canvas.tabIndex = 0
       game.canvas.focus()
-      sfx.unlock()
+      if (navigator.userActivation?.hasBeenActive) unlock()
+      PRESSES.forEach((press) => window.addEventListener(press, unlock))
       scene.start()
     },
     setClass: (cls) => scene.setClass(cls),
@@ -144,6 +149,7 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
       density.removeEventListener('change', onDensity)
       window.removeEventListener('scroll', keepPlace)
       document.removeEventListener('touchstart', keepTouch)
+      PRESSES.forEach((press) => window.removeEventListener(press, unlock))
       window.clearInterval(statsTimer)
       if (window.__game === scene) window.__game = undefined
       game.destroy(true)

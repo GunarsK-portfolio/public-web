@@ -9,9 +9,15 @@ import {
   nearest,
   type Point,
 } from '../iso'
-import { canStand, canStep, findPath, type Walk } from '../world/grid'
+import { canStand, canStep, findPath, spotBefore, type Walk } from '../world/grid'
+import type { BossKind, Level } from '../world/level'
+import { girthOf } from './monsters'
+import { isWide } from './steering'
 
 export const HERO_RADIUS = 0.28
+// Cells between him and the boss he came for as he begins, and one with a wide body
+const BEFORE = 4.2
+const BEFORE_WIDE = 5.5
 // Cells a second
 const SPEED = 3.1
 // How near the end of his way he stops
@@ -28,6 +34,20 @@ interface Action {
   animation: string
   time: number
   length: number
+}
+
+// Where he begins and rises again, and what he looks at there
+interface Home extends Point {
+  facing?: Point
+}
+
+// In front of the boss he came for, else at the entrance
+export function homeOf(level: Level, boss?: BossKind): Home {
+  const { cx, cy } = level.entrance
+  const foe = level.monsters.find(({ kind }) => kind === boss)
+  if (!foe) return centreOf({ x: cx, y: cy + 1 })
+  const away = isWide(girthOf(foe.kind)) ? BEFORE_WIDE : BEFORE
+  return { ...spotBefore(level, foe, away, HERO_RADIUS), facing: centreOf(foe) }
 }
 
 // Where the hero stands and walks, in cells
@@ -49,12 +69,12 @@ export class Hero {
   private path: Point[] = []
 
   constructor(
-    // Where he begins, and rises again
-    private readonly home: Point,
+    private readonly home: Home,
     private readonly walk: Walk
   ) {
     this.x = home.x
     this.y = home.y
+    if (home.facing) this.face(home.facing)
   }
 
   get cell(): Point {
@@ -92,6 +112,7 @@ export class Hero {
     this.downFor = undefined
     this.stop()
     this.moveTo(this.home)
+    if (this.home.facing) this.face(this.home.facing)
   }
 
   // From there he goes on to where he was sent

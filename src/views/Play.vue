@@ -12,8 +12,15 @@
     </div>
     <div ref="stage" class="play__stage"></div>
     <Transition name="fade" mode="out-in">
+      <LoadState
+        v-if="boss && !isStarted && !hasFailed"
+        loading
+        error=""
+        label="the fight"
+        class="play__wait"
+      />
       <TitleCard
-        v-if="!isStarted"
+        v-else-if="!isStarted"
         v-model:cls="cls"
         v-model:setting="place"
         :progress="progress"
@@ -63,20 +70,21 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import GameHud from '../components/game/GameHud.vue'
 import TitleCard from '../components/game/TitleCard.vue'
 import AppButton from '../components/shared/AppButton.vue'
 import AppDialog from '../components/shared/AppDialog.vue'
+import LoadState from '../components/shared/LoadState.vue'
 import { useGameSave } from '../composables/useGameSave'
 import { featuredOf, usePortfolioContent } from '../composables/usePortfolioContent'
 import { useSeoMeta } from '../composables/useSeoMeta'
 import { useToast } from '../composables/useToast'
 import { isHeroClass } from '../game/rules/classes'
-import { randomSeed, rollSetting } from '../game/run'
+import { randomSeed, rollSetting, startSetting } from '../game/run'
 import type { GameHandle, GameStats, HudView } from '../game/types'
-import { MOST_CHESTS, type PanelId } from '../game/world/level'
-import { isSettingId, type SettingId } from '../game/world/settings'
+import { isBossKind, MOST_CHESTS, type PanelId } from '../game/world/level'
+import type { SettingId } from '../game/world/settings'
 import { SITE } from '../site'
 import { focusMain, returnFocus } from '../utils/focus'
 import { reloadForMissingChunk } from '../utils/missingChunk'
@@ -91,14 +99,24 @@ const { projects } = usePortfolioContent()
 
 // ?seed= makes a test run, which may name its class and its place too, and never rolls one
 const { query } = useRoute()
+const router = useRouter()
 const isTest = 'seed' in query
 const cls = ref(isTest && isHeroClass(query.class) ? query.class : save.value.cls)
 
+// ?fight= starts in front of that boss without the title card, in a place that has it
+const boss = ref(isBossKind(query.fight) ? query.fight : undefined)
+
 // The level in front of him, in another place than on his last visit
-const asked = isSettingId(query.setting) ? query.setting : 'crypt'
 let seed = query.seed ? Number(query.seed) : randomSeed()
-const setting = ref(isTest ? asked : rollSetting(save.value.setting))
-if (!isTest) updateSave({ setting: setting.value })
+const setting = ref(
+  startSetting({
+    boss: boss.value,
+    isTest,
+    asked: query.setting,
+    last: save.value.setting,
+  })
+)
+if (!isTest && !boss.value) updateSave({ setting: setting.value })
 
 const stage = useTemplateRef('stage')
 const progress = ref(0)
@@ -158,13 +176,17 @@ const load = async () => {
     cls: cls.value,
     setting: setting.value,
     seed,
+    boss: boss.value,
     projects: chests,
     reducedMotion: prefersReducedMotion(),
     sound: save.value.sound,
     test: isTest,
     on: {
       progress: (share) => (progress.value = share),
-      ready: () => (isReady.value = true),
+      ready: () => {
+        isReady.value = true
+        if (boss.value) start()
+      },
       error: fail,
       hud: (now) => (hud.vitals = now),
       map: (now) => (hud.map = now),
@@ -179,10 +201,14 @@ const load = async () => {
   })
 }
 
-const enter = () => {
-  updateSave({ plain: false })
+const start = () => {
   isStarted.value = true
   game?.start()
+}
+
+const enter = () => {
+  updateSave({ plain: false })
+  start()
 }
 
 // However the dialog closes but for a new run
@@ -207,6 +233,9 @@ const newRun = () => {
   isDead.value = false
   panel.value = undefined
   isStarted.value = false
+  // Else a reload would start the fight again
+  if (boss.value) void router.replace({ query: { ...query, fight: undefined } })
+  boss.value = undefined
   // The new level tells of an object, and its first room, only once there is one
   hud.target = undefined
   hud.banner = undefined
@@ -246,6 +275,15 @@ onBeforeUnmount(() => {
   inset: 0;
   overflow: hidden;
   touch-action: none;
+}
+
+/* Over the canvas as it loads, and out of the way of the first presses as it fades */
+.play__wait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  pointer-events: none;
 }
 
 .play__bar {

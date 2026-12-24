@@ -1,6 +1,6 @@
 import type { Point } from './iso'
 import type { AbilityId } from './rules/abilities'
-import type { Aid, Rest, Run } from './run'
+import type { Aid, Choice, Rest, Run } from './run'
 import type { PanelId } from './world/level'
 import type { SettingId } from './world/settings'
 
@@ -126,7 +126,7 @@ export interface GameStats {
   fps: number
 }
 
-export interface GameOptions extends Pick<Run, 'cls' | 'seed' | 'setting'> {
+export interface GameOptions extends Choice {
   // How many projects get a chest
   projects: number
   reducedMotion: boolean
@@ -146,7 +146,7 @@ export interface GameHandle {
   pause: () => void
   // Gives the hero his keys back too
   resume: () => void
-  // After his death: at the entrance, for as long as it takes
+  // After his death: where he began, for as long as it takes
   rise: () => void
   // Another level, a backdrop until start()
   newRun: (seed: number, setting: SettingId) => void

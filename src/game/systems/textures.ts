@@ -3,20 +3,32 @@ import { SHAPES, SOFT, type GlowArt, type TextureKey } from '../art/effects'
 import { penOn } from '../art/px'
 import { PROPS, type Sheet } from '../art/sheets'
 import { depthAt, DEPTHS, pixelAt, type Layer, type Point } from '../iso'
-import type { ActorMeta, FrameRange } from '../types'
+import type { FrameRange } from '../types'
 import type { PropKind } from '../world/level'
 
 const pageKey = (name: string, page: number) => `${name}-${page}`
 
-export function loadSheet(scene: Scene, { name, meta, urls }: Sheet) {
-  urls.forEach((url, page) => {
-    if (scene.textures.exists(pageKey(name, page))) return
-    scene.load.spritesheet(pageKey(name, page), url, { frameWidth: meta.fw, frameHeight: meta.fh })
-  })
+export const pagesOf = ({ name, meta, urls }: Sheet) =>
+  urls.map((url, page) => ({
+    key: pageKey(name, page),
+    url,
+    frame: { frameWidth: meta.fw, frameHeight: meta.fh },
+  }))
+export type Page = ReturnType<typeof pagesOf>[number]
+
+export const hasPage = ({ textures }: Scene, { key }: Page) => textures.exists(key)
+
+export const hasSheet = (scene: Scene, sheet: Sheet) =>
+  pagesOf(sheet).every((page) => hasPage(scene, page))
+
+export function loadPage(scene: Scene, page: Page) {
+  if (!hasPage(scene, page)) scene.load.spritesheet(page.key, page.url, page.frame)
 }
 
-export const hasSheet = ({ textures }: Scene, { name, meta }: Sheet) =>
-  textures.exists(pageKey(name, meta.pages - 1))
+// Frees its memory; nothing may show it any more
+export function dropSheet(scene: Scene, sheet: Sheet) {
+  for (const page of pagesOf(sheet)) if (hasPage(scene, page)) scene.textures.remove(page.key)
+}
 
 // Where frame i of a sheet is: its page's texture and its number there
 export const frameAt = ({ name, meta }: Sheet, i: number): [key: string, frame: number] => [
@@ -31,17 +43,6 @@ export function rangeOf(ranges: Record<string, FrameRange> | undefined, kind: st
 }
 
 export const propFrame = (kind: PropKind) => rangeOf(PROPS.meta.index, kind)[0]
-
-// Pictures a second of a body that only breathes
-export const IDLE_FPS = 3
-
-// The frame of an animation so many steps in, facing that way; past its end the last one
-export const frameIn = (
-  { dirs }: ActorMeta,
-  [first, count]: FrameRange,
-  direction: number,
-  step: number
-) => first + (direction % dirs) * count + Math.min(count - 1, Math.floor(step))
 
 export const originOf = ({ meta }: Sheet): [x: number, y: number] => [
   meta.ax / meta.fw,

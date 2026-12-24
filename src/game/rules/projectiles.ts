@@ -4,7 +4,7 @@ import type { SoundId } from '../sfx'
 import type { Harm } from './combat'
 import type { Monster } from './monster'
 
-export type ProjectileKind = 'bolt' | 'dart' | 'fireball' | 'arrow' | 'web'
+export type ProjectileKind = 'bolt' | 'reply' | 'dart' | 'fireball' | 'arrow' | 'web'
 
 interface Flight {
   // Cells a second
@@ -22,6 +22,8 @@ interface Flight {
   harm: Harm
   // What it always does, unlike its shooter's blow
   damage?: number
+  // What some send back in its place
+  answer?: ProjectileKind
   // Seconds it slows the hero
   slows?: number
   // Cells around its end that burn
@@ -42,7 +44,10 @@ export const FLIGHTS: Record<ProjectileKind, Flight> = {
     sound: 'fire',
     wallSound: 'tink',
     burst: 'ember',
+    answer: 'reply',
   },
+  // A bolt on its way back to him
+  reply: { speed: 10, height: 24, life: 1.2, isHostile: true, harm: 'fire' },
   dart: {
     speed: 7,
     height: 22,

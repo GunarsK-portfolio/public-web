@@ -45,6 +45,13 @@ describe('hurtHero', () => {
     expect([...taken(1)]).toEqual([1])
   })
 
+  it('never misses with what is sure, though Action Surge still takes its third off', () => {
+    start('fighter')
+    Object.assign(run.until, { shield: 6, surge: 6 })
+    run.health = 1000
+    expect(new Set(Array.from({ length: 50 }, () => hurtHero(run, 3, true)))).toEqual(new Set([2]))
+  })
+
   it('leaves no less than nothing', () => {
     for (let blow = 0; blow < 20; blow++) hurtHero(run, 9)
     expect(run.health).toBe(0)

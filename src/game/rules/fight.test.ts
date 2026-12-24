@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { found } from '../../__tests__/found'
 import {
   burstsOf,
@@ -6,19 +6,27 @@ import {
   HALL,
   HERO,
   lostBy,
+  numbersOf,
   playFor,
   put,
   show,
   startFight,
 } from '../../__tests__/fight'
-import { distance, type Point } from '../iso'
+import { along, distance, towards, type Point } from '../iso'
 import { fill, limitsOf, REFILL, type Run } from '../run'
-import { cellIndexAt, type ContentId, type Level, type LevelObject } from '../world/level'
+import type { HeroClass } from '../types'
+import {
+  cellIndexAt,
+  type ContentId,
+  type Level,
+  type LevelObject,
+  type MonsterKind,
+} from '../world/level'
 import { ABILITIES, abilitiesOf, DARTS, SURGE, type AbilityId } from './abilities'
 import { MIMIC_WAKES, RULE_STEP as STEP, type Fight } from './fight'
 import { EARLY, HERO_RADIUS, type Hero } from './hero'
 import { LENIENT, type Monster } from './monster'
-import { FLIGHTS, type ProjectileKind } from './projectiles'
+import { FLIGHTS, type Projectile, type ProjectileKind } from './projectiles'
 
 // The hall with one mark in a row's column
 const withMark = (mark: string, column: number, isMarked: (y: number) => boolean = () => true) =>
@@ -49,17 +57,21 @@ const play = (seconds: number, step = STEP) =>
 
 const dummy = (monster = fight.monsters[0]) => dummyOf(monster)
 
-// What an ability takes over many uses, one by one
-function damageOf(id: AbilityId, uses = 60) {
-  const monster = dummy()
-  return Array.from({ length: uses }, () => {
+// What each of these takes from it, used one after another
+const lossesOf = (monster: Monster, uses: readonly AbilityId[]) =>
+  uses.map((id) => {
     const { health } = monster
+    run.rests.clear()
     fill(run)
     fight.use(id, monster)
     play(2)
     return health - monster.health
   })
-}
+const damageOf = (id: AbilityId, uses = 60) =>
+  lossesOf(
+    dummy(),
+    Array.from({ length: uses }, () => id)
+  )
 
 describe('abilities', () => {
   it.each(ids)('%s costs what it says and rests as long', (id) => {
@@ -290,13 +302,9 @@ describe('abilities', () => {
       fight.use(id, monster)
       play(0.65)
     }
-    const amounts = (kind: string) =>
-      show.number.mock.calls.flatMap(([other, amount]) =>
-        other === kind ? [amount as number] : []
-      )
-    const criticals = amounts('critical')
+    const criticals = numbersOf('critical')
     expect(Math.abs(criticals.length / 1000 - odds)).toBeLessThan(0.02)
-    expect(Math.max(...amounts('dealt'))).toBe(most)
+    expect(Math.max(...numbersOf('dealt'))).toBe(most)
     expect(Math.max(...criticals)).toBeGreaterThan(most)
     expect(Math.max(...criticals)).toBeLessThanOrEqual(mostCritical)
   })
@@ -379,19 +387,22 @@ describe('abilities', () => {
     }
   })
 
-  it('Shoulder Charge pushes a heavy body one cell', () => {
-    start('fighter', [put('cube', 11, 6)])
+  it.each([
+    ['cube', 1],
+    ['skel', 3],
+    ['creep', 3],
+  ] as const)('Shoulder Charge pushes a %s as far as it goes: %i', (kind, cells) => {
+    start('fighter', [put(kind, 11, 6)])
     fight.use('shove', dummy())
     play(0.5)
-    expect(fight.monsters[0]?.x).toBeCloseTo(12.5)
+    expect(fight.monsters[0]?.x).toBeCloseTo(11.5 + cells)
   })
 
-  it('Shoulder Charge pushes three cells and dazes, and stops at a wall', () => {
+  it('Shoulder Charge dazes, and stops at a wall', () => {
     start('fighter', [put('skel', 11, 6)])
     const monster = dummy()
     fight.use('shove', monster)
     play(0.5)
-    expect(monster.x).toBeCloseTo(14.5)
     expect(monster.state).toBe('stunned')
     expect(lostBy(monster)).toBeGreaterThanOrEqual(4)
     // Not for as long as a dummy is
@@ -611,6 +622,23 @@ describe('monsters', () => {
     expect(show.number).toHaveBeenCalledWith('taken', expect.any(Number), hero, expect.any(Number))
   })
 
+  it('join asleep once their pictures are there, and never where he stands', () => {
+    const missing = new Set<MonsterKind>(['creep'])
+    start('wizard', [put('skel', 1, 1), put('creep', 10, 6)], { missing })
+    inSight.fill(0)
+    play(1)
+    expect(fight.monsters.map(({ kind }) => kind)).toEqual(['skel'])
+    missing.clear()
+    play(1)
+    expect(fight.monsters).toHaveLength(1)
+    hero.moveTo({ x: 14.5, y: 6.5 })
+    play(STEP)
+    expect(fight.monsters.map(({ kind, state }) => [kind, state])).toEqual([
+      ['skel', 'asleep'],
+      ['creep', 'asleep'],
+    ])
+  })
+
   it("wake no lair's keeper beside them", () => {
     start('wizard', [{ ...put('monolith', 14, 6), isFinal: true }, put('skel', 16, 6)])
     inSight.fill(0)
@@ -734,16 +762,282 @@ describe('monsters', () => {
     expect(zombie.time).toBeCloseTo(1)
   })
 
+  // The least and the most of many blows
+  const spanOf = (monster: Monster) => {
+    const blows = Array.from({ length: 300 }, () => monster.rollDamage(run.random))
+    return [Math.min(...blows), Math.max(...blows)]
+  }
+
   it('champions are tougher and hit harder', () => {
     start('fighter', [
       { ...put('skel', 16, 6), champion: 'spaghetti' },
       { ...put('skel', 16, 8), champion: 'nda' },
     ])
-    const [spaghetti, nda] = fight.monsters
+    const [spaghetti, nda] = fight.monsters as [Monster, Monster]
     expect(spaghetti).toMatchObject({ name: 'Spaghetti Code', maxHealth: 44, scale: 1.3 })
     expect(nda).toMatchObject({ name: 'The NDA Shade', maxHealth: 37, speed: 2.5 })
-    const blows = Array.from({ length: 200 }, () => spaghetti?.rollDamage(run.random) ?? 0)
-    expect([Math.min(...blows), Math.max(...blows)]).toEqual([4, 8])
+    expect(spanOf(spaghetti)).toEqual([4, 8])
+  })
+
+  it('The Code Reviewer turns every third bolt or blow back, one count for both', () => {
+    start('wizard', [put('reviewer', 11, 6)], { level: 1 })
+    const uses = ['firebolt', 'strike', 'firebolt', 'strike', 'strike', 'strike'] as const
+    const isHurt = lossesOf(dummy(), uses).map((lost) => lost > 0)
+    expect(isHurt).toEqual([true, true, false, true, true, false])
+    expect(burstsOf('ward')).toHaveLength(2)
+    // A number for each that landed, and none for the others
+    expect([...numbersOf('dealt'), ...numbersOf('critical')]).toHaveLength(4)
+  })
+
+  it('The Code Reviewer takes every dart and fireball', () => {
+    start('wizard', [put('reviewer', 14, 6)])
+    const reviewer = dummy()
+    for (const id of ['missile', 'fireball'] as const)
+      expect(lossesOf(reviewer, [id, id, id, id]).every(Boolean)).toBe(true)
+    expect(burstsOf('ward')).toHaveLength(0)
+  })
+
+  // Ready to turn back what comes next
+  const prime = (reviewer: Monster) => {
+    for (let met = 0; met < 2; met++) reviewer.turnsBack()
+  }
+  const turning = (cls: HeroClass, x: number) => {
+    start(cls, [put('reviewer', x, 6)], { level: 4 })
+    prime(one())
+    return one()
+  }
+
+  it('what he turns back is a bolt of six tenths, which passes the other monsters', () => {
+    start('wizard', [put('reviewer', 16, 6), put('skel', 1, 1)], { level: 1 })
+    const [reviewer, skeleton] = fight.monsters.map(dummy) as [Monster, Monster]
+    prime(reviewer)
+    fight.use('firebolt', reviewer)
+    let sent: Projectile | undefined
+    for (let t = 0; t < 1.5 && sent?.kind !== 'reply'; t += STEP) {
+      const [bolt] = fight.projectiles
+      play(STEP)
+      if (fight.projectiles[0]?.kind === 'reply')
+        expect(fight.projectiles[0].damage).toBe(Math.ceil((bolt?.damage ?? 0) * 0.6))
+      sent = fight.projectiles[0]
+    }
+    expect(sent?.kind).toBe('reply')
+    Object.assign(skeleton, { x: 13.5, y: 6.5 })
+    show.play.mockClear()
+    run.random = { ...run.random, chance: () => true }
+    play(1)
+    expect(lostBy(skeleton)).toBe(0)
+    expect(show.play).toHaveBeenCalledWith('hurt')
+  })
+
+  it('what he turns back hits the hero as any blow does, behind Shield half as often', () => {
+    const shareTaken = (cls: HeroClass, id: AbilityId, x: number, shield: number) => {
+      const reviewer = turning(cls, x)
+      dummyOf(reviewer)
+      show.number.mockClear()
+      for (let round = 0; round < 300; round++) {
+        run.until.shield = shield
+        lossesOf(reviewer, [id])
+        prime(reviewer)
+      }
+      return numbersOf('taken').length / 300
+    }
+    expect(Math.abs(shareTaken('wizard', 'firebolt', 13, 0) - 0.75)).toBeLessThan(0.1)
+    expect(Math.abs(shareTaken('wizard', 'firebolt', 13, Infinity) - 0.375)).toBeLessThan(0.1)
+    expect(Math.abs(shareTaken('fighter', 'strike', 11, 0) - 0.575)).toBeLessThan(0.1)
+  })
+
+  it('a blow he turns back wakes him', () => {
+    const reviewer = turning('fighter', 11)
+    inSight.fill(0)
+    fight.use('strike', reviewer)
+    play(0.1)
+    expect(reviewer.isAwake).toBe(false)
+    play(0.3)
+    expect(reviewer).toMatchObject({ isAwake: true, health: reviewer.maxHealth })
+  })
+
+  it('a sweep he turns back ends with the hero it fells', () => {
+    start('fighter', [put('reviewer', 11, 6), put('opinion', 11, 7)])
+    const [reviewer, knight] = fight.monsters.map(dummy) as [Monster, Monster]
+    prime(reviewer)
+    run.health = 1
+    run.random = { ...run.random, chance: () => true }
+    fight.use('cleave', reviewer)
+    play(0.5)
+    expect(fight.isHeroUp).toBe(false)
+    expect(lostBy(knight)).toBe(0)
+  })
+
+  it('a charge he turns back moves and dazes him all the same', () => {
+    const reviewer = turning('fighter', 11)
+    fight.use('shove', reviewer)
+    play(0.4)
+    expect(reviewer).toMatchObject({ state: 'stunned', health: reviewer.maxHealth })
+    expect(reviewer.x).toBeCloseTo(14.5)
+  })
+
+  it('the floor The Required Check sets alight hurts him who stands on it, through Shield too', () => {
+    for (const [off, times] of [
+      [0, 6],
+      [1, 6],
+      [1.1, 0],
+    ] as const) {
+      start('fighter', [put('check', 12, 6)])
+      const check = dummy()
+      run.until.shield = Infinity
+      hero.moveTo({ x: 11, y: 6.5 })
+      fight.burn(check)
+      expect(fight.fires).toMatchObject([{ x: 11, y: 6.5 }])
+      hero.moveTo({ x: 11 - off, y: 6.5 })
+      show.number.mockClear()
+      play(0.2)
+      expect(show.number).not.toHaveBeenCalled()
+      play(5)
+      const taken = numbersOf('taken')
+      // After a quarter of a second, then twice a second until it has burned 3.2
+      expect(taken).toHaveLength(times)
+      expect(taken.every((amount) => amount === 2 || amount === 3)).toBe(true)
+      expect(fight.fires).toEqual([])
+    }
+  })
+
+  it('the censer lands 1.8 cells away at most, on open floor only, and its fire goes when he rises', () => {
+    for (const [mark, count] of [
+      ['.', 1],
+      ['~', 0],
+      ['o', 0],
+      ['#', 0],
+    ] as const) {
+      start('fighter', [put('check', 15, 6)], { rows: withMark(mark, 13) })
+      fight.burn(dummy())
+      expect(fight.fires).toHaveLength(count)
+      if (count) expect(fight.fires[0]?.x).toBeCloseTo(13.7)
+      fight.revive()
+      expect(fight.fires).toEqual([])
+    }
+  })
+
+  it('The Required Check burns with its censer, never with its hammer', () => {
+    start('fighter', [put('check', 12, 6)])
+    const burnt = { attack: 0, attack2: 0 }
+    const blows = { attack: 0, attack2: 0 }
+    vi.spyOn(fight, 'burn').mockImplementation(({ swing }) => void burnt[swing]++)
+    vi.spyOn(fight, 'strikeHero').mockImplementation(({ swing }) => void blows[swing]++)
+    play(20)
+    expect(burnt.attack).toBe(0)
+    expect(burnt.attack2).toBe(blows.attack2)
+    expect(Math.min(blows.attack, blows.attack2)).toBeGreaterThan(2)
+  })
+
+  it('Merge Conflict lands two blows, the second only if he is still there', () => {
+    for (const isLeaving of [false, true]) {
+      start('fighter', [put('conflict', 11, 6)])
+      const strike = vi.spyOn(fight, 'strikeHero').mockImplementation(() => {})
+      while (one().state !== 'attacking') play(STEP)
+      play(0.5)
+      expect(strike).toHaveBeenCalledTimes(1)
+      if (isLeaving) hero.moveTo({ x: 3.5, y: 6.5 })
+      play(0.5)
+      expect(strike).toHaveBeenCalledTimes(isLeaving ? 1 : 2)
+    }
+  })
+
+  it('Scope Creep grows by a tenth every six seconds, up to half as large again, until it sleeps', () => {
+    start('fighter', [put('creep', 12, 6)])
+    const creep = dummy()
+    play(5.9)
+    expect(creep.scale).toBe(1)
+    expect(spanOf(creep)).toEqual([5, 8])
+    play(0.2)
+    expect(creep.scale).toBeCloseTo(1.1)
+    play(24)
+    expect(creep.scale).toBe(1.5)
+    expect(creep.breadth).toBeCloseTo(0.45 * 1.5)
+    expect(spanOf(creep)).toEqual([9, 14])
+    play(30)
+    expect(creep.scale).toBe(1.5)
+
+    creep.health = 40
+    creep.calm()
+    expect(creep).toMatchObject({ scale: 1, health: 40 })
+    expect(spanOf(creep)).toEqual([5, 8])
+  })
+
+  // The Deadline seven cells from him, on its way
+  const swooping = () => {
+    start('fighter', [put('angel', 17, 6)])
+    const strike = vi.spyOn(fight, 'strikeHero').mockImplementation(() => {})
+    const angel = one()
+    // It comes nearer on foot until then
+    angel.enter('chasing')
+    for (let t = 0; t < 3 && angel.state !== 'acting'; t += STEP) play(STEP)
+    return { angel, strike }
+  }
+
+  it('The Deadline swoops at him from afar and strikes as it gets there', () => {
+    const { angel, strike } = swooping()
+    expect(angel).toMatchObject({ state: 'acting', act: 'swoop' })
+    const from = angel.x
+    play(0.5)
+    expect(angel.state).toBe('attacking')
+    expect(from - angel.x).toBeGreaterThan(2)
+    expect(fight.canStrike(angel, angel.rules.reach + 0.25)).toBe(true)
+    play(0.5)
+    expect(strike).toHaveBeenCalledTimes(1)
+  })
+
+  it('a swoop ends where something is in the way, after three quarters of a second, or by a daze', () => {
+    const { angel } = swooping()
+    const from = { x: angel.x, y: angel.y }
+    hall.blocked[cellIndexAt(hall, along(angel, towards(angel, hero), 2))] = 1
+    hero.moveTo({ x: 10.5, y: 0.5 })
+    play(0.4)
+    expect(angel.state).toBe('attacking')
+    expect(distance(angel, from)).toBeLessThan(2)
+
+    const free = swooping().angel
+    hero.moveTo({ x: 10.5, y: 0.5 })
+    play(0.7)
+    expect(free.state).toBe('acting')
+    play(0.1)
+    expect(free.state).toBe('attacking')
+
+    const dazed = swooping().angel
+    dazed.daze(1)
+    play(0.3)
+    expect(dazed.state).toBe('stunned')
+  })
+
+  it('no swoop starts from three cells away, nor past something in its way', () => {
+    for (const [x, mark] of [
+      [13, '.'],
+      [17, 'o'],
+    ] as const) {
+      start('fighter', [put('angel', x, 6)], { rows: withMark(mark, 14, (y) => y > 3 && y < 9) })
+      vi.spyOn(fight, 'strikeHero').mockImplementation(() => {})
+      let isFlying = false
+      for (let t = 0; t < 2; t += STEP) {
+        // On foot it would be in reach before its first swoop
+        if (mark === '.') hero.moveTo({ x: one().x - 3, y: 6.5 })
+        play(STEP)
+        isFlying ||= one().state === 'acting'
+      }
+      expect(isFlying).toBe(false)
+    }
+  })
+
+  it('The Deadline waits for its first swoop again once it has slept', () => {
+    start('fighter', [put('angel', 12, 6)])
+    vi.spyOn(fight, 'strikeHero').mockImplementation(() => {})
+    const angel = one()
+    // Too near to fly, though it may
+    play(3)
+    angel.calm()
+    angel.x = 17.5
+    play(1.4)
+    expect(angel.state).toBe('chasing')
+    play(0.2)
+    expect(angel.state).toBe('acting')
   })
 
   it('a mimic wakes when the hero comes near, and opens its cell', () => {

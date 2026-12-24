@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { found } from '../../__tests__/found'
 import { startRun } from '../../__tests__/run'
 import { centreOf, type Point } from '../iso'
-import type { Run } from '../run'
+import { createRun, type Run } from '../run'
 import type { MapView, Vitals } from '../types'
 import { generate } from '../world/generate'
-import { indexAt, WATER } from '../world/level'
+import { indexAt, WATER, type Level } from '../world/level'
 import { Drop } from './loot'
 import { Monster } from './monster'
 import { Report, type Pointable } from './report'
@@ -42,6 +42,8 @@ let walls: Set<number>
 let report: Report
 let foes: Point[]
 
+const reportOn = (of: Level) =>
+  new Report(on, of, { explored, inSight, walls }, () => foes, run.level)
 const update = (hero: Point = HOME, target?: Pointable, dt = 1) =>
   report.update(dt, run, hero, target)
 const lastMap = () => on.map.mock.lastCall?.[0] as MapView
@@ -52,7 +54,7 @@ beforeEach(() => {
   inSight = new Uint8Array(CELLS)
   walls = new Set()
   foes = []
-  report = new Report(on, level, { explored, inSight, walls }, () => foes)
+  report = reportOn(level)
 })
 
 describe('Report', () => {
@@ -270,6 +272,14 @@ describe('Report', () => {
     ])
   })
 
+  it('shows no banner of a level or of the seal to one who starts in front of a boss', () => {
+    run = createRun({ cls: 'wizard', seed: 1, setting: 'crypt', boss: 'monolith' })
+    report = reportOn(generate(1, 'crypt', { projects: 3, boss: 'monolith' }))
+    update()
+    update(HOME, undefined, 5)
+    expect(on.banner).not.toHaveBeenCalled()
+  })
+
   it('says what a cup at the shrine filled, or that the pot is empty', () => {
     report.tellShrine(run, true)
     expect(on.toast).toHaveBeenLastCalledWith('success', 'Fresh coffee. Health and mana restored.')
@@ -299,7 +309,8 @@ describe('Report', () => {
     const water = swamp.floor.flatMap((kind, cell) => (kind === WATER ? [cell] : [])).slice(0, 2)
     for (const cell of water) explored[cell] = 1
     inSight[water[0] ?? 0] = 1
-    new Report(on, swamp, { explored, inSight, walls }, () => foes).update(1, run, HOME, undefined)
+    report = reportOn(swamp)
+    update()
     expect(water.map((cell) => lastMap().cells[cell])).toEqual(['water', 'water'])
   })
 

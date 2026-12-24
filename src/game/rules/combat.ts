@@ -11,9 +11,9 @@ export type Harm = 'fire' | 'force' | 'blow'
 export const hitChance = (run: Run) =>
   (0.75 - 0.025 * (CLASSES[run.cls].armour - 11)) * (lasts(run, 'shield') ? SHIELDED : 1)
 
-// Gives back what a blow took off the hero, nothing when it missed
-export function hurtHero(run: Run, damage: number): number {
-  if (!run.random.chance(hitChance(run))) return 0
+// Gives back what a blow took off the hero, nothing when it missed; what is sure never does
+export function hurtHero(run: Run, damage: number, isSure = false): number {
+  if (!isSure && !run.random.chance(hitChance(run))) return 0
   const taken = lasts(run, 'surge') ? Math.max(1, Math.round(damage * SURGE.damage)) : damage
   run.health = Math.max(0, run.health - taken)
   return taken

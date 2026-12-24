@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { CUBE_INSIDE, HERO_SHEETS, MONSTER_SHEETS, PROPS, TILES } from './sheets'
+import {
+  CUBE_INSIDE,
+  frameOf,
+  HERO_SHEETS,
+  impactsOf,
+  MONSTER_SHEETS,
+  PROPS,
+  TILES,
+} from './sheets'
+import { MONSTERS } from '../rules/monsters'
 import type { FrameRange } from '../types'
-import { WATER } from '../world/level'
+import { BOSS_KINDS, WATER } from '../world/level'
 import { SETTING_IDS, SETTINGS } from '../world/settings'
 
 const FILES = import.meta.glob<string>('./sheets/*.png', {
@@ -39,6 +48,49 @@ function pngSize(file: string) {
   const view = new DataView(png.buffer)
   return { width: view.getUint32(16), height: view.getUint32(20) }
 }
+
+describe('frameOf', () => {
+  // The frames of an animation facing south, by their place in it
+  const stepsOf = (kind: 'angel' | 'conflict' | 'rat', animation: string, times: number[]) => {
+    const [first = 0] = MONSTER_SHEETS[kind].meta.anims[animation] ?? []
+    return times.map((seconds) => frameOf(kind, animation, 0, seconds) - first)
+  }
+
+  it('spreads an attack over its time and holds its last picture, as a fall does', () => {
+    // Ten pictures in 0.85 s, twelve in one, and four of a fall at eight a second
+    expect(stepsOf('angel', 'attack2', [0, 0.43, 0.84, 5])).toEqual([0, 5, 9, 9])
+    expect(stepsOf('conflict', 'attack', [0, 0.5, 0.99, 5])).toEqual([0, 6, 11, 11])
+    expect(stepsOf('angel', 'die', [0, 0.13, 5])).toEqual([0, 1, 3])
+  })
+
+  it('goes round in a walk, a breath and a swoop', () => {
+    expect(stepsOf('conflict', 'walk', [0, 0.1, 0.7])).toEqual([0, 1, 0])
+    expect(stepsOf('angel', 'idle', [0, 0.4, 2.7])).toEqual([0, 1, 0])
+    expect(stepsOf('angel', 'swoop', [0, 0.13, 0.26])).toEqual([0, 1, 0])
+  })
+
+  it('has one without pictures of a hit stand still', () => {
+    expect(frameOf('cube', 'hit', 3, 1)).toBe(0)
+    expect(stepsOf('rat', 'walk', [0])).toEqual([0])
+    expect(frameOf('rat', 'hit', 2, 1)).toBe(frameOf('rat', 'walk', 2, 0))
+  })
+
+  it.each(BOSS_KINDS)('finds in the sheet of %s all that its rules ask for', (kind) => {
+    const { isTwoArmed, swoops } = MONSTERS[kind]
+    const { anims } = MONSTER_SHEETS[kind].meta
+    const asked = [
+      'idle',
+      'walk',
+      'attack',
+      'hit',
+      'die',
+      isTwoArmed && 'attack2',
+      swoops && 'swoop',
+    ]
+    expect(Object.keys(anims).sort()).toEqual(asked.filter(Boolean).sort())
+    expect(impactsOf(MONSTER_SHEETS[kind], 'attack')).toHaveLength(kind === 'conflict' ? 2 : 1)
+  })
+})
 
 describe('sheets', () => {
   it('registers every page in the folder', () => {

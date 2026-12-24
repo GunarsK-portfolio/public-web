@@ -16,7 +16,7 @@ task test:coverage
 
 ## Test Files
 
-54 test files, 670 tests. Every path is under `src/` except the last.
+55 test files, 776 tests. Every path is under `src/` except the last.
 
 | File                                        | Tests | Covers                                                         |
 | ------------------------------------------- | ----- | -------------------------------------------------------------- |
@@ -41,29 +41,30 @@ task test:coverage
 | `composables/useForm.test.ts`               | 5     | errors on submit, focus, sending, clearing                     |
 | `composables/useGameSave.test.ts`           | 11    | what is stored, other tabs, broken data, nothing stored        |
 | `composables/usePortfolioContent.test.ts`   | 3     | one fetch per part, refetch after a failure, 403               |
-| `composables/useTheme.test.ts`              | 15    | stored choice, system theme, toggle, `public/theme.js`         |
+| `composables/useTheme.test.ts`              | 16    | stored choice, system theme, toggle, `public/theme.js`         |
 | `composables/useToast.test.ts`              | 5     | repeated texts, timeout, one passing text, errors kept         |
+| `game/art/flames.test.ts`                   | 8     | how flames fly, slow down, stop at walls and go out            |
 | `game/art/orb.test.ts`                      | 4     | a globe's shape, level and colours                             |
-| `game/art/sheets.test.ts`                   | 21    | every sheet registered with its pages, each place's art there  |
+| `game/art/sheets.test.ts`                   | 37    | every sheet with its pages, each place's art, the frame shown  |
 | `game/iso.test.ts`                          | 8     | screen to cell and back, drawing order                         |
 | `game/rules/abilities.test.ts`              | 4     | one for each level, its animation in the sheet                 |
-| `game/rules/combat.test.ts`                 | 7     | hits, damage, healing, the zombie that gets up                 |
+| `game/rules/combat.test.ts`                 | 8     | hits, damage, healing, the zombie that gets up                 |
 | `game/rules/dice.test.ts`                   | 4     | range, average, the same for a seed                            |
 | `game/rules/eye.test.ts`                    | 12    | the camera trails, turns and settles                           |
-| `game/rules/fight.test.ts`                  | 94    | abilities, projectiles, monsters, death, experience, coffee    |
-| `game/rules/hero.test.ts`                   | 10    | walking by click and by key, walls                             |
-| `game/rules/lair.test.ts`                   | 12    | the seal, The Monolith, the hoard                              |
+| `game/rules/fight.test.ts`                  | 113   | abilities, projectiles, monsters, bosses, death, experience    |
+| `game/rules/hero.test.ts`                   | 11    | walking by click and by key, walls, where a boss fight begins  |
+| `game/rules/lair.test.ts`                   | 16    | the seal, the final boss and its art, the hoard                |
 | `game/rules/levels.test.ts`                 | 1     | experience and levels                                          |
 | `game/rules/light.test.ts`                  | 15    | which lights leave a room, falloff, tint                       |
 | `game/rules/loot.test.ts`                   | 8     | what drops, where it lands, picking it up                      |
 | `game/rules/orders.test.ts`                 | 37    | walking up, waiting orders, targets                            |
 | `game/rules/pace.test.ts`                   | 13    | pictures a second, moving and still                            |
-| `game/rules/report.test.ts`                 | 20    | what the HUD is told, and when                                 |
+| `game/rules/report.test.ts`                 | 21    | what the HUD is told, and when                                 |
 | `game/rules/steering.test.ts`               | 13    | monsters find the way and never walk on the spot               |
-| `game/run.test.ts`                          | 4     | a new run, rolling a place                                     |
+| `game/run.test.ts`                          | 16    | a new run, one in front of a boss, rolling a place             |
 | `game/sfx.test.ts`                          | 6     | sound unlocked by a press, off, asleep, missing                |
-| `game/world/generate.test.ts`               | 158   | six places, 150 seeds: all in reach, lights, monsters          |
-| `game/world/grid.test.ts`                   | 9     | paths, bodies, the seal, sight                                 |
+| `game/world/generate.test.ts`               | 199   | six places, 150 seeds: all in reach, lights, monsters, bosses  |
+| `game/world/grid.test.ts`                   | 12    | paths, bodies, the seal, sight, a spot before a monster        |
 | `mock/index.test.ts`                        | 7     | 404 and 400 like public-api, slugs, themes and miniatures      |
 | `router/recovery.test.ts`                   | 4     | one reload for a page that fails to load, then a toast         |
 | `utils/color.test.ts`                       | 3     | hue order, ties, invalid colours                               |
@@ -71,7 +72,7 @@ task test:coverage
 | `utils/missingChunk.test.ts`                | 3     | one reload per missing file, none without a connection         |
 | `utils/validation.test.ts`                  | 5     | required, email, minLength, maxLength, emoji length            |
 | `views/Contact.test.ts`                     | 2     | field errors, sending with the honeypot empty                  |
-| `views/Play.test.ts`                        | 31    | title card, start, menu, panels, death, new run, failures      |
+| `views/Play.test.ts`                        | 30    | title card, start, menu, panels, death, new run, boss fights   |
 | `views/Resume.test.ts`                      | 3     | shown once loaded, PDF button, links and fields, order         |
 | `scripts/sitemap.test.ts`                   | 2     | valid XML, fixed pages always, API pages with their dates      |
 

@@ -36,7 +36,7 @@ export const LOOT: Record<LootKind, LootRules> = {
   },
 }
 
-const MOST_POTIONS = 4
+export const MOST_POTIONS = 4
 // How often a monster leaves a potion, how often more to who has none, and a scroll
 const POTION_ODDS = 0.25
 const NEEDED_ODDS = 0.4

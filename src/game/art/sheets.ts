@@ -1,4 +1,13 @@
-import type { ActorMeta, HeroClass, HeroMeta, PropsMeta, SheetMeta, TilesMeta } from '../types'
+import type {
+  ActorMeta,
+  FrameRange,
+  HeroClass,
+  HeroMeta,
+  PropsMeta,
+  SheetMeta,
+  TilesMeta,
+} from '../types'
+import { MONSTERS } from '../rules/monsters'
 import type { MonsterKind } from '../world/level'
 
 export interface Sheet<Meta extends SheetMeta = SheetMeta> {
@@ -38,13 +47,21 @@ export const MONSTER_SHEETS: Record<MonsterKind, Sheet<ActorMeta>> = {
   spider: sheet('spider'),
   mimic: sheet('mimic'),
   cube: sheet('cube'),
+  reviewer: sheet('reviewer'),
+  opinion: sheet('opinion'),
+  check: sheet('check'),
+  conflict: sheet('conflict'),
+  creep: sheet('creep'),
   monolith: sheet('monolith'),
   micro: sheet('micro'),
+  angel: sheet('angel'),
 }
 
-// How far through an attack its first blow lands, from 0 to 1, where the sheet says
-export const impactOf = ({ meta }: Sheet<ActorMeta>, animation: string) =>
-  meta.impact?.[animation]?.[0]
+// How far through an attack each of its blows lands, from 0 to 1, where the sheet says
+export const impactsOf = ({ meta }: Sheet<ActorMeta>, animation: string) => meta.impact?.[animation]
+
+// Pictures a second of a body that only breathes
+export const IDLE_FPS = 3
 
 // Pictures a second of a body that falls
 export const FALL_FPS = 8
@@ -52,6 +69,46 @@ export const FALL_FPS = 8
 export const fallOf = (kind: MonsterKind) => {
   const { die } = MONSTER_SHEETS[kind].meta.anims
   return die ? die[1] / FALL_FPS : 0.7
+}
+
+// The frame of an animation so many steps in, facing that way; past its end the last one
+export const frameIn = (
+  { dirs }: ActorMeta,
+  [first, count]: FrameRange,
+  direction: number,
+  step: number
+) => first + (direction % dirs) * count + Math.min(count - 1, Math.floor(step))
+
+// How many pictures in it is after so many seconds
+function stepAfter(kind: MonsterKind, animation: string, count: number, seconds: number) {
+  const { attackTime, treads } = MONSTERS[kind]
+  const round = (fps: number) => (seconds * fps) % count
+  switch (animation) {
+    case 'attack':
+    case 'attack2':
+      return (seconds / attackTime) * count
+    case 'die':
+      return seconds * FALL_FPS
+    case 'walk':
+      return round(treads)
+    case 'swoop':
+      return round(8)
+    case 'idle':
+      return round(IDLE_FPS)
+    default:
+      return 0
+  }
+}
+
+// The frame of a monster's animation at that time, facing that way
+export function frameOf(kind: MonsterKind, animation: string, direction: number, seconds: number) {
+  const { meta } = MONSTER_SHEETS[kind]
+  const { anims } = meta
+  // One without such pictures goes on breathing, and without those too stands as it starts to walk
+  const name = anims[animation] ? animation : 'idle'
+  const range = anims[name]
+  if (range) return frameIn(meta, range, direction, stepAfter(kind, name, range[1], seconds))
+  return frameIn(meta, anims.walk ?? [0, 1], direction, 0)
 }
 
 // What floats inside the cube

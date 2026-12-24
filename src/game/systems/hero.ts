@@ -1,19 +1,10 @@
 import { BlendModes, type GameObjects, type Scene } from 'phaser'
 import { TINTS } from '../art/palette'
-import { FALL_FPS, HERO_SHEETS } from '../art/sheets'
+import { FALL_FPS, frameIn, HERO_SHEETS, IDLE_FPS } from '../art/sheets'
 import type { Hero } from '../rules/hero'
 import type { TintFor } from '../rules/light'
 import { aidOf, type Aid, type Run } from '../run'
-import {
-  addFrame,
-  addShape,
-  frameAt,
-  frameIn,
-  IDLE_FPS,
-  originOf,
-  rangeOf,
-  standAt,
-} from './textures'
+import { addFrame, addShape, frameAt, originOf, rangeOf, standAt } from './textures'
 
 // The sprite never goes darker than this
 const MIN_BRIGHTNESS = 0.7

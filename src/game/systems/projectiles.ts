@@ -15,12 +15,14 @@ interface Flying {
   light?: Pick<Lamp, 'radius' | 'power'>
 }
 
+const BOLT: Flying = {
+  reel: ['bolt-0', 'bolt-1'],
+  trail: 'fireTrail',
+  light: { radius: 3.2, power: 0.75 },
+}
 const FLYING: Record<ProjectileKind, Flying> = {
-  bolt: {
-    reel: ['bolt-0', 'bolt-1'],
-    trail: 'fireTrail',
-    light: { radius: 3.2, power: 0.75 },
-  },
+  bolt: BOLT,
+  reply: BOLT,
   dart: { reel: ['dart'], trail: 'dartTrail', light: { radius: 3.2, power: 0.4 } },
   fireball: {
     reel: ['fireball-0', 'fireball-1'],

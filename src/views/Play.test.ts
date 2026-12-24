@@ -67,6 +67,14 @@ const loaded = async (): Promise<GameEvents> => {
   return found(options(), 'game').on
 }
 
+const appears = (wrapper: Wrapper, selector: string) =>
+  vi.waitFor(() => expect(wrapper.find(selector).exists()).toBe(true))
+const goToNewRun = async (wrapper: Wrapper) => {
+  await press(wrapper, 'Menu')
+  await press(wrapper, 'New run')
+  await appears(wrapper, '.title-card')
+}
+
 const enterButton = (wrapper: Wrapper) => wrapper.get('button')
 const plainLink = (wrapper: Wrapper) => wrapper.get('a[href="/resume"]')
 
@@ -193,7 +201,7 @@ describe('Play', () => {
     on.ready()
     await flushPromises()
     await enterButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.find('.game-hud').exists()).toBe(true))
+    await appears(wrapper, '.game-hud')
     return on
   }
   const play = async () => {
@@ -266,7 +274,7 @@ describe('Play', () => {
   it('opens what the hero reads, with the game paused until it closes', async () => {
     const { wrapper, on } = await play()
     on.panel('miniatures')
-    await vi.waitFor(() => expect(wrapper.find('dialog[open]').exists()).toBe(true))
+    await appears(wrapper, 'dialog[open]')
     expect(wrapper.get('dialog[open] h2').text()).toBe('Miniatures')
     expect(handle.pause).toHaveBeenCalledTimes(1)
 
@@ -300,12 +308,10 @@ describe('Play', () => {
     on.target({ title: 'Lectern' })
     on.banner({ title: 'The library' })
     on.toast('info', 'Casts Fireball once.')
-    await press(wrapper, 'Menu')
-    await press(wrapper, 'New run')
+    await goToNewRun(wrapper)
     expect(handle.newRun).toHaveBeenCalledWith(expect.any(Number), expect.any(String))
     expect(handle.resume).toHaveBeenCalledTimes(1)
     expect(document.activeElement).toBe(main)
-    await vi.waitFor(() => expect(wrapper.find('.title-card').exists()).toBe(true))
     expect(wrapper.get('.play__bar').text()).toBe('Plain version')
     expect(wrapper.get('.title-card button').attributes('aria-busy')).toBe('true')
 
@@ -314,7 +320,7 @@ describe('Play', () => {
     await wrapper.get('.title-card button').trigger('click')
     expect(handle.start).toHaveBeenCalledTimes(2)
     expect(createGame).toHaveBeenCalledTimes(1)
-    await vi.waitFor(() => expect(wrapper.find('.game-hud').exists()).toBe(true))
+    await appears(wrapper, '.game-hud')
     expect(wrapper.get('.target-readout').text()).toBe('')
     expect(wrapper.get('.title-banner').text()).toBe('')
     expect(useToast().toasts.value).toEqual([])
@@ -330,13 +336,11 @@ describe('Play', () => {
       await playing(wrapper)
       const [seed, setting] = levelNow()
       expect(setting).toBe(picked)
-      await press(wrapper, 'Menu')
-      await press(wrapper, 'New run')
+      await goToNewRun(wrapper)
       const [newSeed, newSetting] = levelNow()
       expect(newSeed).not.toBe(seed)
       expect(newSetting === picked).toBe(isKept)
       expect(save.value.setting).toBe(newSetting)
-      await vi.waitFor(() => expect(wrapper.find('.title-card').exists()).toBe(true))
     }
   })
 
@@ -346,7 +350,7 @@ describe('Play', () => {
       throw new Error('Cannot create WebGL context')
     })
     const wrapper = await render()
-    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    await appears(wrapper, '[role="alert"]')
     expect(wrapper.find('.title-card button').exists()).toBe(false)
     expect(plainLink(wrapper).classes()).toContain('app-button--main')
   })
@@ -381,23 +385,54 @@ describe('Play', () => {
     expect(createGame).not.toHaveBeenCalled()
   })
 
-  it.each([7, 0])('takes seed %i and the class of a test run from the address', async (seed) => {
-    const wrapper = await render(`/?seed=${seed}&class=fighter`)
+  it.each([7, 0])(
+    'takes seed %i, the class and the place of a test run from the address',
+    async (seed) => {
+      const wrapper = await render(`/?seed=${seed}&class=fighter&setting=forest`)
+      const on = await loaded()
+      expect(options()).toMatchObject({ seed, cls: 'fighter', setting: 'forest', test: true })
+      on.stats({ loadMs: 900, fps: 60 })
+      await flushPromises()
+      expect(wrapper.text()).toContain('900 ms, 60 fps')
+    }
+  )
+
+  it('starts in front of the boss of the address by itself, and saves neither its place nor the choice of the game', async () => {
+    updateSave({ setting: 'mines', plain: true })
+    const wrapper = await render('/?fight=check')
+    expect(wrapper.find('.title-card').exists()).toBe(false)
+    expect(wrapper.get('[role="status"]').text()).toBe('Loading the fight')
     const on = await loaded()
-    expect(options()).toMatchObject({ seed, cls: 'fighter', test: true })
-    on.stats({ loadMs: 900, fps: 60 })
+    expect(options()).toMatchObject({ boss: 'check', setting: 'castle', test: false })
+    expect(handle.start).not.toHaveBeenCalled()
+    on.ready()
+    await appears(wrapper, '.game-hud')
+    expect(handle.start).toHaveBeenCalledTimes(1)
+    expect(save.value).toMatchObject({ setting: 'mines', plain: true })
+
+    // A new run is a common one, also after a reload
+    await goToNewRun(wrapper)
+    expect(wrapper.vm.$route.fullPath).toBe('/')
+    on.ready()
     await flushPromises()
-    expect(wrapper.text()).toContain('900 ms, 60 fps')
+    expect(handle.start).toHaveBeenCalledTimes(1)
+    expect(save.value.setting).toBe(levelNow()[1])
   })
 
-  it.each([
-    ['/?seed=1&setting=forest', 'forest'],
-    ['/?seed=1&setting=moon', 'crypt'],
-    ['/?seed=1', 'crypt'],
-  ])('at %s plays in the %s', async (path, setting) => {
-    await render(path)
+  it('shows the title card for a boss nobody knows, and when the fight cannot start', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const unknown = await render('/?fight=nobody')
+    expect(unknown.find('.title-card').exists()).toBe(true)
     await loaded()
-    expect(options()).toMatchObject({ setting })
+    expect(options()?.boss).toBeUndefined()
+    unknown.unmount()
+    createGame.mockClear()
+
+    const wrapper = await render('/?fight=creep')
+    const on = await loaded()
+    on.error(new Error('The art did not load: creep-0'))
+    await appears(wrapper, '[role="alert"]')
+    expect(plainLink(wrapper).classes()).toContain('app-button--main')
   })
 
   it('starts the game with the saved sound and the wish for less motion, and as a test only with a seed', async () => {
@@ -430,7 +465,7 @@ describe('Play', () => {
 
       vi.resetModules()
       const wrapper = await render()
-      await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+      await appears(wrapper, '[role="alert"]')
     })
 
     it('leaves alone a visitor who has left', async () => {

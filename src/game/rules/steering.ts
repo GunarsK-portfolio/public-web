@@ -35,7 +35,7 @@ const STILL_AFTER = 0.15
 // The share of the way it faces that is left after a 60th of a second
 const KEPT = 0.82
 
-const isWide = (radius: number) => radius > WIDE
+export const isWide = (radius: number) => radius > WIDE
 
 // The way to the hero from the cells around him, for a common body and for a wide one
 export class Ways {
@@ -150,6 +150,13 @@ export class Body {
     this.heading = { x: 0, y: 0 }
   }
 
+  // Goes there if it fits; tells whether it did
+  stepTo(to: Point, walk: Walk, radius = this.radius) {
+    const fits = canStand(walk, to, radius)
+    if (fits) Object.assign(this, to)
+    return fits
+  }
+
   // Straight at the hero when near and all of it fits along the way, else by the field
   wayTo(hero: Point, isSeen: boolean, walk: Walk, ways: Ways): Point | undefined {
     const isStraight =
@@ -192,12 +199,8 @@ export class Body {
 
   private steer({ x, y }: Point, walk: Walk) {
     const radius = this.squeeze ? Math.min(this.radius, SQUEEZED) : this.radius
-    const goes = (dx: number, dy: number) => {
-      const to = { x: this.x + dx, y: this.y + dy }
-      const fits = canStand(walk, to, radius)
-      if (fits) Object.assign(this, to)
-      return fits
-    }
+    const goes = (dx: number, dy: number) =>
+      this.stepTo({ x: this.x + dx, y: this.y + dy }, walk, radius)
     for (const turn of TURNS) {
       const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
       if (goes(x * cos - y * sin, x * sin + y * cos)) return

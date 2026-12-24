@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 import { found } from './found'
 import { crypt } from './map'
 import { startRun } from './run'
-import { Fight, RULE_STEP, type Show } from '../game/rules/fight'
+import { Fight, RULE_STEP, type NumberKind, type Show } from '../game/rules/fight'
 import { Hero } from '../game/rules/hero'
 import { spanOf } from '../game/rules/levels'
 import type { Monster } from '../game/rules/monster'
@@ -32,6 +32,8 @@ export const show = {
 } satisfies Show
 
 export const burstsOf = (kind: string) => show.burst.mock.calls.filter(([other]) => other === kind)
+export const numbersOf = (kind: NumberKind) =>
+  show.number.mock.calls.flatMap(([other, amount]) => (other === kind ? [amount as number] : []))
 
 export const put = (kind: MonsterKind, x: number, y: number): Spawn => ({ kind, x, y })
 
@@ -39,7 +41,14 @@ export const put = (kind: MonsterKind, x: number, y: number): Spawn => ({ kind, 
 export function startFight(
   cls: HeroClass,
   monsters: Spawn[] = [],
-  { rows = HALL, objects = [] as LevelObject[], level = 5, rooms = 1 } = {}
+  {
+    rows = HALL,
+    objects = [] as LevelObject[],
+    level = 5,
+    rooms = 1,
+    // The kinds whose pictures are still on their way
+    missing = new Set<MonsterKind>(),
+  } = {}
 ) {
   const { level: hall, walk } = crypt(rows, monsters)
   for (const object of objects) {
@@ -57,7 +66,8 @@ export function startFight(
   fill(run)
   const hero = new Hero(HERO, walk)
   const inSight = new Uint8Array(hall.width * hall.height).fill(1)
-  const fight = new Fight(hall, hero, walk, inSight, show, () => run)
+  const hasArt = (kind: MonsterKind) => !missing.has(kind)
+  const fight = new Fight(hall, hero, walk, inSight, show, () => run, hasArt)
   return { hall, run, hero, inSight, fight }
 }
 

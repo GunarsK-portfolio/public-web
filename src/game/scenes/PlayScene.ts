@@ -3,15 +3,17 @@ import { VOID } from '../art/palette'
 import { CUBE_INSIDE, HERO_SHEETS, MONSTER_SHEETS, PROPS, TILES } from '../art/sheets'
 import { Eye } from '../rules/eye'
 import { Fight, RULE_STEP } from '../rules/fight'
-import { Hero } from '../rules/hero'
+import { Hero, homeOf } from '../rules/hero'
 import { createTintFor } from '../rules/light'
+import { drawnFor, metWith } from '../rules/monsters'
 import { Orders } from '../rules/orders'
 import { MAX_STEP } from '../rules/pace'
 import { Report } from '../rules/report'
-import { centreOf, toScreen, type Point } from '../iso'
+import { nearest, toScreen, type Point } from '../iso'
 import { createRun, type Run } from '../run'
 import type { Sfx } from '../sfx'
 import { Effects } from '../systems/effects'
+import { FlamesView } from '../systems/flames'
 import { HeroView } from '../systems/hero'
 import { Hover } from '../systems/hover'
 import { Input } from '../systems/input'
@@ -21,18 +23,29 @@ import { LootView } from '../systems/loot'
 import { MonstersView } from '../systems/monsters'
 import { Particles } from '../systems/particles'
 import { ProjectilesView } from '../systems/projectiles'
-import { hasSheet, loadSheet, paintEffects } from '../systems/textures'
+import {
+  dropSheet,
+  hasPage,
+  hasSheet,
+  loadPage,
+  pagesOf,
+  paintEffects,
+  type Page,
+} from '../systems/textures'
 import type { GameOptions, HeroClass } from '../types'
 import { generate } from '../world/generate'
-import { walkOn } from '../world/grid'
-import type { Level, LevelObject } from '../world/level'
+import { canStand, walkOn } from '../world/grid'
+import { BOSS_KINDS, type Level, type LevelObject, type MonsterKind } from '../world/level'
 import { SETTINGS, type SettingId } from '../world/settings'
 
 // Pixels from the hero's feet up to where the camera looks
 const EYE_HEIGHT = 18
-// These sheets come once he has started, and the seconds until one that failed is asked for again
-const LATE = [MONSTER_SHEETS.monolith, MONSTER_SHEETS.micro]
-const LATE_EVERY = 5
+const sheetsOf = (kinds: readonly MonsterKind[]) =>
+  drawnFor(kinds).map((kind) => MONSTER_SHEETS[kind])
+// These come once he has started, a page at a time
+const BOSS_SHEETS = sheetsOf(BOSS_KINDS)
+// Seconds until a page that failed is asked for again
+const RETRY = 5
 
 // Wires the systems together; the rules are theirs
 export class PlayScene extends Scene {
@@ -52,7 +65,10 @@ export class PlayScene extends Scene {
   private monstersView!: MonstersView
   private lootView!: LootView
   private projectilesView!: ProjectilesView
-  private lateIn = 0
+  private flamesView!: FlamesView
+  // The bosses' of this level, the final one's last, and when each asked for may be asked for again
+  private latePages: Page[] = []
+  private readonly dueAt = new Map<string, number>()
   // Another level is asked for and not there yet
   private isStale = false
 
@@ -70,19 +86,27 @@ export class PlayScene extends Scene {
     this.load.once(Loader.Events.FILE_LOAD_ERROR, ({ key }: Loader.File) =>
       on.error(new Error(`The art did not load: ${key}`))
     )
-    const monsters = Object.values(MONSTER_SHEETS).filter((sheet) => !LATE.includes(sheet))
-    for (const sheet of [...Object.values(HERO_SHEETS), ...monsters, CUBE_INSIDE, PROPS, TILES])
-      loadSheet(this, sheet)
+    const { boss } = this.run
+    // The one he starts in front of, and all that stand with it, are there from the start
+    const met = sheetsOf(boss ? metWith(boss) : [])
+    const common = Object.values(MONSTER_SHEETS).filter((sheet) => !BOSS_SHEETS.includes(sheet))
+    const sheets = [...Object.values(HERO_SHEETS), ...common, ...met, CUBE_INSIDE, PROPS, TILES]
+    for (const page of sheets.flatMap(pagesOf)) loadPage(this, page)
   }
 
   create() {
     const { projects, reducedMotion, on } = this.options
-    const { seed, setting } = this.run
+    const { seed, setting, boss, level: startLevel } = this.run
     this.isStale = false
     // What fails from here on ends no game
     this.load.removeAllListeners()
     paintEffects(this)
-    this.level = generate(seed, setting, { projects })
+    this.level = generate(seed, setting, { projects, boss })
+    const needed = sheetsOf(this.level.monsters.map(({ kind }) => kind))
+    // Nothing shows the last level's any more
+    for (const sheet of BOSS_SHEETS) if (!needed.includes(sheet)) dropSheet(this, sheet)
+    this.latePages = needed.filter((sheet) => BOSS_SHEETS.includes(sheet)).flatMap(pagesOf)
+    this.dueAt.clear()
     this.effects = new Effects(this, reducedMotion)
     this.view = new LevelView(this, this.level, this.effects)
     const tintFor = createTintFor(SETTINGS[setting].tint)
@@ -93,13 +117,15 @@ export class PlayScene extends Scene {
     this.projectilesView = new ProjectilesView(this, this.particles)
     const { explored, inSight } = this.light
     this.fight = this.buildFight()
+    const isOpen = (at: Point) => canStand(this.fight.walk, at, 0)
+    this.flamesView = new FlamesView(this, isOpen, reducedMotion)
     this.heroView = new HeroView(this, this.fight.hero, this.runOf, tintFor, reducedMotion)
     this.heroSystem = new Orders(this.fight, (object) => this.use(object))
     const hover = new Hover(this.view, explored, this.fight)
     this.controls = new Input(this, this.heroSystem, hover)
     this.eye = new Eye()
     const sight = { explored, inSight, walls: this.view.walls }
-    this.report = new Report(on, this.level, sight, () => this.fight.seen)
+    this.report = new Report(on, this.level, sight, () => this.fight.seen, startLevel)
 
     this.cameras.main.setBackgroundColor(VOID)
     this.scale.on(Scale.Events.RESIZE, this.light.lookAgain)
@@ -120,6 +146,7 @@ export class PlayScene extends Scene {
       !this.eye.isSettled ||
       this.fight.isLively ||
       this.particles.isLively ||
+      this.flamesView.isLively ||
       this.effects.isLively
     )
   }
@@ -135,7 +162,7 @@ export class PlayScene extends Scene {
     const seconds = time / 1000
     const { effects, fight, heroSystem, light, particles, projectilesView } = this
     const { hero } = heroSystem
-    if (this.controls.isOn) this.loadLate(dt)
+    if (this.controls.isOn) this.loadLate(seconds)
     const steer = this.controls.update(dt)
     const steps = Math.ceil(dt / RULE_STEP)
     for (let step = 0; step < steps; step++) this.goOn(dt / steps, steer)
@@ -143,6 +170,7 @@ export class PlayScene extends Scene {
     effects.update(seconds, dt)
     projectilesView.update(dt, fight.projectiles, fight.isSeen)
     particles.update(dt)
+    this.flamesView.update(dt, fight.fires, fight.isSeen)
     const lamps = [...effects.lamps, ...projectilesView.lampsOf(fight.projectiles)]
     light.update(hero, effects.flickerAt(seconds), lamps)
     this.view.update(hero)
@@ -166,7 +194,7 @@ export class PlayScene extends Scene {
   }
 
   newRun(seed: number, setting: SettingId) {
-    this.run = createRun({ ...this.run, seed, setting })
+    this.run = createRun({ cls: this.run.cls, seed, setting })
     // create() builds from the newest run, however many were asked for until then
     if (!this.level) return
     this.isStale = true
@@ -180,10 +208,8 @@ export class PlayScene extends Scene {
   private readonly runOf = () => this.run
 
   private buildFight() {
-    const { entrance } = this.level
     const walk = walkOn(this.level, () => this.run.isSealOpen)
-    const home = centreOf({ x: entrance.cx, y: entrance.cy + 1 })
-    const hero = new Hero(home, walk)
+    const hero = new Hero(homeOf(this.level, this.run.boss), walk)
     const { number, flare, shake } = this.effects
     const show = {
       number,
@@ -195,7 +221,8 @@ export class PlayScene extends Scene {
       change: this.light.lookAgain,
       refuse: this.options.on.refused,
     }
-    return new Fight(this.level, hero, walk, this.light.inSight, show, this.runOf)
+    const hasArt = (kind: MonsterKind) => hasSheet(this, MONSTER_SHEETS[kind])
+    return new Fight(this.level, hero, walk, this.light.inSight, show, this.runOf, hasArt)
   }
 
   private goOn(dt: number, steer: Point | null) {
@@ -205,14 +232,15 @@ export class PlayScene extends Scene {
     if (this.controls.isOn) this.fight.update(dt)
   }
 
-  // The seal waits for them
-  private loadLate(dt: number) {
-    const missing = LATE.filter((sheet) => !hasSheet(this, sheet))
-    this.fight.lair.isReady = !missing.length
-    this.lateIn -= dt
-    if (!missing.length || this.lateIn > 0 || this.load.isLoading()) return
-    this.lateIn = LATE_EVERY
-    for (const sheet of missing) loadSheet(this, sheet)
+  // The next page, the longest due first, so one that fails holds up no other
+  private loadLate(now: number) {
+    if (this.load.isLoading()) return
+    const dueAt = ({ key }: Page) => this.dueAt.get(key) ?? 0
+    const due = this.latePages.filter((page) => !hasPage(this, page) && now >= dueAt(page))
+    const page = nearest(due, dueAt)
+    if (!page) return
+    this.dueAt.set(page.key, now + RETRY)
+    loadPage(this, page)
     this.load.start()
   }
 

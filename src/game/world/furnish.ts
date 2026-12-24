@@ -9,6 +9,7 @@ import {
   isOpen,
   isOpenIn,
   isTall,
+  miniBossRoomOf,
   MOST_CHESTS,
   openCellsOf,
   pointAt,
@@ -200,7 +201,8 @@ export function furnish(
         CHEST_PLACES.filter((dx) => dx !== mimic)
           .slice(0, projects)
           .forEach((dx, project) => put('chest', at(dx, -1), { ...CHEST, project }))
-        put('chest', at(mimic, -1), { ...CHEST, mimic: true })
+        // None beside the mini boss
+        if (room !== miniBossRoomOf(level)) put('chest', at(mimic, -1), { ...CHEST, mimic: true })
         scatter('gold', room, 1)
         scatter('gold', room, 1)
         break

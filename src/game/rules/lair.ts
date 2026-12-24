@@ -14,8 +14,6 @@ export const hoardOf = ({ objects }: Level) => objects.find(({ content }) => con
 
 // The seal, and the hoard its keeper guards
 export class Lair {
-  // Whether the keeper can be drawn; until then the seal holds
-  isReady = false
   private breaksIn = BREAKS_AFTER
 
   constructor(
@@ -23,7 +21,9 @@ export class Lair {
     readonly keeper: Monster | undefined,
     private readonly show: Show,
     private readonly isSeen: (point: Point) => boolean,
-    private readonly isFree: (cell: Point) => boolean
+    private readonly isFree: (cell: Point) => boolean,
+    // Whether the keeper can be drawn; until then the seal holds
+    private readonly isReady: (keeper: Monster) => boolean
   ) {}
 
   // Tells whether a cell opened or closed just now
@@ -41,7 +41,7 @@ export class Lair {
     }
     if (run.isSealOpen || run.level < SEAL_LEVEL) return false
     this.breaksIn -= dt
-    if (this.breaksIn > 0 || !this.isReady) return false
+    if (this.breaksIn > 0 || (keeper && !this.isReady(keeper))) return false
     this.breakSeal(run)
     return true
   }

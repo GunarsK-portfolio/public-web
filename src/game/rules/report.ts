@@ -8,9 +8,15 @@ import {
   type Titled,
   type Vitals,
 } from '../types'
-import { cellIndexAt, isUsable, WATER, type Level, type LevelObject } from '../world/level'
+import {
+  cellIndexAt,
+  isUsable,
+  keeperOf,
+  WATER,
+  type Level,
+  type LevelObject,
+} from '../world/level'
 import { OBJECT_NAMES, ROOM_SUBJECTS, SUBJECTS } from '../world/names'
-import { SETTINGS } from '../world/settings'
 import { ABILITIES, abilitiesOf } from './abilities'
 import { CLASSES } from './classes'
 import type { Aim } from './fight'
@@ -78,7 +84,6 @@ export class Report {
   private banners: Titled[] = []
   private bannerWait = 0
   private roomsTold = 0
-  private levelTold = 1
   private scrollsTold = 0
 
   constructor(
@@ -86,7 +91,9 @@ export class Report {
     private readonly level: Level,
     private readonly sight: Sight,
     // The living monsters he sees
-    private readonly foesOf: () => readonly Point[]
+    private readonly foesOf: () => readonly Point[],
+    // The one he starts at, which needs no banner
+    private levelTold: number
   ) {}
 
   update(
@@ -150,11 +157,12 @@ export class Report {
   }
 
   private tellLair({ isSealOpen }: Run) {
-    const { lair, setting } = this.level
-    if (isSealOpen && this.isNews('seal', isSealOpen))
+    const { seal, lair } = this.level
+    if (isSealOpen && seal.length && this.isNews('seal', isSealOpen))
       this.banners.push({ title: 'The seal breaks', about: lair.name })
-    if (!hoardOf(this.level)?.hidden && this.isNews('hoard', true)) {
-      const { name } = MONSTERS[SETTINGS[setting].keeper]
+    const keeper = keeperOf(this.level.monsters)
+    if (keeper && !hoardOf(this.level)?.hidden && this.isNews('hoard', true)) {
+      const [name] = MONSTERS[keeper.kind].name.split(',')
       this.banners.push({ title: `${name} falls`, about: 'The hoard is open' })
     }
   }

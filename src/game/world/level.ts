@@ -1,5 +1,5 @@
 import type props from '../art/sheets/props.json'
-import type { Point } from '../iso'
+import { nearest, type Point } from '../iso'
 import type { RoomRole, SettingId } from './settings'
 
 // As the sheet names them, what lies on the floor as loot among them
@@ -8,8 +8,21 @@ export type PropKind = keyof typeof props.index
 // Lies on the floor: walked over, and drawn under all else
 export const FLAT: readonly PropKind[] = ['gold', 'bones']
 
+// The painted miniatures, in the order they are shown in
+export const BOSS_KINDS = [
+  'reviewer',
+  'opinion',
+  'check',
+  'conflict',
+  'creep',
+  'monolith',
+  'angel',
+] as const
+export type BossKind = (typeof BOSS_KINDS)[number]
+export const isBossKind = (value: unknown): value is BossKind =>
+  BOSS_KINDS.some((kind) => kind === value)
 export type MonsterKind =
-  'rat' | 'skel' | 'archer' | 'zombie' | 'spider' | 'mimic' | 'cube' | 'monolith' | 'micro'
+  'rat' | 'skel' | 'archer' | 'zombie' | 'spider' | 'mimic' | 'cube' | 'micro' | BossKind
 
 export const CHAMPION_IDS = ['spaghetti', 'nda'] as const
 export type ChampionId = (typeof CHAMPION_IDS)[number]
@@ -129,6 +142,19 @@ export const cellIndexAt = (size: Size, { x, y }: Point) =>
 
 export const isInside = ({ width, height }: Size, x: number, y: number) =>
   x >= 0 && y >= 0 && x < width && y < height
+
+// The final boss, which keeps the lair
+export const keeperOf = <One extends Pick<Spawn, 'isFinal'>>(monsters: readonly One[]) =>
+  monsters.find(({ isFinal }) => isFinal)
+
+// Where no common monster lives
+export const EMPTY_ROLES: readonly RoomRole[] = ['entrance', 'shrine', 'lair']
+// The deepest of the other rooms, the first of several as deep
+export const miniBossRoomOf = ({ rooms }: Pick<Level, 'rooms'>) =>
+  nearest(
+    rooms.filter(({ role }) => !EMPTY_ROLES.includes(role)),
+    ({ depth }) => -depth
+  ) as Room
 
 // The room a point is in, if it is no corridor
 export const roomAt = (level: Carved, point: Point): Room | undefined =>

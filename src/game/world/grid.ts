@@ -1,5 +1,14 @@
-import { along, cellsAround, distance, nearest, towards, type Point } from '../iso'
-import { cellIndexAt, indexAt, isInside, isOpen, type Level, type Size } from './level'
+import { along, cellsAround, centreOf, distance, nearest, towards, type Point } from '../iso'
+import {
+  cellIndexAt,
+  indexAt,
+  isInside,
+  isOpen,
+  openCellsOf,
+  roomAt,
+  type Level,
+  type Size,
+} from './level'
 
 // Whether a cell can be walked on
 export type Walk = (x: number, y: number) => boolean
@@ -33,6 +42,21 @@ export function hasClearWay(walk: Walk, from: Point, to: Point, radius: number):
   for (let far = AT_END; far < end; far += LOOK_EVERY)
     if (!canStand(walk, along(from, way, far), radius)) return false
   return true
+}
+
+// The free cell of a monster's room that is nearest to so many cells from it, with a clear way this wide to it if any has one
+export function spotBefore(level: Level, monster: Point, away: number, radius: number): Point {
+  const walk: Walk = (x, y) => isOpen(level, x, y)
+  const foe = centreOf(monster)
+  const room = roomAt(level, monster)
+  // Of two as near, the one on the camera's side, or the monster would hide him
+  const spots = (room ? openCellsOf(level, room) : [])
+    .filter((cell) => !level.monsters.some(({ x, y }) => x === cell.x && y === cell.y))
+    .map(centreOf)
+    .reverse()
+  const off = (spot: Point) => Math.abs(distance(spot, foe) - away)
+  const clear = spots.filter((spot) => hasClearWay(walk, spot, foe, radius))
+  return nearest(clear, off) ?? nearest(spots, off) ?? foe
 }
 
 const AROUND = cellsAround({ x: 0, y: 0 }, 1).filter(({ x, y }) => x || y)

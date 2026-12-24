@@ -1,6 +1,6 @@
 import { along, centreOf, distance, towards, type Point } from '../iso'
-import { fallOf, impactOf, MONSTER_SHEETS } from '../art/sheets'
-import { canStand, type Walk } from '../world/grid'
+import { fallOf, impactsOf, MONSTER_SHEETS } from '../art/sheets'
+import { canStand, hasClearWay, type Walk } from '../world/grid'
 import type { ChampionId, MonsterKind, Spawn } from '../world/level'
 import type { Random } from '../world/rng'
 import type { Fight } from './fight'
@@ -17,10 +17,19 @@ export const LENIENT = 0.7
 const DOWN = 1.6
 const FLINCH = 0.15
 const FLASH = 0.09
-// How much tougher the lair's keeper is than its kind
-const KEEPER_HEALTH = 1.8
+// What the lair's keeper has of its kind's health and size
+const KEEPER = { health: 1.8, scale: 1.12 }
 
-type MonsterState = 'asleep' | 'chasing' | 'attacking' | 'stunned' | 'down' | 'dead'
+// How far off one flies at him, how fast in cells a second, and for how long at most
+const SWOOP = { least: 3.4, most: 9, speed: 8, seconds: 0.75 }
+// Seconds until its first swoop, and tenths of one until the next
+const FIRST_SWOOP = 1.5
+const NEXT_SWOOP = [45, 65] as const
+// How often one that grows does, in seconds, by how much and up to what; and what a size more adds to its damage
+const GROWS_EVERY = 6
+const GROWTH = { step: 0.1, most: 1.5, damage: 1.4 }
+
+type MonsterState = 'asleep' | 'chasing' | 'attacking' | 'acting' | 'stunned' | 'down' | 'dead'
 
 export class Monster extends Body {
   readonly kind: MonsterKind
@@ -38,20 +47,29 @@ export class Monster extends Body {
   flash = 0
   // The arm it strikes with, as its sheet names the pictures
   swing: 'attack' | 'attack2' = 'attack'
+  // What it does while acting, named the same way
+  act = ''
+  // Seconds it has grown for since it woke
+  private grownFor = 0
+  // Of his bolts and blows, for one that turns some back
+  private met = 0
   private stun = 0
-  private hasStruck = false
+  // The blows of this attack that have landed
+  private struck = 0
   private isThrowing = false
   // Seconds until it can attack, and throw
   private rest: number
   private throwRest = 2
+  private swoopRest = FIRST_SWOOP
+  // The way it flies
+  private way: Point = { x: 0, y: 0 }
 
   constructor({ kind, champion, isFinal, ...cell }: Spawn, random: Random) {
     super(centreOf(cell), girthOf(kind), random.int(0, 7))
     this.kind = kind
     this.champion = champion
     this.isFinal = isFinal ?? false
-    const toughness = this.isFinal ? KEEPER_HEALTH : (this.title?.health ?? 1)
-    this.maxHealth = Math.round(this.rules.health * toughness)
+    this.maxHealth = Math.round(this.rules.health * (this.gain?.health ?? 1))
     this.health = this.maxHealth
     this.rest = random.int(3, 10) / 10
   }
@@ -68,8 +86,18 @@ export class Monster extends Body {
     return this.title?.name ?? this.rules.name
   }
 
+  // What makes it more than its kind
+  private get gain() {
+    return this.isFinal ? KEEPER : this.title
+  }
+
+  // Next to its size as it woke
+  private get growth() {
+    return Math.min(GROWTH.most, 1 + GROWTH.step * Math.floor(this.grownFor / GROWS_EVERY))
+  }
+
   get scale() {
-    return this.title?.scale ?? 1
+    return (this.gain?.scale ?? 1) * this.growth
   }
 
   get isAlive() {
@@ -100,17 +128,19 @@ export class Monster extends Body {
     return this.rules.speed * (this.title?.speed ?? 1)
   }
 
-  // Pictures a second of its walk
-  get treads() {
-    return this.rules.treads * (this.title?.speed ?? 1)
-  }
-
   get experience() {
     return this.rules.experience * (this.title?.experience ?? 1)
   }
 
   rollDamage(random: Random) {
-    return Math.round(random.int(...this.rules.damage) * (this.title?.damage ?? 1))
+    const strength = (this.title?.damage ?? 1) * (1 + GROWTH.damage * (this.growth - 1))
+    return Math.round(random.int(...this.rules.damage) * strength)
+  }
+
+  // Counts a bolt or a blow that would hit it, and tells whether this one goes back
+  turnsBack() {
+    const { turnsBack } = this.rules
+    return turnsBack !== undefined && ++this.met % turnsBack === 0
   }
 
   enter(state: MonsterState) {
@@ -118,6 +148,9 @@ export class Monster extends Body {
     if (this.state !== 'down' || state !== 'dead') this.time = 0
     this.state = state
     this.isWalking = false
+    if (state !== 'asleep') return
+    this.grownFor = 0
+    this.swoopRest = FIRST_SWOOP
   }
 
   daze(seconds: number) {
@@ -142,6 +175,7 @@ export class Monster extends Body {
     this.time += dt
     this.flash = Math.max(0, this.flash - dt)
     this.flinch = Math.max(0, this.flinch - dt)
+    if (this.rules.grows && this.isAwake && around.isHeroUp) this.grow(dt, around)
     switch (this.state) {
       case 'dead':
         if (this.rules.splits && isFalling && !this.isFalling) around.split(this)
@@ -161,9 +195,11 @@ export class Monster extends Body {
     }
     this.rest -= dt
     this.throwRest -= dt
+    this.swoopRest -= dt
     // Nothing left to strike: it ends its blow and stands
     if (!around.isHeroUp) this.enter('chasing')
     else if (this.state === 'attacking') this.attack(around)
+    else if (this.state === 'acting') this.swoop(dt, around)
     else this.chase(dt, around)
   }
 
@@ -180,7 +216,7 @@ export class Monster extends Body {
   private begin({ hero, walk }: Fight, isThrowing: boolean) {
     this.enter('attacking')
     if (this.rules.isTwoArmed) this.changeArm(hero, walk)
-    this.hasStruck = false
+    this.struck = 0
     this.isThrowing = isThrowing
     this.rest = this.rules.cooldown
     this.face(hero)
@@ -199,16 +235,42 @@ export class Monster extends Body {
   }
 
   private attack(around: Fight) {
-    const { reach, attackTime, throws } = this.rules
-    const impact = impactOf(MONSTER_SHEETS[this.kind], this.swing) ?? 0.6
+    const { reach, attackTime, throws, breaksGround, burns } = this.rules
+    const impacts = impactsOf(MONSTER_SHEETS[this.kind], this.swing) ?? [0.6]
+    const impact = impacts[this.struck]
     this.face(around.hero)
-    if (!this.hasStruck && this.time >= impact * attackTime) {
-      this.hasStruck = true
-      if (this.rules.isTwoArmed) around.slam(this)
+    if (impact !== undefined && this.time >= impact * attackTime) {
+      this.struck++
+      if (breaksGround) around.slam(this)
+      if (burns && this.swing === 'attack2') around.burn(this)
       if (throws && this.isThrowing) around.shoot(this, throws)
       else if (around.canStrike(this, reach + LENIENT)) around.strikeHero(this)
     }
     if (this.time >= attackTime) this.enter('chasing')
+  }
+
+  private grow(dt: number, { show }: Fight) {
+    const { growth } = this
+    this.grownFor += dt
+    if (this.growth === growth) return
+    show.play('roar')
+    show.burst('surge', this, this.box[1] / 2)
+  }
+
+  private takeOff({ hero, run, show }: Fight) {
+    this.enter('acting')
+    this.act = 'swoop'
+    this.face(hero)
+    this.way = towards(this, hero)
+    this.swoopRest = run.random.int(...NEXT_SWOOP) / 10
+    show.play('slash')
+  }
+
+  // Straight on until something is in its way or he is in reach, and strikes at once
+  private swoop(dt: number, around: Fight) {
+    const isFree = this.stepTo(along(this, this.way, SWOOP.speed * dt), around.walk)
+    const isThere = around.canStrike(this, this.rules.reach + EAGER)
+    if (!isFree || isThere || this.time >= SWOOP.seconds) this.begin(around, false)
   }
 
   private chase(dt: number, around: Fight) {
@@ -216,6 +278,15 @@ export class Monster extends Body {
     const { reach, throws, range = 0, keepsOff = 0, throwsEvery, bitesAt = 0 } = this.rules
     const away = distance(this, hero)
     const isSeen = around.isSeen(this)
+    const canSwoop =
+      this.rules.swoops &&
+      this.swoopRest <= 0 &&
+      isSeen &&
+      away > SWOOP.least &&
+      away < SWOOP.most &&
+      hasClearWay(walk, this, hero, this.radius)
+    if (canSwoop) return this.takeOff(around)
+
     const hasShot =
       throws !== undefined && isSeen && away <= range && around.fliesTo(throws, this, hero)
     const isBacking = hasShot && away < keepsOff

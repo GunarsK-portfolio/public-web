@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { found } from '../../__tests__/found'
-import { map } from '../../__tests__/map'
+import { crypt, map } from '../../__tests__/map'
+import { HERO_RADIUS } from '../rules/hero'
 import { generate } from './generate'
-import { canStand, canStep, findPath, look, walkOn } from './grid'
+import { canStand, canStep, findPath, look, spotBefore, walkOn } from './grid'
 
 describe('findPath', () => {
   it('walks round a wall without cutting its corners', () => {
@@ -53,6 +54,29 @@ describe('walkOn', () => {
     isOpen = true
     expect(walk(cell.x, cell.y)).toBe(true)
     expect(walk(lair.cx, lair.cy)).toBe(true)
+  })
+})
+
+describe('spotBefore', () => {
+  const boss = { kind: 'creep', x: 0, y: 1 } as const
+  const spotIn = (rows: string[], away: number) => {
+    const { level } = crypt(rows, [boss, { kind: 'rat', x: 4, y: 1 }])
+    return spotBefore(level, boss, away, HERO_RADIUS)
+  }
+
+  it('is the free cell nearest to so far from a monster', () => {
+    expect(spotIn(['#######', '.......', '#######'], 5)).toEqual({ x: 5.5, y: 1.5 })
+    expect(spotIn(['#######', '.......', '#######'], 3.9)).toEqual({ x: 3.5, y: 1.5 })
+  })
+
+  it('is on the side of the camera where two are as near', () => {
+    const { level } = crypt(['.....', '.....', '.....', '.....', '.....'])
+    expect(spotBefore(level, { x: 2, y: 2 }, 2, HERO_RADIUS)).toEqual({ x: 2.5, y: 4.5 })
+  })
+
+  it('has a way to it clear for his whole body, unless no cell has', () => {
+    expect(spotIn(['.......', '...o...', '.......'], 5)).toEqual({ x: 2.5, y: 2.5 })
+    expect(spotIn(['#######', '.oo....', '#######'], 5)).toEqual({ x: 5.5, y: 1.5 })
   })
 })
 

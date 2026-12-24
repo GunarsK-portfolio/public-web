@@ -1,21 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { crypt } from '../../__tests__/map'
-import { cellsAround, centreOf, distance } from '../iso'
-import { shineOf } from '../rules/light'
+import { cellOf, cellsAround, centreOf, distance } from '../iso'
+import { homeOf } from '../rules/hero'
+import { seenFrom, shineOf } from '../rules/light'
 import { FINDING, readingOf, SEAL_LEVEL, spanOf } from '../rules/levels'
 import { Monster } from '../rules/monster'
-import { girthOf, MONSTERS } from '../rules/monsters'
+import { MONSTERS } from '../rules/monsters'
+import { placesOf } from '../run'
 import { depthOf } from './carve'
 import { reachable } from './furnish'
 import { generate } from './generate'
 import { canStand, walkOn } from './grid'
 import {
+  BOSS_KINDS,
   cellIndexAt,
   cellsOf,
   CHAMPION_IDS,
+  EMPTY_ROLES,
   fenceAt,
   FLAT,
   indexAt,
+  isBossKind,
   isFloor,
   isInside,
   isLand,
@@ -23,6 +28,8 @@ import {
   isOpen,
   isTall,
   isWater,
+  keeperOf,
+  miniBossRoomOf,
   MOST_CHESTS,
   pointAt,
   roomAt,
@@ -32,8 +39,9 @@ import {
   type MonsterKind,
   type PropKind,
   type Room,
+  type Spawn,
 } from './level'
-import { OBJECT_NAMES, SUBJECTS } from './names'
+import { LAIRS, OBJECT_NAMES, SUBJECTS } from './names'
 import { createRandom } from './rng'
 import { SETTING_IDS, SETTINGS, type RoomRole, type SettingId } from './settings'
 
@@ -47,24 +55,30 @@ const LEVELS = Object.fromEntries(SETTING_IDS.map((id) => [id, levelsOf(id, 3)])
 
 // What a hero who fights, reads and finds everything has before the lair: the median over many levels
 const EXPERIENCE: Record<SettingId, number> = {
-  crypt: 8850,
-  castle: 7950,
-  mines: 9250,
-  forest: 7550,
-  city: 7650,
-  swamp: 9050,
+  crypt: 8870,
+  castle: 8270,
+  mines: 9750,
+  forest: 8250,
+  city: 7770,
+  swamp: 9550,
 }
+
+// The mini boss with its escorts, and those that live in its room
+const isBoss = ({ kind }: Spawn) => isBossKind(kind)
+const inBossRoom = (level: Level) =>
+  level.monsters.filter((monster) => roomAt(level, monster) === miniBossRoomOf(level))
+const miniBossOf = (level: Level) =>
+  inBossRoom(level).find((one) => isBoss(one) && one.kind !== 'opinion')?.kind
 
 function experienceIn({ monsters, objects, rooms }: Level) {
   const random = createRandom(1)
   const fought = monsters
     .filter(({ isFinal }) => !isFinal)
     .map((spawn) => new Monster(spawn, random).experience)
-  const read = objects.filter(({ mimic }) => !mimic).map(({ content }) => readingOf(content))
-  return (
-    [...fought, ...read].reduce((sum, one) => sum + one, MONSTERS.mimic.experience) +
-    (rooms.length - 1) * FINDING
+  const read = objects.map(({ content, mimic }) =>
+    mimic ? MONSTERS.mimic.experience : readingOf(content)
   )
+  return [...fought, ...read].reduce((sum, one) => sum + one, (rooms.length - 1) * FINDING)
 }
 
 describe.each(SETTING_IDS)('generate: %s', (id) => {
@@ -287,19 +301,64 @@ describe.each(SETTING_IDS)('generate: %s', (id) => {
     })
   })
 
-  always('has both champions, two rooms or more from the entrance', (level) => {
-    const champions = level.monsters.filter(({ champion }) => champion)
-    const ids = champions.map(({ champion }) => champion)
+  always(
+    'has both champions, two rooms or more from the entrance and none beside a boss',
+    (level) => {
+      const champions = level.monsters.filter(({ champion }) => champion)
+      const ids = champions.map(({ champion }) => champion)
+      return (
+        champions.every((one) => (roomAt(level, one)?.depth ?? 0) >= 2) &&
+        !inBossRoom(level).some(({ champion }) => champion) &&
+        ids.sort().join() === [...CHAMPION_IDS].sort().join()
+      )
+    }
+  )
+
+  always('has one mini boss of its pool, in the deepest room, with two others at most', (level) => {
+    const boss = miniBossOf(level)
+    const here = inBossRoom(level)
+    const others = here.filter(({ kind }) => kind !== boss).map(({ kind }) => kind)
+    const { depth: deepest } = miniBossRoomOf(level)
+    const isDeeper = ({ role, depth }: Room) => !EMPTY_ROLES.includes(role) && depth > deepest
+    const isEscorted = boss === 'reviewer'
     return (
-      champions.every((one) => (roomAt(level, one)?.depth ?? 0) >= 2) &&
-      ids.sort().join() === [...CHAMPION_IDS].sort().join()
+      !level.rooms.some(isDeeper) &&
+      setting.miniBosses.some((kind) => kind === boss) &&
+      here.length === others.length + 1 &&
+      others.length <= 2 &&
+      !others.includes('rat') &&
+      others.filter((kind) => kind === 'opinion').length === (isEscorted ? 2 : 0) &&
+      level.monsters.filter(isBoss).length === (isEscorted ? 4 : 2)
     )
   })
 
-  always('has room for the keeper of the lair where it stands', (level) => {
-    const boss = level.monsters.find(({ isFinal }) => isFinal)
-    const walk = walkOn(level, () => true)
-    return boss?.kind === setting.keeper && canStand(walk, centreOf(boss), girthOf(boss.kind))
+  always(
+    'has one final boss of its pool, with room for the widest, and a lair named for it',
+    (level) => {
+      const keeper = keeperOf(level.monsters)
+      if (!keeper) return false
+      const walk = walkOn(level, () => true)
+      return (
+        level.monsters.filter(({ isFinal }) => isFinal).length === 1 &&
+        setting.finalBosses.some((kind) => kind === keeper.kind) &&
+        canStand(walk, centreOf(keeper), 0.9) &&
+        Boolean(level.lair.name) &&
+        level.lair.name === LAIRS[keeper.kind]
+      )
+    }
+  )
+
+  it('meets every boss of its pools over the seeds', () => {
+    const met = (kinds: (string | undefined)[]) => [...new Set(kinds)].sort()
+    expect(met(levels.map(miniBossOf))).toEqual([...setting.miniBosses].sort())
+    expect(met(levels.map(({ monsters }) => keeperOf(monsters)?.kind))).toEqual(
+      [...setting.finalBosses].sort()
+    )
+  })
+
+  always('has a mimic in the treasury, unless the mini boss is there', (level) => {
+    const mimics = level.objects.filter(({ mimic }) => mimic)
+    return mimics.length === (miniBossRoomOf(level).role === 'treasury' ? 0 : 1)
   })
 
   it('offers the experience for level 5 to most, and for the seal to all', () => {
@@ -316,6 +375,34 @@ describe.each(SETTING_IDS)('generate: %s', (id) => {
     expect(generate(7, id, { projects: 3 })).toEqual(levels[6])
     expect(levels[7]?.objects).not.toEqual(levels[6]?.objects)
     expect(levels[7]?.monsters).not.toEqual(levels[6]?.monsters)
+  })
+})
+
+describe.each(BOSS_KINDS)('generate: in front of %s', (boss) => {
+  it.each(placesOf(boss))('has the hero before it in the %s, and no seal', (id) => {
+    const isGood = (seed: number) => {
+      const level = generate(seed, id, { projects: 3, boss })
+      const foe = level.monsters.find(({ kind }) => kind === boss)
+      const home = homeOf(level, boss)
+      const cell = cellOf(home)
+      if (!foe || !isOpen(level, cell.x, cell.y)) return false
+      const seen = new Uint8Array(level.width * level.height)
+      seenFrom(level, new Set(), cell, seen)
+      const off = distance(home, centreOf(foe)) - (boss === 'monolith' ? 5.5 : 4.2)
+      return (
+        !level.seal.length &&
+        !level.objects.some(({ kind }) => kind === 'seal') &&
+        Boolean(keeperOf(level.monsters)) &&
+        Boolean(miniBossOf(level)) &&
+        roomAt(level, home) === roomAt(level, foe) &&
+        level.monsters.every(({ x, y }) => x !== cell.x || y !== cell.y) &&
+        // Furniture may leave a clear way to a mini boss only from nearer
+        (foe.isFinal ? Math.abs(off) <= 0.5 : off < 1.5) &&
+        distance(home.facing ?? home, centreOf(foe)) === 0 &&
+        seen[cellIndexAt(level, foe)] === 1
+      )
+    }
+    expect(SEEDS.filter((seed) => !isGood(seed))).toEqual([])
   })
 })
 
@@ -341,7 +428,6 @@ describe('generate', () => {
         expect(chests.filter(({ mimic }) => !mimic).map(({ project }) => project)).toEqual(
           Array.from({ length: Math.min(MOST_CHESTS, projects) }, (_, i) => i)
         )
-        expect(chests.filter(({ mimic }) => mimic)).toHaveLength(1)
       }
     }
   )

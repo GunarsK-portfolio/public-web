@@ -8,8 +8,8 @@ reviews:
   review_status: true
   collapse_walkthrough: false
   path_filters:
-    - "!src/game/attacks/{angel,monolith,opinion,reviewer}/**"
-    - "!src/**/*.test.ts"
+    - "src/game/attacks/{angel,monolith,opinion,reviewer}/**"
+    - "src/**/*.test.ts"
   auto_review:
     enabled: false
     auto_incremental_review: false

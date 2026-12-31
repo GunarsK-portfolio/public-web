@@ -15,6 +15,16 @@ import {
 } from './palette'
 
 export type Span = readonly [least: number, most: number]
+// Chance here is the picture's own: drawn from the run's, it would change the fight
+export const within = ([least, most]: Span) => least + Math.random() * (most - least)
+export const oneOf = <Item>(items: readonly Item[]) =>
+  items[Math.floor(Math.random() * items.length)] as Item
+
+// From 0 to 1 as if by chance, and always the same for the same one or two numbers
+export const scatterOf =
+  (p: number, q: number, much: number) =>
+  (x: number, y = 1) =>
+    Math.abs(Math.sin(x * p + y * q) * much) % 1
 
 export interface Recipe {
   count: number
@@ -27,10 +37,36 @@ export interface Recipe {
   size?: readonly [first: number, last: number]
   // Pixels a second squared, down the screen
   gravity?: number
+  // Pixels a second each goes up as well
+  up?: number
   glows?: boolean
 }
 
 const tints = (...colours: string[]) => colours.map(tintOf)
+
+// Crumbs of what those colours are of, so many pixels a second to the sides and up
+export const grit = (
+  colours: readonly string[],
+  count: number,
+  speed: Span,
+  up: number
+): Recipe => ({
+  count,
+  colours: tints(...colours),
+  speed,
+  life: [0.3, 0.8],
+  size: [4, 1],
+  gravity: 260,
+  up,
+})
+
+// The same off steel, which glows
+export const sparks = (count: number, speed: Span, up: number): Recipe => ({
+  ...grit(FIRE.slice(1), count, speed, up),
+  life: [0.15, 0.5],
+  size: [2.6, 0],
+  glows: true,
+})
 
 export const RECIPES = {
   ember: {
@@ -68,6 +104,14 @@ export const RECIPES = {
     colours: tints(STEEL[3], BLADE, BLOOD[0]),
     speed: [30, 90],
     life: [0.1, 0.25],
+  },
+  blood: {
+    count: 12,
+    colours: tints(...BLOOD, '#7d1f2b'),
+    speed: [30, 110],
+    life: [0.15, 0.45],
+    gravity: 300,
+    up: 50,
   },
   sweep: {
     count: 14,

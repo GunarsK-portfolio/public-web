@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { startRun } from '../__tests__/run'
-import { createRun, lasts, limitsOf, rollSetting } from './run'
+import { MOST_POTIONS } from './rules/loot'
+import { metWith } from './rules/monsters'
+import { createRun, lasts, limitsOf, placesOf, rollSetting, startSetting } from './run'
+import { BOSS_KINDS } from './world/level'
 import { SETTING_IDS, type SettingId } from './world/settings'
 
 describe('createRun', () => {
@@ -19,6 +22,44 @@ describe('createRun', () => {
     expect(run.rests.size).toBe(0)
     expect(lasts(run, 'shield')).toBe(false)
   })
+})
+
+describe('a run in front of a boss', () => {
+  it('starts at level 5 with its experience, full globes, four potions and the lair open', () => {
+    const run = createRun({ cls: 'fighter', seed: 1, setting: 'castle', boss: 'check' })
+    expect(run).toMatchObject({ level: 5, experience: 6500, health: 78, resource: 40 })
+    expect(run).toMatchObject({ potions: MOST_POTIONS, isSealOpen: true })
+  })
+
+  it('knows the places that have it and who stands there, an escort with its leader', () => {
+    expect(placesOf('check')).toEqual(['castle'])
+    expect(placesOf('opinion')).toEqual(placesOf('reviewer'))
+    expect(new Set(metWith('opinion'))).toEqual(new Set(['reviewer', 'opinion']))
+    expect(metWith('creep')).toEqual(['creep'])
+    expect(BOSS_KINDS.filter((boss) => !placesOf(boss).length)).toEqual([])
+  })
+
+  it.each([
+    // A test run rolls nothing
+    ['creep', true, undefined, ['crypt']],
+    ['angel', true, 'crypt', ['castle']],
+    ['angel', true, 'forest', ['forest']],
+    ['conflict', false, 'swamp', ['swamp']],
+    ['conflict', false, 'moon', ['castle', 'mines', 'forest', 'swamp']],
+    ['check', false, undefined, ['castle']],
+    [undefined, true, 'swamp', ['swamp']],
+    [undefined, true, 'moon', ['crypt']],
+    [undefined, true, undefined, ['crypt']],
+    [undefined, false, 'castle', SETTING_IDS.filter((id) => id !== 'castle')],
+  ] as const)(
+    'of %s, in a test %s, asked for in %s starts in %s',
+    (boss, isTest, asked, places) => {
+      const starts = Array.from({ length: 200 }, () =>
+        startSetting({ boss, isTest, asked, last: 'castle' })
+      )
+      expect(new Set(starts)).toEqual(new Set(places))
+    }
+  )
 })
 
 describe('rollSetting', () => {

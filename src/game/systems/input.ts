@@ -109,7 +109,7 @@ export class Input {
     // First what waits, and the monster he is on his way to: another finger or a key may have asked for it
     if (this.orders.next || this.orders.foe) return
     if (this.foe) {
-      if (this.foe.isAlive) this.orders.hold(this.foe)
+      if (this.foe.canBeHit) this.orders.hold(this.foe)
       return
     }
     this.holdFor -= dt

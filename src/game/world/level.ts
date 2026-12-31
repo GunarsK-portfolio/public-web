@@ -1,5 +1,5 @@
 import type props from '../art/sheets/props.json'
-import type { Point } from '../iso'
+import { cellsAround, nearest, type Point } from '../iso'
 import type { RoomRole, SettingId } from './settings'
 
 // As the sheet names them, what lies on the floor as loot among them
@@ -8,8 +8,21 @@ export type PropKind = keyof typeof props.index
 // Lies on the floor: walked over, and drawn under all else
 export const FLAT: readonly PropKind[] = ['gold', 'bones']
 
+// The painted miniatures, in the order they are shown in
+export const BOSS_KINDS = [
+  'reviewer',
+  'opinion',
+  'check',
+  'conflict',
+  'creep',
+  'monolith',
+  'angel',
+] as const
+export type BossKind = (typeof BOSS_KINDS)[number]
+export const isBossKind = (value: unknown): value is BossKind =>
+  BOSS_KINDS.some((kind) => kind === value)
 export type MonsterKind =
-  'rat' | 'skel' | 'archer' | 'zombie' | 'spider' | 'mimic' | 'cube' | 'monolith' | 'micro'
+  'rat' | 'skel' | 'archer' | 'zombie' | 'spider' | 'mimic' | 'cube' | 'micro' | BossKind
 
 export const CHAMPION_IDS = ['spaghetti', 'nda'] as const
 export type ChampionId = (typeof CHAMPION_IDS)[number]
@@ -41,6 +54,8 @@ export interface LevelObject {
   // It burns, also when its kind has no light of its own
   brazier?: boolean
   hidden?: boolean
+  // Its flame is blown out for a while
+  isOut?: boolean
   content?: ContentId
   // Which project a chest holds
   project?: number
@@ -130,6 +145,19 @@ export const cellIndexAt = (size: Size, { x, y }: Point) =>
 export const isInside = ({ width, height }: Size, x: number, y: number) =>
   x >= 0 && y >= 0 && x < width && y < height
 
+// The final boss, which keeps the lair
+export const keeperOf = <One extends Pick<Spawn, 'isFinal'>>(monsters: readonly One[]) =>
+  monsters.find(({ isFinal }) => isFinal)
+
+// Where no common monster lives
+export const EMPTY_ROLES: readonly RoomRole[] = ['entrance', 'shrine', 'lair']
+// The deepest of the other rooms, the first of several as deep
+export const miniBossRoomOf = ({ rooms }: Pick<Level, 'rooms'>) =>
+  nearest(
+    rooms.filter(({ role }) => !EMPTY_ROLES.includes(role)),
+    ({ depth }) => -depth
+  ) as Room
+
 // The room a point is in, if it is no corridor
 export const roomAt = (level: Carved, point: Point): Room | undefined =>
   level.rooms[level.room[cellIndexAt(level, point)] ?? -1]
@@ -144,12 +172,19 @@ export const isWater = (level: Carved, x: number, y: number) =>
 export const isLand = (level: Carved, x: number, y: number) =>
   isFloor(level, x, y) && !isWater(level, x, y)
 
+// A wall stands on each rock cell that touches floor
+export const hasWall = (level: Carved, cell: Point) =>
+  !isFloor(level, cell.x, cell.y) && cellsAround(cell, 1).some(({ x, y }) => isFloor(level, x, y))
+
 // Rock is drawn tall unless floor lies behind it, which a tall wall would hide
 export const isTall = (level: Carved, x: number, y: number) =>
   !isFloor(level, x, y) &&
   !isFloor(level, x - 1, y) &&
   !isFloor(level, x, y - 1) &&
   !isFloor(level, x - 1, y - 1)
+
+export const hasHighWall = (level: Carved, cell: Point) =>
+  isTall(level, cell.x, cell.y) && hasWall(level, cell)
 
 // Which of a fence's frames stands on a rock cell that is not tall: along the floor behind it on one side, or round a corner
 export function fenceAt(level: Carved, x: number, y: number): 0 | 1 | 2 | 3 {
@@ -168,8 +203,13 @@ export const isOpenOrWater = (level: Carved, x: number, y: number) =>
 export const isOpenIn = (level: Carved, room: Room, x: number, y: number) =>
   level.room[indexAt(level, x, y)] === room.index && isOpen(level, x, y)
 
+// The floor between four walls
+export type Floor = Pick<Room, 'x' | 'y' | 'w' | 'h'>
+// Whether a point lies on it, or no more than so many cells beside it
+export const isIn = ({ x, y, w, h }: Floor, at: Point, beyond = 0) =>
+  at.x >= x - beyond && at.x < x + w + beyond && at.y >= y - beyond && at.y < y + h + beyond
 // Row after row, those that are no floor of its own among them
-export const cellsOf = ({ x, y, w, h }: Pick<Room, 'x' | 'y' | 'w' | 'h'>): Point[] =>
+export const cellsOf = ({ x, y, w, h }: Floor): Point[] =>
   Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }))
 
 export const openCellsOf = (level: Carved, room: Room) =>

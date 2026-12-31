@@ -34,6 +34,7 @@ export const OBJECT_NAMES: Partial<Record<PropKind, string>> = {
 // By its keeper
 export const LAIRS: Partial<Record<MonsterKind, string>> = {
   monolith: "The Monolith's hall",
+  angel: "The Deadline's roost",
 }
 
 export const ROOM_SUBJECTS: Partial<Record<RoomRole, string>> = {

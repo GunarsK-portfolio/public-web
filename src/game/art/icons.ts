@@ -1,3 +1,4 @@
+import { stepAt } from '../iso'
 import type { ActionId } from '../types'
 import { BLOOD, FIRE, FROST, GOLD, INK, LEAF, MIST, STEEL, WOOD } from './palette'
 import { Px } from './px'
@@ -91,9 +92,9 @@ const ICONS: Record<ActionId, (px: Px) => Px> = {
   // A sword and the arc it sweeps
   cleave: (px) => {
     for (let i = 0; i < 7; i++) {
-      const angle = i * 0.55 - 2.4
+      const way = stepAt(i * 0.55 - 2.4)
       const at = (away: number) =>
-        [Math.round(8 + Math.cos(angle) * away), Math.round(10 + Math.sin(angle) * away)] as const
+        [Math.round(8 + way.x * away), Math.round(10 + way.y * away)] as const
       px.dots(...at(6), ['#'], STEEL[i % 2 ? 2 : 3]).dots(...at(5), ['#'], STEEL[1])
     }
     return px.line(8, 10, 13, 5, STEEL[2], 2).line(7, 11, 9, 9, GOLD[0], 2)

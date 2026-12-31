@@ -7,13 +7,17 @@ import { MONSTERS } from './monsters'
 
 export type Harm = 'fire' | 'force' | 'blow'
 
-// Three blows of four hit the lightest armour, 11, and each point above it takes a little off that
-export const hitChance = (run: Run) =>
-  (0.75 - 0.025 * (CLASSES[run.cls].armour - 11)) * (lasts(run, 'shield') ? SHIELDED : 1)
+// What a blow at the hero has to get through: his armour and Shield, only Shield, or nothing
+export type Force = 'light' | 'heavy' | 'sure'
 
-// Gives back what a blow took off the hero, nothing when it missed
-export function hurtHero(run: Run, damage: number): number {
-  if (!run.random.chance(hitChance(run))) return 0
+// Three light blows of four hit the lightest armour, 11, and each point above it takes a little off that
+export const pastArmour = (run: Run) => 0.75 - 0.025 * (CLASSES[run.cls].armour - 11)
+export const hitChance = (run: Run, force: Force = 'light') =>
+  (force === 'light' ? pastArmour(run) : 1) * (lasts(run, 'shield') ? SHIELDED : 1)
+
+// Gives back what a blow took off the hero, nothing when it missed; one that is sure never does
+export function hurtHero(run: Run, damage: number, force: Force = 'light'): number {
+  if (force !== 'sure' && !run.random.chance(hitChance(run, force))) return 0
   const taken = lasts(run, 'surge') ? Math.max(1, Math.round(damage * SURGE.damage)) : damage
   run.health = Math.max(0, run.health - taken)
   return taken

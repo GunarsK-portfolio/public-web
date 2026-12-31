@@ -1,5 +1,24 @@
-import { along, cellsAround, distance, nearest, towards, type Point } from '../iso'
-import { cellIndexAt, indexAt, isInside, isOpen, type Level, type Size } from './level'
+import {
+  along,
+  cellsAround,
+  centreOf,
+  clamp,
+  distance,
+  nearest,
+  ORIGIN,
+  towards,
+  type Point,
+} from '../iso'
+import {
+  cellIndexAt,
+  indexAt,
+  isInside,
+  isOpen,
+  openCellsOf,
+  roomAt,
+  type Level,
+  type Size,
+} from './level'
 
 // Whether a cell can be walked on
 export type Walk = (x: number, y: number) => boolean
@@ -35,7 +54,57 @@ export function hasClearWay(walk: Walk, from: Point, to: Point, radius: number):
   return true
 }
 
-const AROUND = cellsAround({ x: 0, y: 0 }, 1).filter(({ x, y }) => x || y)
+// How far something this wide gets that way, so many cells at most, and where that is
+export function wayFrom(walk: Walk, from: Point, way: Point, most: number, radius: number) {
+  let far = 0
+  while (far < most) {
+    const next = Math.min(most, far + LOOK_EVERY)
+    if (!canStand(walk, along(from, way, next), radius)) break
+    far = next
+  }
+  return { ...along(from, way, far), far, isStopped: far < most }
+}
+
+// There, or at the nearest place around where something this wide fits
+export function fitNear(walk: Walk, at: Point, radius: number): Point {
+  if (canStand(walk, at, radius)) return at
+  // Just inside a cell, or as far off its side as it is wide
+  const insets = [0.01, Math.min(radius + 0.01, 0.5)]
+  const within = (value: number, cell: number) =>
+    insets.map((inset) => clamp(value, cell + inset, cell + 1 - inset))
+  const spots = cellsAround(at, 4)
+    .flatMap((cell) =>
+      within(at.x, cell.x).flatMap((x) => within(at.y, cell.y).map((y) => ({ x, y })))
+    )
+    .filter((spot) => canStand(walk, spot, radius))
+  return nearest(spots, (spot) => distance(spot, at)) ?? at
+}
+
+// Cells nearer to it or further off that a clear way is worth
+const CLEARED = 1.8
+// Cells from the others there within which each cell nearer counts against a spot
+const APART = 3
+
+// The free cell of a monster's room, or around one in a passage, that is about so many cells from it, rather with a clear way this wide to it, and not beside another
+export function spotBefore(level: Level, monster: Point, away: number, radius: number): Point {
+  const walk: Walk = (x, y) => isOpen(level, x, y)
+  const foe = centreOf(monster)
+  const room = roomAt(level, monster)
+  // Of two as near, the one on the camera's side, or the monster would hide him
+  const spots = (room ? openCellsOf(level, room) : cellsAround(monster, Math.ceil(away)))
+    .filter(({ x, y }) => walk(x, y))
+    .filter((cell) => !level.monsters.some(({ x, y }) => x === cell.x && y === cell.y))
+    .map(centreOf)
+    .reverse()
+  const others = level.monsters.map(centreOf).filter((at) => distance(at, foe))
+  const off = (spot: Point) =>
+    Math.abs(distance(spot, foe) - away) +
+    (hasClearWay(walk, spot, foe, radius) ? 0 : CLEARED) +
+    others.reduce((sum, at) => sum + Math.max(0, APART - distance(spot, at)), 0)
+  return nearest(spots, off) ?? foe
+}
+
+const AROUND = cellsAround(ORIGIN, 1).filter(({ x, y }) => x || y)
 
 // The cells a step away, with no corner cut
 export const stepsFrom = (walk: Walk, { x, y }: Point): Point[] =>

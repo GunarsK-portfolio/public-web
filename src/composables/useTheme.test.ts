@@ -79,6 +79,7 @@ describe('public/theme.js', () => {
     { how: 'a reload', type: 'reload' },
     { how: 'the back button', type: 'back_forward' },
     { how: 'a test run', path: '/?seed=1' },
+    { how: 'the fight of a boss', path: '/?fight=creep' },
   ])('leads to the dark game all the same by $how', async ({ path = '/', referrer, type }) => {
     await runThemeScript('light', { path, plain: true, referrer, type })
     expect(window.location.pathname).toBe('/')

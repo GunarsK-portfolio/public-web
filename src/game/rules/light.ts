@@ -1,5 +1,5 @@
 import type { GlowArt } from '../art/effects'
-import { cellsAround, distance, type Point } from '../iso'
+import { along, cellsAround, centreOf, clamp, distance, toWorld, type Point } from '../iso'
 import { look } from '../world/grid'
 import {
   cellsOf,
@@ -76,6 +76,25 @@ const BRAZIER: Shine = { light: { radius: 5.5, power: 0.9 }, flame: { height: 47
 export const shineOf = ({ kind, brazier }: LevelObject) =>
   SHINES[kind] ?? (brazier ? BRAZIER : undefined)
 
+// What burns: where it stands or hangs, and pixels from the floor up to its light
+export interface Flame {
+  object: LevelObject
+  foot: Point
+  height: number
+}
+
+// Lanterns too; the cold glow of crystals no wind puts out
+export const flamesOf = ({ objects }: Level): Flame[] =>
+  objects.flatMap((object) => {
+    const { flame, glow } = shineOf(object) ?? {}
+    const lantern = glow?.key === 'glow' ? glow : undefined
+    const height = flame?.height ?? lantern?.height
+    if (!height || object.hidden) return []
+    // A lantern hangs so many pixels beside its post
+    const aside = toWorld({ x: lantern?.right ?? 0, y: 0 })
+    return [{ object, foot: along(centreOf(leanOf(object)), aside, 1), height }]
+  })
+
 // What of a lamp's light gets to a point
 const lightOf = (lamp: Lamp, point: Point) =>
   lamp.power * Math.max(0, 1 - distance(lamp, point) / lamp.radius)
@@ -95,7 +114,7 @@ export function staticLight(level: Level): Float32Array {
 
   for (const object of objects) {
     const { light: shine } = shineOf(object) ?? {}
-    if (!shine || object.hidden) continue
+    if (!shine || object.hidden || object.isOut) continue
     const lamp = { ...shine, ...leanOf(object) }
     const room = shine.leavesRoom ? undefined : roomAt(level, object)
     const cells = room ? withWalls(room) : cellsAround(lamp, Math.ceil(lamp.radius))
@@ -138,8 +157,7 @@ export const brightnessAt = (still: number, point: Point, lamps: readonly Lamp[]
   )
 
 // The shade's opacity over a cell in sight
-export const shadeFor = (brightness: number) =>
-  Math.round(255 * Math.min(1, Math.max(0, 1 - brightness * 0.98)))
+export const shadeFor = (brightness: number) => Math.round(255 * clamp(1 - brightness * 0.98, 0, 1))
 
 // The tint so much light gives a sprite
 export type TintFor = (brightness: number) => number
@@ -148,7 +166,7 @@ export type TintFor = (brightness: number) => number
 export function createTintFor([red, green, blue]: Setting['tint']): TintFor {
   const channel = (value: number) => Math.min(255, Math.round(value))
   return (brightness) => {
-    const b = Math.min(1.15, Math.max(0, brightness))
+    const b = clamp(brightness, 0, 1.15)
     return (
       (channel(255 * b * red) << 16) |
       (channel((232 * b + 8 * b * b) * green) << 8) |

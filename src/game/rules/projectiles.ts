@@ -1,10 +1,10 @@
-import { along, angleOf, distance, stepAt, turnTo, type Point } from '../iso'
+import { along, angleOf, clamp, distance, pointOf, stepAt, turnTo, type Point } from '../iso'
 import type { BurstKind } from '../art/bursts'
 import type { SoundId } from '../sfx'
 import type { Harm } from './combat'
 import type { Monster } from './monster'
 
-export type ProjectileKind = 'bolt' | 'dart' | 'fireball' | 'arrow' | 'web'
+export type ProjectileKind = 'bolt' | 'reply' | 'dart' | 'fireball' | 'arrow' | 'web'
 
 interface Flight {
   // Cells a second
@@ -22,6 +22,8 @@ interface Flight {
   harm: Harm
   // What it always does, unlike its shooter's blow
   damage?: number
+  // What some send back in its place
+  answer?: ProjectileKind
   // Seconds it slows the hero
   slows?: number
   // Cells around its end that burn
@@ -42,7 +44,10 @@ export const FLIGHTS: Record<ProjectileKind, Flight> = {
     sound: 'fire',
     wallSound: 'tink',
     burst: 'ember',
+    answer: 'reply',
   },
+  // A bolt on its way back to him
+  reply: { speed: 10, height: 24, life: 1.2, isHostile: true, harm: 'fire' },
   dart: {
     speed: 7,
     height: 22,
@@ -144,7 +149,7 @@ export class Projectile {
     for (let step = 0; step < steps; step++) {
       const met = meet(this)
       if (met) return met
-      this.last = { x: this.x, y: this.y }
+      this.last = pointOf(this)
       Object.assign(this, along(this, way, (this.speed * flown) / steps))
     }
     if (this.age >= this.life) this.isSpent = true
@@ -154,7 +159,7 @@ export class Projectile {
   private steer(dt: number, target: Point) {
     const turn = dt * (TURN + this.age * TURN_GAIN)
     const off = turnTo(this.angle, angleOf(this, target))
-    this.angle += Math.max(-turn, Math.min(turn, off))
+    this.angle += clamp(off, -turn, turn)
     this.speed = Math.min(DART_SPEED, this.speed + dt * DART_GAIN)
     if (!this.prey && distance(this, target) < AT_SPOT) this.isSpent = true
   }

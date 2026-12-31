@@ -1,3 +1,4 @@
+import { clamp } from '../iso'
 import { rgbOf, type Rgb } from './palette'
 
 export const ORB_SIZE = 48
@@ -61,7 +62,7 @@ const ramp = (count: number, at: (share: number) => Rgb) =>
 function shadeAt(shades: Rgb[], bright: number, dither: number, shift = 0) {
   const last = shades.length - 1
   const index = Math.round(bright * last + dither) + shift
-  return shades[Math.max(0, Math.min(last, index))] as Rgb
+  return shades[clamp(index, 0, last)] as Rgb
 }
 
 // One pixel of the ball: what of it no level or swirl changes

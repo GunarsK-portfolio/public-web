@@ -1,20 +1,11 @@
 import { TintModes, type GameObjects, type Scene } from 'phaser'
-import { GLEAMS, TINTS } from '../art/palette'
-import { CUBE_INSIDE, FALL_FPS, fallOf, MONSTER_SHEETS } from '../art/sheets'
+import { GLEAMS, TINTS, tintOf } from '../art/palette'
+import { CUBE_INSIDE, fallOf, frameOf, MONSTER_SHEETS } from '../art/sheets'
 import { FLATNESS } from '../iso'
 import { multiplyTints, type TintFor } from '../rules/light'
 import type { Monster } from '../rules/monster'
-import {
-  addFrame,
-  addGlow,
-  addShape,
-  frameAt,
-  frameIn,
-  hasSheet,
-  IDLE_FPS,
-  lightUp,
-  standAt,
-} from './textures'
+import { isBossKind } from '../world/level'
+import { addFrame, addGlow, addShape, frameAt, lightUp, shadeAt, standAt } from './textures'
 
 // How much of what floats in the cube its jelly hides
 const JELLY = 0.78
@@ -30,12 +21,14 @@ interface Look {
   phase: number
 }
 
-// The first of these the sheet has names the picture
-function animationOf({ state, isWalking, swing, flinch }: Monster): string[] {
-  if (state === 'dead' || state === 'down') return ['die']
-  if (state === 'attacking') return [swing]
-  if (state === 'stunned' || flinch > 0) return ['hit', 'idle']
-  return isWalking ? ['walk'] : ['idle']
+// What it is seen doing, and for how long: a breath and a walk go on from one to the next
+function pictureOf(monster: Monster, clock: number): [animation: string, seconds: number] {
+  const { state, time, isWalking, act, flinch, speed, rules } = monster
+  if (state === 'dead' || state === 'down') return ['die', time]
+  if (state === 'attacking') return ['attack', time]
+  if (state === 'acting') return [act, time]
+  if (state === 'stunned' || flinch > 0) return ['hit', clock]
+  return isWalking ? ['walk', (clock * speed) / rules.speed] : ['idle', clock]
 }
 
 // The monsters in sight, as the fight has them
@@ -59,7 +52,7 @@ export class MonstersView {
       const look = this.looks.get(monster) ?? (brightness ? this.dress(monster) : undefined)
       if (!look) continue
       const isGone = this.sinkOf(monster) >= 1
-      const isSeen = brightness !== undefined && !isGone
+      const isSeen = brightness !== undefined && !isGone && monster.actor?.isVisible !== false
       look.image.setVisible(isSeen)
       for (const part of [look.shadow, look.inside, look.glow])
         part?.setVisible(isSeen && monster.isAlive)
@@ -67,19 +60,22 @@ export class MonstersView {
     }
   }
 
-  // Nothing before its sheet has loaded
-  private dress(monster: Monster): Look | undefined {
+  // Those a hero can vanish behind
+  get bosses() {
+    return [...this.looks].flatMap(([{ isAlive, kind }, { image }]) =>
+      isAlive && image.visible && isBossKind(kind) ? [image] : []
+    )
+  }
+
+  private dress(monster: Monster): Look {
     const { kind, scale, rules, title } = monster
-    const sheet = MONSTER_SHEETS[kind]
-    if (!hasSheet(this.scene, sheet)) return undefined
     const { glow } = rules
+    const lit = (glow?.scale ?? 1) * scale
     const look: Look = {
-      shadow: addShape(this.scene, 'shadow').setScale(rules.shadow * scale),
+      shadow: addShape(this.scene, 'shadow'),
       inside: rules.isJelly ? addFrame(this.scene, CUBE_INSIDE, 0) : undefined,
-      glow: glow && addGlow(this.scene, glow).setScale(glow.scale, glow.scale * FLATNESS),
-      image: addFrame(this.scene, sheet, 0)
-        .setScale(scale)
-        .setAlpha(rules.isJelly ? JELLY : (title?.opacity ?? 1)),
+      glow: glow && addGlow(this.scene, glow).setScale(lit, lit * FLATNESS),
+      image: addFrame(this.scene, MONSTER_SHEETS[kind], 0).setAlpha(title?.opacity ?? 1),
       phase: Math.random() * 10,
     }
     this.looks.set(monster, look)
@@ -99,12 +95,19 @@ export class MonstersView {
     brightness: number,
     isPointedAt: boolean
   ) {
-    const { image, shadow, inside } = look
-    const { kind, isAlive, title, flash, rules } = monster
+    const { image, shadow, inside, glow } = look
+    const { kind, isAlive, title, flash, rules, direction, scale, lift, actor } = monster
+    // A boss in the hands of a script stands as that wants it
+    const { sx, sy, turn, shade } = actor ?? { sx: 1, sy: 1, turn: 0, shade: 1 }
+    const aside = Math.round(actor?.aside ?? 0)
     const clock = time + look.phase
-    image.setTexture(...frameAt(MONSTER_SHEETS[kind], this.frameOf(monster, clock)))
-    standAt(image, monster, isAlive ? 'body' : 'fallen')
-    for (const under of [shadow, look.glow]) if (under) standAt(under, monster, 'shadow', -1)
+    const [animation, seconds] = pictureOf(monster, clock)
+    const frame = actor?.frame ?? frameOf(kind, animation, direction, seconds)
+    image.setTexture(...frameAt(MONSTER_SHEETS[kind], frame))
+    standAt(image, monster, isAlive ? 'body' : 'fallen', lift)
+    image.setScale(scale * sx, scale * sy).setRotation(turn).x += aside
+    standAt(shadow, monster, 'shadow', -1).setScale(rules.shadow * scale * shade * shadeAt(lift))
+    if (glow) standAt(glow, monster, 'shadow', lift / 2 - 1).x += aside
     if (rules.isJelly) this.wobble(monster, look, clock)
     if (inside) standAt(inside, monster, 'inside').setTint(this.tintFor(brightness))
 
@@ -114,25 +117,11 @@ export class MonstersView {
       image.setTint(TINTS.none).setTintMode(TintModes.FILL)
       return
     }
-    const tint = this.tintFor(brightness)
-    image.setTint(title ? multiplyTints(tint, title.tint) : tint)
+    const light = this.tintFor(brightness)
+    const tint = actor?.tint ? tintOf(actor.tint) : title?.tint
+    image.setTint(tint === undefined ? light : multiplyTints(light, tint))
     // Under the mouse it gleams already, so there a hit puts that out
     lightUp(image, isPointedAt !== isHit ? GLEAMS.foe : undefined)
-  }
-
-  private frameOf(monster: Monster, clock: number): number {
-    const { kind, state, time, direction, rules } = monster
-    const { meta } = MONSTER_SHEETS[kind]
-    const { anims } = meta
-    const name = animationOf(monster).find((animation) => animation in anims)
-    const range = anims[name ?? 'walk'] ?? anims.idle ?? [0, 1]
-    const [, count] = range
-    let step = 0
-    if (name === 'die') step = time * FALL_FPS
-    else if (state === 'attacking') step = (time / rules.attackTime) * count
-    else if (name === 'walk') step = (clock * monster.treads) % count
-    else if (name === 'idle') step = (clock * IDLE_FPS) % count
-    return frameIn(meta, range, direction, step)
   }
 
   // Jelly: it trembles, faster as it slides along, swells as it strikes and sinks when it dies

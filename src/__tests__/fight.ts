@@ -2,15 +2,19 @@ import { vi } from 'vitest'
 import { found } from './found'
 import { crypt } from './map'
 import { startRun } from './run'
-import { Fight, RULE_STEP, type Show } from '../game/rules/fight'
+import { Fight, RULE_STEP, type NumberKind, type Show } from '../game/rules/fight'
 import { Hero } from '../game/rules/hero'
 import { spanOf } from '../game/rules/levels'
 import type { Monster } from '../game/rules/monster'
+import { isPicture, type Thing } from '../game/rules/things'
+import type { Point } from '../game/iso'
 import { fill } from '../game/run'
 import type { HeroClass } from '../game/types'
 import {
   cellIndexAt,
   indexAt,
+  pointAt,
+  type Level,
   type LevelObject,
   type MonsterKind,
   type Spawn,
@@ -21,10 +25,13 @@ export const HALL = Array.from({ length: 13 }, () => '.'.repeat(21))
 export const HERO = { x: 10.5, y: 6.5 }
 
 export const show = {
+  isStill: false,
   number: vi.fn(),
   burst: vi.fn(),
   flare: vi.fn(),
   shake: vi.fn(),
+  kick: vi.fn(),
+  freeze: vi.fn(),
   scorch: vi.fn(),
   play: vi.fn(),
   change: vi.fn(),
@@ -32,6 +39,8 @@ export const show = {
 } satisfies Show
 
 export const burstsOf = (kind: string) => show.burst.mock.calls.filter(([other]) => other === kind)
+export const numbersOf = (kind: NumberKind) =>
+  show.number.mock.calls.flatMap(([other, amount]) => (other === kind ? [amount as number] : []))
 
 export const put = (kind: MonsterKind, x: number, y: number): Spawn => ({ kind, x, y })
 
@@ -39,7 +48,14 @@ export const put = (kind: MonsterKind, x: number, y: number): Spawn => ({ kind, 
 export function startFight(
   cls: HeroClass,
   monsters: Spawn[] = [],
-  { rows = HALL, objects = [] as LevelObject[], level = 5, rooms = 1 } = {}
+  {
+    rows = HALL,
+    objects = [] as LevelObject[],
+    level = 5,
+    rooms = 1,
+    // The kinds whose pictures are still on their way
+    missing = new Set<MonsterKind>(),
+  } = {}
 ) {
   const { level: hall, walk } = crypt(rows, monsters)
   for (const object of objects) {
@@ -57,16 +73,16 @@ export function startFight(
   fill(run)
   const hero = new Hero(HERO, walk)
   const inSight = new Uint8Array(hall.width * hall.height).fill(1)
-  const fight = new Fight(hall, hero, walk, inSight, show, () => run)
+  const hasArt = (kind: MonsterKind) => !missing.has(kind)
+  const fight = new Fight(hall, hero, walk, inSight, show, () => run, hasArt)
   return { hall, run, hero, inSight, fight }
 }
 
-// So many seconds of it in steps, as the scene goes on; move takes the hero through each
+// So many seconds of it in steps, as the scene goes on; move takes the hero through each, who else stands
 export function playFor(
   seconds: number,
-  { run, fight }: Pick<ReturnType<typeof startFight>, 'run' | 'fight'>,
-  move: (dt: number) => void,
-  step = RULE_STEP
+  { run, hero, fight }: Pick<ReturnType<typeof startFight>, 'run' | 'hero' | 'fight'>,
+  { step = RULE_STEP, move = (dt: number) => hero.update(dt, null) } = {}
 ) {
   for (let left = seconds; left > 1e-9; left -= step) {
     run.time += step
@@ -75,7 +91,41 @@ export function playFor(
   }
 }
 
-const ENDLESS = 10000
+export const ENDLESS = 10000
+
+// The step these tests go on by
+export const STEP = 1 / 30
+
+// Rock or water in place of the hall's floor, wherever it says so
+export function lay(hall: Level, kind: null | 'water', isThere: (cell: Point) => boolean) {
+  hall.floor.forEach((_, cell) => {
+    if (!isThere(pointAt(hall, cell))) return
+    hall.floor[cell] = kind
+    hall.blocked[cell] = 1
+  })
+}
+// A passage in place of the room there
+export function leaveRoom(hall: Level, isThere: (cell: Point) => boolean) {
+  hall.room = hall.room.map((room, cell) => (isThere(pointAt(hall, cell)) ? -1 : room))
+}
+
+// The name of the picture an attack has put there
+export const keyOf = ({ art }: Thing) => (isPicture(art) ? art.key : '')
+
+// Bosses awake beside a hero who is hard to kill, with nothing to do but what a test has them begin
+export function startBosses(...spots: Spawn[]) {
+  const game = startFight('fighter', spots)
+  const { run, hero, fight } = game
+  run.health = ENDLESS
+  for (const monster of fight.monsters) {
+    monster.enter('chasing')
+    Object.assign(monster, { moves: undefined, rest: Infinity })
+  }
+  // He stands, or walks on that way
+  const play = (seconds: number, way: Point | null = null) =>
+    playFor(seconds, game, { step: STEP, move: (dt) => hero.update(dt, way) })
+  return { ...game, boss: found(fight.monsters[0], 'boss'), play }
+}
 
 // One that neither moves nor dies
 export function dummyOf(monster: Monster | undefined) {

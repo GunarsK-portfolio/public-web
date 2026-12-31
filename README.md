@@ -203,7 +203,7 @@ API service configuration is in `src/services/api.ts`.
 
 `views/Play.vue` paints the title card first and then loads the engine, the art
 and the level. "Plain version" leads to `/resume`; the site opens there from then
-on, until the visitor enters the game again (`public/theme.js`, `useGameSave`).
+on, until the visitor presses "Enter" again (`public/theme.js`, `useGameSave`).
 
 `src/game/` stands on its own, and ESLint holds its borders:
 
@@ -211,13 +211,19 @@ on, until the visitor enters the game again (`public/theme.js`, `useGameSave`).
   and talks to the running game through its `createGame`
 - Nothing in it imports Vue or the app
 - `index.ts`, `scenes/` and `systems/` are the only files that import Phaser;
-  `art/`, `rules/` and `world/` do not, so unit tests cover them
+  `art/`, `attacks/`, `rules/` and `world/` do not, so unit tests cover them
+- Each boss in `attacks/` is a chunk of its own that loads with its level: every
+  attack is a script for the stage in `rules/`, which plays it
 
 `/?seed=1` makes the same level each time, for the same number of featured
 projects: each has a chest, up to three, and there are three when the API does
 not answer. `&class=fighter` picks the class, and `&setting=` the place: `crypt`,
 `castle`, `mines`, `forest`, `city` or `swamp`. Such a run shows its load time and
 frame rate at the window's left edge and puts the scene on `window.__game`.
+
+`/?fight=creep` skips the title card and starts at level 5 in front of that boss,
+one of `BOSS_KINDS` in `world/level.ts`, in a place that has it:
+`&setting=` picks one of those, else it is rolled, or with `&seed=` the first.
 
 The sprite sheets in `src/game/art/sheets/` are baked in the `sprite-tools` repo.
 

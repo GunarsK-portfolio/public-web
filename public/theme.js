@@ -11,13 +11,16 @@
   const isReturn = () =>
     ['reload', 'back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type)
 
-  // A reload, the back button, a link of our own in a new tab and a test run still lead to the game
+  const asksFor = (name) => new URLSearchParams(location.search).has(name)
+
+  // A reload, the back button, a link of our own in a new tab, a test run and a boss's fight still lead to the game
   if (
     isGame() &&
     read('game').includes('"plain":true') &&
     !isReturn() &&
     !document.referrer.startsWith(`${location.origin}/`) &&
-    !new URLSearchParams(location.search).has('seed')
+    !asksFor('seed') &&
+    !asksFor('fight')
   ) {
     history.replaceState(null, '', '/resume')
   }

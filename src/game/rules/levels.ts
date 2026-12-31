@@ -6,6 +6,7 @@ export type ByLevel = readonly [number, number, number, number, number]
 
 // The experience each level needs, as the SRD has it
 const THRESHOLDS: ByLevel = [0, 300, 900, 2700, 6500]
+export const TOP_LEVEL = THRESHOLDS.length
 // The level the seal opens at
 export const SEAL_LEVEL = 4
 // For a room found, and for an object read for the first time: loot, coffee and the hoard are worth enough by themselves

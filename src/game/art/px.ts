@@ -1,3 +1,5 @@
+import { mix, type Point } from '../iso'
+
 export function penFor(
   canvas: HTMLCanvasElement,
   settings?: CanvasRenderingContext2DSettings
@@ -15,21 +17,63 @@ export function penOn(width: number, height: number): CanvasRenderingContext2D {
   return penFor(canvas, { willReadFrequently: true })
 }
 
+// Its pixels there, each as palette.ts packs a colour
+export const pixelsOf = (
+  pen: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+) => new Uint32Array(pen.getImageData(x, y, width, height).data.buffer)
+
+// Puts each pixel of a picture in the colour it is told, and clears what it is told none for
+export function fill(
+  pen: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  colourAt: (x: number, y: number, i: number) => number
+) {
+  const image = pen.createImageData(width, height)
+  const pixels = new Uint32Array(image.data.buffer)
+  for (let i = 0; i < pixels.length; i++) pixels[i] = colourAt(i % width, Math.floor(i / width), i)
+  pen.putImageData(image, 0, 0)
+}
+
 // The size a picture has on the page: twice its own, in rem, so it grows with the text
 export const shownAt = (size: number) => `${(2 * size) / 16}rem`
 
-type Corner = readonly [x: number, y: number]
+// One of a shape's
+export type Corner = readonly [x: number, y: number]
+export const cornerOf = ({ x, y }: Point): Corner => [x, y]
+// So far from one to another
+export const between = ([ax, ay]: Corner, [bx, by]: Corner, share: number): Corner => [
+  mix(ax, bx, share),
+  mix(ay, by, share),
+]
 
 // A small picture painted pixel by pixel, so its shapes have no soft edges
 export class Px {
-  private readonly pen: CanvasRenderingContext2D
-
-  constructor(width: number, height: number) {
-    this.pen = penOn(width, height)
-  }
+  constructor(
+    width: number,
+    height: number,
+    readonly pen = penOn(width, height)
+  ) {}
 
   get canvas() {
     return this.pen.canvas
+  }
+
+  // Over what is there: each pixel in the colour it is told, or as it is
+  each(colourAt: (x: number, y: number) => string | undefined) {
+    const { width, height } = this.canvas
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const colour = colourAt(x, y)
+        if (!colour) continue
+        this.pen.fillStyle = colour
+        this.pen.fillRect(x, y, 1, 1)
+      }
+    return this
   }
 
   // Each '#' of the rows is a pixel

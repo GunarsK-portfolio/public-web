@@ -11,7 +11,7 @@ import {
   show,
   startFight,
 } from '../../__tests__/fight'
-import { distance, type Point } from '../iso'
+import { distance, pointOf, type Point } from '../iso'
 import type { LevelObject } from '../world/level'
 import { RULE_STEP as STEP, type Aim } from './fight'
 import { Orders } from './orders'
@@ -27,13 +27,15 @@ function start(...given: Parameters<typeof startFight>) {
 }
 
 const play = (seconds: number, steer: Point | null = null) =>
-  playFor(seconds, game, (dt) => orders.update(dt, steer))
+  playFor(seconds, game, { move: (dt) => orders.update(dt, steer) })
 
 // With the first ability asked for in each picture, as while its key is held
 const hold = (seconds: number, aim: Aim, steer: Point | null = null) =>
-  playFor(seconds, game, (dt) => {
-    orders.hold(aim)
-    orders.update(dt, steer)
+  playFor(seconds, game, {
+    move: (dt) => {
+      orders.hold(aim)
+      orders.update(dt, steer)
+    },
   })
 
 const AHEAD = { x: 1, y: 0 }
@@ -237,11 +239,12 @@ describe('an ability', () => {
     orders.act('firebolt', monster)
     const { hero } = game
     let walked = 0
-    playFor(9, game, (dt) => {
-      const from = { x: hero.x, y: hero.y }
+    const move = (dt: number) => {
+      const from = pointOf(hero)
       orders.update(dt, null)
       walked += distance(from, hero)
-    })
+    }
+    playFor(9, game, { move })
     expect(lostBy(monster)).toBeGreaterThan(0)
     if (mark === '~') expect(walked).toBeLessThan(3)
   })
@@ -392,6 +395,19 @@ describe('an ability', () => {
       expect(monster.isAlive).toBe(false)
       expect(game.run.rests.has(id)).toBe(isDone)
     }
+  })
+
+  it('ends as its monster goes where nothing finds it', () => {
+    start('fighter', [put('monolith', 17, 6)])
+    const { fight, hero } = game
+    const monster = dummyOf(fight.monsters[0])
+    orders.act('strike', monster)
+    play(0.5)
+    expect(hero.isOnTheMove).toBe(true)
+    vi.spyOn(monster, 'canBeHit', 'get').mockReturnValue(false)
+    play(2 * STEP)
+    expect(hero.isOnTheMove).toBe(false)
+    expect(fight.foe).toBeUndefined()
   })
 
   it('he has not learned is refused at once and leaves one that waits', () => {

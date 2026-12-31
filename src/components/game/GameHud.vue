@@ -118,6 +118,13 @@ body:has(.app-toast) .game-hud__banner {
   grid-area: experience;
 }
 
+/* In a low window the floor at the hero's feet lies under it, and a tap is for that */
+@media (pointer: coarse) {
+  .game-hud__foot > .game-hud__experience {
+    pointer-events: none;
+  }
+}
+
 .game-hud__abilities {
   grid-area: abilities;
   justify-self: center;

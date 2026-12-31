@@ -1,6 +1,8 @@
 export interface Random {
   // Both ends included
   int: (from: number, to: number) => number
+  // Any number from the first up to the second
+  between: (from: number, to: number) => number
   pick: <T>(items: readonly T[]) => T
   shuffle: <T>(items: readonly T[]) => T[]
   // True this share of the time
@@ -19,6 +21,7 @@ export function createRandom(seed: number): Random {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
   const int = (from: number, to: number) => from + Math.floor(next() * (to - from + 1))
+  const between = (from: number, to: number) => from + next() * (to - from)
   const pick = <T>(items: readonly T[]) => {
     if (!items.length) throw new Error('Nothing to pick from')
     return items[int(0, items.length - 1)] as T
@@ -28,5 +31,5 @@ export function createRandom(seed: number): Random {
     return items.map(() => rest.splice(int(0, rest.length - 1), 1)[0] as T)
   }
   const chance = (share: number) => next() < share
-  return { int, pick, shuffle, chance }
+  return { int, between, pick, shuffle, chance }
 }

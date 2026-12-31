@@ -1,10 +1,10 @@
 import { BlendModes, type GameObjects, type Scene } from 'phaser'
-import { RECIPES, within, type BurstKind, type Recipe } from '../art/bursts'
+import { oneOf, RECIPES, within, type BurstKind, type Recipe } from '../art/bursts'
 import { SPECK } from '../art/effects'
-import { depthAt, FLATNESS, toScreen, type Point } from '../iso'
+import { depthAt, FLATNESS, mix, stepAt, toScreen, TURN, type Point } from '../iso'
 import { addShape } from './textures'
 
-const MOST = 400
+const MOST = 700
 const SIZE = [2, 0] as const
 // The share of its speed one loses in a second
 const SLOWS = 1.5
@@ -32,29 +32,28 @@ export class Particles {
   }
 
   // From a point of the level, so many pixels above the floor
-  readonly burst = (kind: BurstKind, at: Point, height: number) => {
-    const recipe: Recipe = RECIPES[kind]
+  readonly burst = (kind: BurstKind | Recipe, at: Point, height: number) => {
+    const recipe: Recipe = typeof kind === 'string' ? RECIPES[kind] : kind
     const from = toScreen(at)
     // Those of one blend mode lie together, or each change between the two would be a draw call
     const depth = depthAt(at, recipe.glows ? 'spark' : 'dust')
     for (let i = 0; i < recipe.count && this.flying.length < MOST; i++) {
-      const angle = Math.random() * 2 * Math.PI
+      const way = stepAt(within([0, TURN]))
       const speed = within(recipe.speed)
       const life = within(recipe.life)
-      const colour = recipe.colours[Math.floor(Math.random() * recipe.colours.length)]
       const image = (this.spare.pop() ?? addShape(this.scene, 'speck'))
         .setVisible(true)
         .setBlendMode(recipe.glows ? BlendModes.ADD : BlendModes.NORMAL)
         .setDepth(depth)
-        .setTint(colour)
+        .setTint(oneOf(recipe.colours))
       this.flying.push({
         image,
         recipe,
         x: from.x,
         y: from.y - height,
-        dx: Math.cos(angle) * speed,
+        dx: way.x * speed,
         // Flattened as the floor is
-        dy: Math.sin(angle) * speed * FLATNESS,
+        dy: way.y * speed * FLATNESS - (recipe.up ?? 0),
         left: life,
         life,
       })
@@ -72,7 +71,7 @@ export class Particles {
       particle.dy *= 1 - dt * SLOWS
       const share = Math.max(0, particle.left / life)
       const [first, last] = recipe.size ?? SIZE
-      const size = Math.max(1, Math.round(last + (first - last) * share))
+      const size = Math.max(1, Math.round(mix(last, first, share)))
       image
         .setPosition(Math.round(particle.x), Math.round(particle.y))
         .setScale(size / SPECK)

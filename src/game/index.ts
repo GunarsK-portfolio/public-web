@@ -48,6 +48,8 @@ export function createGame(parent: HTMLElement, options: GameOptions): GameHandl
       type: WEBGL,
       parent,
       pixelArt: true,
+      // Phaser makes a shader for each number of pictures in a batch, 20 ms each time: the first screen needs both of these
+      maxTextures: 2,
       // Nothing uses one, and Phaser throws making it while the browser has taken the WebGL context away
       stencil: false,
       // On a laptop with two graphics cards the small one is plenty

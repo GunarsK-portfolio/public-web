@@ -1,4 +1,4 @@
-import { along, cellsAround, distance, towards, type Point } from '../iso'
+import { along, cellsAround, clamp, distance, towards, type Point } from '../iso'
 import {
   cellsOf,
   indexAt,
@@ -172,7 +172,7 @@ function passage(random: Random, isWinding: boolean, from: Point, to: Point): Po
   return Array.from({ length: distance(from, to) + 1 }, (_, step) => {
     if (isWinding && step % 2) {
       const next = drift + (random.chance(0.5) ? -1 : 1)
-      drift = Math.max(-MOST_DRIFT, Math.min(MOST_DRIFT, next))
+      drift = clamp(next, -MOST_DRIFT, MOST_DRIFT)
     }
     const share = Math.sin((Math.min(1, (step + 1) / DRIFTS_IN) * Math.PI) / 2)
     return along(along(from, way, step), across, Math.round(drift * share))

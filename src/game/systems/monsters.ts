@@ -1,10 +1,11 @@
 import { TintModes, type GameObjects, type Scene } from 'phaser'
-import { GLEAMS, TINTS } from '../art/palette'
+import { GLEAMS, TINTS, tintOf } from '../art/palette'
 import { CUBE_INSIDE, fallOf, frameOf, MONSTER_SHEETS } from '../art/sheets'
 import { FLATNESS } from '../iso'
 import { multiplyTints, type TintFor } from '../rules/light'
 import type { Monster } from '../rules/monster'
-import { addFrame, addGlow, addShape, frameAt, lightUp, standAt } from './textures'
+import { isBossKind } from '../world/level'
+import { addFrame, addGlow, addShape, frameAt, lightUp, shadeAt, standAt } from './textures'
 
 // How much of what floats in the cube its jelly hides
 const JELLY = 0.78
@@ -22,9 +23,9 @@ interface Look {
 
 // What it is seen doing, and for how long: a breath and a walk go on from one to the next
 function pictureOf(monster: Monster, clock: number): [animation: string, seconds: number] {
-  const { state, time, isWalking, swing, act, flinch, speed, rules } = monster
+  const { state, time, isWalking, act, flinch, speed, rules } = monster
   if (state === 'dead' || state === 'down') return ['die', time]
-  if (state === 'attacking') return [swing, time]
+  if (state === 'attacking') return ['attack', time]
   if (state === 'acting') return [act, time]
   if (state === 'stunned' || flinch > 0) return ['hit', clock]
   return isWalking ? ['walk', (clock * speed) / rules.speed] : ['idle', clock]
@@ -51,12 +52,19 @@ export class MonstersView {
       const look = this.looks.get(monster) ?? (brightness ? this.dress(monster) : undefined)
       if (!look) continue
       const isGone = this.sinkOf(monster) >= 1
-      const isSeen = brightness !== undefined && !isGone
+      const isSeen = brightness !== undefined && !isGone && monster.actor?.isVisible !== false
       look.image.setVisible(isSeen)
       for (const part of [look.shadow, look.inside, look.glow])
         part?.setVisible(isSeen && monster.isAlive)
       if (isSeen) this.draw(monster, look, time, brightness, monster === pointedAt)
     }
+  }
+
+  // Those a hero can vanish behind
+  get bosses() {
+    return [...this.looks].flatMap(([{ isAlive, kind }, { image }]) =>
+      isAlive && image.visible && isBossKind(kind) ? [image] : []
+    )
   }
 
   private dress(monster: Monster): Look {
@@ -87,16 +95,19 @@ export class MonstersView {
     brightness: number,
     isPointedAt: boolean
   ) {
-    const { image, shadow, inside } = look
-    const { kind, isAlive, title, flash, rules, direction, scale } = monster
+    const { image, shadow, inside, glow } = look
+    const { kind, isAlive, title, flash, rules, direction, scale, lift, actor } = monster
+    // A boss in the hands of a script stands as that wants it
+    const { sx, sy, turn, shade } = actor ?? { sx: 1, sy: 1, turn: 0, shade: 1 }
+    const aside = Math.round(actor?.aside ?? 0)
     const clock = time + look.phase
     const [animation, seconds] = pictureOf(monster, clock)
-    const frame = frameOf(kind, animation, direction, seconds)
+    const frame = actor?.frame ?? frameOf(kind, animation, direction, seconds)
     image.setTexture(...frameAt(MONSTER_SHEETS[kind], frame))
-    standAt(image, monster, isAlive ? 'body' : 'fallen')
-    image.setScale(scale)
-    shadow.setScale(rules.shadow * scale)
-    for (const under of [shadow, look.glow]) if (under) standAt(under, monster, 'shadow', -1)
+    standAt(image, monster, isAlive ? 'body' : 'fallen', lift)
+    image.setScale(scale * sx, scale * sy).setRotation(turn).x += aside
+    standAt(shadow, monster, 'shadow', -1).setScale(rules.shadow * scale * shade * shadeAt(lift))
+    if (glow) standAt(glow, monster, 'shadow', lift / 2 - 1).x += aside
     if (rules.isJelly) this.wobble(monster, look, clock)
     if (inside) standAt(inside, monster, 'inside').setTint(this.tintFor(brightness))
 
@@ -106,8 +117,9 @@ export class MonstersView {
       image.setTint(TINTS.none).setTintMode(TintModes.FILL)
       return
     }
-    const tint = this.tintFor(brightness)
-    image.setTint(title ? multiplyTints(tint, title.tint) : tint)
+    const light = this.tintFor(brightness)
+    const tint = actor?.tint ? tintOf(actor.tint) : title?.tint
+    image.setTint(tint === undefined ? light : multiplyTints(light, tint))
     // Under the mouse it gleams already, so there a hit puts that out
     lightUp(image, isPointedAt !== isHit ? GLEAMS.foe : undefined)
   }

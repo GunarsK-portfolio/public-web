@@ -1,7 +1,8 @@
 import { Loader, Renderer, Scale, Scene, Scenes } from 'phaser'
 import { VOID } from '../art/palette'
 import { CUBE_INSIDE, HERO_SHEETS, MONSTER_SHEETS, PROPS, TILES } from '../art/sheets'
-import { Eye } from '../rules/eye'
+import { hasAttacks, loadAttacks } from '../attacks'
+import { Eye, upFor } from '../rules/eye'
 import { Fight, RULE_STEP } from '../rules/fight'
 import { Hero, homeOf } from '../rules/hero'
 import { createTintFor } from '../rules/light'
@@ -23,6 +24,7 @@ import { LootView } from '../systems/loot'
 import { MonstersView } from '../systems/monsters'
 import { Particles } from '../systems/particles'
 import { ProjectilesView } from '../systems/projectiles'
+import { ThingsView } from '../systems/things'
 import {
   dropSheet,
   hasPage,
@@ -46,6 +48,9 @@ const sheetsOf = (kinds: readonly MonsterKind[]) =>
 const BOSS_SHEETS = sheetsOf(BOSS_KINDS)
 // Seconds until a page that failed is asked for again
 const RETRY = 5
+// The share of its speed the game goes on at while it stands still, and the longest it does
+const FROZEN = 0.0001
+const LONGEST_FREEZE = 0.2
 
 // Wires the systems together; the rules are theirs
 export class PlayScene extends Scene {
@@ -66,7 +71,10 @@ export class PlayScene extends Scene {
   private lootView!: LootView
   private projectilesView!: ProjectilesView
   private flamesView!: FlamesView
-  // The bosses' of this level, the final one's last, and when each asked for may be asked for again
+  private thingsView!: ThingsView
+  // Seconds it still stands still
+  private frozen = 0
+  // The bosses' of this level, the final one's last, and when each that was asked for may be again
   private latePages: Page[] = []
   private readonly dueAt = new Map<string, number>()
   // Another level is asked for and not there yet
@@ -86,10 +94,8 @@ export class PlayScene extends Scene {
     this.load.once(Loader.Events.FILE_LOAD_ERROR, ({ key }: Loader.File) =>
       on.error(new Error(`The art did not load: ${key}`))
     )
-    const { boss } = this.run
-    // The one he starts in front of, and all that stand with it, are there from the start
-    const met = sheetsOf(boss ? metWith(boss) : [])
     const common = Object.values(MONSTER_SHEETS).filter((sheet) => !BOSS_SHEETS.includes(sheet))
+    const met = sheetsOf(this.met)
     const sheets = [...Object.values(HERO_SHEETS), ...common, ...met, CUBE_INSIDE, PROPS, TILES]
     for (const page of sheets.flatMap(pagesOf)) loadPage(this, page)
   }
@@ -115,6 +121,7 @@ export class PlayScene extends Scene {
     this.monstersView = new MonstersView(this, tintFor, reducedMotion)
     this.lootView = new LootView(this, tintFor)
     this.projectilesView = new ProjectilesView(this, this.particles)
+    this.thingsView = new ThingsView(this, tintFor)
     const { explored, inSight } = this.light
     this.fight = this.buildFight()
     const isOpen = (at: Point) => canStand(this.fight.walk, at, 0)
@@ -133,8 +140,24 @@ export class PlayScene extends Scene {
     this.events.once(Scenes.Events.SHUTDOWN, this.tidy)
     this.events.once(Scenes.Events.DESTROY, this.tidy)
     this.events.once(Scenes.Events.POST_UPDATE, () => {
-      if (!this.isStale) on.ready()
+      const { level } = this
+      // Nothing to the page once he has left it or picked another
+      const tell = (done: () => void) => {
+        if (this.level === level && !this.isStale) done()
+      }
+      // One that stays away would leave its boss out and the seal shut, so he does not begin without them
+      const kinds = new Set(level.monsters.map(({ kind }) => kind))
+      Promise.all([...kinds].map(loadAttacks)).then(
+        () => tell(on.ready),
+        (error: Error) => tell(() => on.error(error))
+      )
     })
+  }
+
+  // The one he starts in front of and all that stand with it, there from the start
+  private get met() {
+    const { boss } = this.run
+    return boss ? metWith(boss) : []
   }
 
   // Whether something moves, or loads; the torches alone need few pictures
@@ -158,7 +181,9 @@ export class PlayScene extends Scene {
       if (!this.load.isLoading()) this.scene.restart()
       return
     }
-    const dt = Math.min(MAX_STEP, delta / 1000)
+    const real = Math.min(MAX_STEP, delta / 1000)
+    const dt = this.frozen > 0 ? real * FROZEN : real
+    this.frozen -= real
     const seconds = time / 1000
     const { effects, fight, heroSystem, light, particles, projectilesView } = this
     const { hero } = heroSystem
@@ -171,14 +196,19 @@ export class PlayScene extends Scene {
     projectilesView.update(dt, fight.projectiles, fight.isSeen)
     particles.update(dt)
     this.flamesView.update(dt, fight.fires, fight.isSeen)
-    const lamps = [...effects.lamps, ...projectilesView.lampsOf(fight.projectiles)]
-    light.update(hero, effects.flickerAt(seconds), lamps)
-    this.view.update(hero)
+    const { stage } = fight
+    const flying = projectilesView.lampsOf(fight.projectiles)
+    const lamps = [...effects.lamps, ...flying, ...stage.lamps]
+    light.update(hero, effects.flickerAt(seconds), lamps, stage.darkness)
     const pointedAt = this.controls.hovered
+    this.thingsView.update(stage, light.brightnessAt, pointedAt)
+    this.view.update(hero)
+    this.view.blow(stage.gusts)
     this.monstersView.update(seconds, fight.monsters, light.brightnessAt, pointedAt)
     this.lootView.update(fight.loot.drops, light.brightnessAt, pointedAt)
     this.view.pointAt(pointedAt)
-    this.heroView.update(seconds, dt, light.brightnessAt(hero))
+    const bosses = [...this.monstersView.bosses, ...this.thingsView.bodies]
+    this.heroView.update(seconds, dt, light.brightnessAt(hero), bosses)
     this.look(dt)
     this.report.update(dt, this.run, hero, pointedAt ?? heroSystem.target)
   }
@@ -210,18 +240,23 @@ export class PlayScene extends Scene {
   private buildFight() {
     const walk = walkOn(this.level, () => this.run.isSealOpen)
     const hero = new Hero(homeOf(this.level, this.run.boss), walk)
-    const { number, flare, shake } = this.effects
+    const { number, flare, shake, kick } = this.effects
     const show = {
+      isStill: this.options.reducedMotion,
       number,
       flare,
       shake,
+      kick,
+      freeze: (seconds: number) => {
+        this.frozen = Math.min(LONGEST_FREEZE, seconds)
+      },
       burst: this.particles.burst,
       scorch: this.view.scorch,
       play: this.sfx.play,
       change: this.light.lookAgain,
       refuse: this.options.on.refused,
     }
-    const hasArt = (kind: MonsterKind) => hasSheet(this, MONSTER_SHEETS[kind])
+    const hasArt = (kind: MonsterKind) => hasSheet(this, MONSTER_SHEETS[kind]) && hasAttacks(kind)
     return new Fight(this.level, hero, walk, this.light.inSight, show, this.runOf, hasArt)
   }
 
@@ -259,8 +294,8 @@ export class PlayScene extends Scene {
   }
 
   private look(dt: number) {
-    const { hero } = this.fight
-    this.eye.follow(toScreen(hero), dt)
+    const { hero, stage } = this.fight
+    this.eye.follow(toScreen(hero), dt, upFor(this.scale.height, hero, stage.bosses))
     const { x, y } = this.effects.tremble
     this.cameras.main.setScroll(
       this.eye.x + x - Math.floor(this.scale.width / 2),
@@ -276,5 +311,8 @@ export class PlayScene extends Scene {
     this.renderer.off(Renderer.Events.RESTORE_WEBGL, this.view.drawFloor)
     this.controls.destroy()
     this.light.destroy()
+    this.thingsView.destroy()
+    // What it still waits for must not start the page's clock for a game that is gone
+    this.isStale = true
   }
 }

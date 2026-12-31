@@ -1,6 +1,6 @@
 import type { GameObjects, Scene } from 'phaser'
 import type { BurstKind } from '../art/bursts'
-import { stepAt, toScreen } from '../iso'
+import { angleAlong, stepAt, toScreen } from '../iso'
 import type { Lamp } from '../rules/light'
 import type { Projectile, ProjectileKind } from '../rules/projectiles'
 import type { Particles } from './particles'
@@ -56,7 +56,7 @@ export class ProjectilesView {
       image.setTexture(pictureAt(reel, age * FPS))
       standAt(image, shot, 'shot', flight.height)
       const way = toScreen(stepAt(angle))
-      if (isTurned) image.setRotation(Math.atan2(way.y, way.x))
+      if (isTurned) image.setRotation(angleAlong(way))
       else image.setFlipX(way.x < 0)
       if (trail && Math.random() < dt * TRAIL) this.particles.burst(trail, shot, flight.height)
     }

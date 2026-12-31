@@ -1,4 +1,5 @@
 import {
+  along,
   cellOf,
   cellsAround,
   centreOf,
@@ -7,7 +8,11 @@ import {
   distance,
   lengthOf,
   nearest,
+  offset,
+  ORIGIN,
+  pointOf,
   towards,
+  turned,
   type Point,
 } from '../iso'
 import { canStand, FAR, flowTo, hasClearWay, stepsFrom, type Walk } from '../world/grid'
@@ -122,7 +127,7 @@ export class Body {
   y: number
   direction: number
   isWalking = false
-  private heading: Point = { x: 0, y: 0 }
+  private heading = ORIGIN
   private still = 0
   private detour = 0
   private squeeze = 0
@@ -136,7 +141,7 @@ export class Body {
   ) {
     this.x = x
     this.y = y
-    this.mark = { x, y }
+    this.mark = pointOf(this)
     this.direction = direction
   }
 
@@ -147,7 +152,7 @@ export class Body {
 
   face(point: Point) {
     this.direction = directionTo(this, point)
-    this.heading = { x: 0, y: 0 }
+    this.heading = ORIGIN
   }
 
   // Goes there if it fits; tells whether it did
@@ -170,9 +175,9 @@ export class Body {
 
   // Moves by so many cells a second, and faces where it really goes: held by a corner it neither treads nor twitches
   move(dt: number, way: Point, speed: number, walk: Walk, hero: Point) {
-    const from = { x: this.x, y: this.y }
+    const from = pointOf(this)
     if (lengthOf(way) > 0.2) this.steer({ x: way.x * dt, y: way.y * dt }, walk)
-    const step = { x: this.x - from.x, y: this.y - from.y }
+    const step = offset(from, this)
     const kept = KEPT ** (dt * 60)
     const eased = (from: number, to: number) => from * kept + to * (1 - kept)
     this.heading = { x: eased(this.heading.x, step.x), y: eased(this.heading.y, step.y) }
@@ -194,19 +199,17 @@ export class Body {
       this.detour = DETOUR
     }
     this.since = 0
-    this.mark = { x: this.x, y: this.y }
+    this.mark = pointOf(this)
   }
 
-  private steer({ x, y }: Point, walk: Walk) {
-    const radius = this.squeeze ? Math.min(this.radius, SQUEEZED) : this.radius
-    const goes = (dx: number, dy: number) =>
-      this.stepTo({ x: this.x + dx, y: this.y + dy }, walk, radius)
-    for (const turn of TURNS) {
-      const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
-      if (goes(x * cos - y * sin, x * sin + y * cos)) return
-    }
+  private steer(step: Point, walk: Walk) {
+    // Where it does not fit as it stands, no step of its own width would lead it out
+    const isTight = this.squeeze > 0 || !canStand(walk, this, this.radius)
+    const radius = isTight ? Math.min(this.radius, SQUEEZED) : this.radius
+    const goes = (by: Point) => this.stepTo(along(this, by, 1), walk, radius)
+    if (TURNS.some((turn) => goes(turned(step, turn)))) return
     // Slid along one axis
-    goes(x, 0)
-    goes(0, y)
+    goes({ x: step.x, y: 0 })
+    goes({ x: 0, y: step.y })
   }
 }

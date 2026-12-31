@@ -96,7 +96,7 @@ export class Orders {
     this.next = () => {
       const now = aim ?? fight.foeFor(id)
       // The swing he was in may have killed the one it was for
-      const isGone = target instanceof Monster && !(now instanceof Monster && now.isAlive)
+      const isGone = target instanceof Monster && !(now instanceof Monster && now.canBeHit)
       const isVain = isGone && ABILITIES[id].aim === 'monster'
       // What waited before it has its turn if this one comes to nothing
       if (isVain || !this.begin(id, now, isInPlace)) next?.()
@@ -176,7 +176,7 @@ export class Orders {
   }
 
   private follow(dt: number, monster: Monster, ability: AbilityId, canWalk: boolean) {
-    if (!monster.isAlive) {
+    if (!monster.canBeHit) {
       this.giveUp()
     } else if (this.fight.canReach(ability, monster)) {
       this.hero.stop()

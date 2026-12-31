@@ -16,6 +16,9 @@ export const BONE = ['#a99f86', '#e6ddc2'] as const
 export const JELLY = ['#1d6b63', '#3fa38a'] as const
 export const GRAVE = ['#4a4466', '#8fa070'] as const
 export const SMOKE = ['#3a3038', '#5a4a48'] as const
+// What the floor breaks into: stone, and the soil of the forest and the swamp
+export const STONE = ['#2f2b38', '#47424f', '#676170', '#989197'] as const
+export const SOIL = ['#2a2118', '#3d3022', '#594733', '#7b674d'] as const
 export const BLADE = '#d8dee6'
 // What helps the hero: the ring at his feet and the glow of his globe
 export const AIDS: Record<Aid, string> = { shield: FROST[2], surge: '#ffb050' }
@@ -41,6 +44,26 @@ export const rgbOf = (colour: string): Rgb => [
   parseInt(colour.slice(3, 5), 16),
   parseInt(colour.slice(5, 7), 16),
 ]
+
+// Three numbers up to 255 as one
+export const hexOf = (...channels: number[]) =>
+  `#${channels.map((value) => Math.min(255, Math.round(value)).toString(16).padStart(2, '0')).join('')}`
+
+// As a canvas keeps a pixel: one number of its alpha, blue, green and red
+export const packed = (red: number, green: number, blue: number, alpha = 255) =>
+  ((alpha << 24) |
+    (Math.min(255, blue) << 16) |
+    (Math.min(255, green) << 8) |
+    Math.min(255, red)) >>>
+  0
+export const colourOf = (colour: string, alpha?: number) => packed(...rgbOf(colour), alpha)
+export const coloursOf = (colours: readonly string[]) => colours.map((colour) => colourOf(colour))
+export const redOf = (pixel: number) => pixel & 255
+export const greenOf = (pixel: number) => (pixel >> 8) & 255
+export const blueOf = (pixel: number) => (pixel >> 16) & 255
+// So many times as bright
+export const shaded = (pixel: number, share: number) =>
+  packed(redOf(pixel) * share, greenOf(pixel) * share, blueOf(pixel) * share)
 
 // As Phaser takes one
 export const tintOf = (colour: string) => parseInt(colour.slice(1), 16)

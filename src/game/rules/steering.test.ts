@@ -80,6 +80,14 @@ describe('Body', () => {
     expect(body.direction).toBe(2)
   })
 
+  it('walks away from a wall that it stands nearer to than it fits', () => {
+    const { walk } = map('.......', '.......', '.......')
+    const body = new Body({ x: 0.5, y: 1.5 }, WIDEST, 0)
+    expect(canStand(walk, body, WIDEST)).toBe(false)
+    for (let i = 0; i < 30; i++) body.move(FRAME, { x: 2, y: 0 }, 2, walk, { x: 6, y: 1.5 })
+    expect(body.x).toBeCloseTo(1.5)
+  })
+
   it('turns to where it walks as fast at twenty pictures a second as at sixty', () => {
     const [slow, fast] = [1 / 20, FRAME].map((dt) => {
       const body = new Body({ x: 0, y: 0 }, 0.3, 0)

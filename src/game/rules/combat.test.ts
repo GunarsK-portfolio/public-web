@@ -49,7 +49,9 @@ describe('hurtHero', () => {
     start('fighter')
     Object.assign(run.until, { shield: 6, surge: 6 })
     run.health = 1000
-    expect(new Set(Array.from({ length: 50 }, () => hurtHero(run, 3, true)))).toEqual(new Set([2]))
+    expect(new Set(Array.from({ length: 50 }, () => hurtHero(run, 3, 'sure')))).toEqual(
+      new Set([2])
+    )
   })
 
   it('leaves no less than nothing', () => {

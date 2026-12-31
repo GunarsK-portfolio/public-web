@@ -7,6 +7,8 @@ import {
   distance,
   lengthOf,
   nearest,
+  offset,
+  pointOf,
   type Point,
 } from '../iso'
 import { canStand, canStep, findPath, spotBefore, type Walk } from '../world/grid'
@@ -19,13 +21,15 @@ export const HERO_RADIUS = 0.28
 const BEFORE = 4.2
 const BEFORE_WIDE = 5.5
 // Cells a second
-const SPEED = 3.1
+export const SPEED = 3.1
 // How near the end of his way he stops
 export const ARRIVED = 0.02
 // How far from a click on a wall the hero looks for floor
 const NEAR = 2
 // Seconds before an ability's end that the next one may start
 export const EARLY = 0.12
+// Cells between two looks along a throw
+const LOOK_EVERY = 0.2
 const FLINCH = 0.22
 const FLASH = 0.1
 
@@ -34,6 +38,15 @@ interface Action {
   animation: string
   time: number
   length: number
+}
+
+// Off his feet: which way, how many cells of how many are left, how many a second, and how many pixels up at most
+interface Flight {
+  way: Point
+  left: number
+  cells: number
+  speed: number
+  hop: number
 }
 
 // Where he begins and rises again, and what he looks at there
@@ -66,6 +79,13 @@ export class Hero {
   flash = 0
   // Seconds since he fell
   downFor: number | undefined
+  // Seconds he has only stood and breathed
+  idleFor = 0
+  // Pixels above the floor, radians he leans to the right, and what his colours are multiplied by
+  lift = 0
+  turn = 0
+  tint: string | undefined
+  private flight: Flight | undefined
   private path: Point[] = []
 
   constructor(
@@ -83,11 +103,17 @@ export class Hero {
 
   // Whether his next picture differs from the last by more than a breath
   get isOnTheMove() {
-    return this.isWalking || this.path.length > 0 || Boolean(this.action) || this.flinch > 0
+    const { isWalking, path, action, flinch, isThrown } = this
+    return isWalking || path.length > 0 || Boolean(action) || flinch > 0 || isThrown
   }
 
   get isBusy() {
-    return this.action !== undefined && this.action.length - this.action.time > EARLY
+    const { action, isThrown } = this
+    return isThrown || (action !== undefined && action.length - action.time > EARLY)
+  }
+
+  get isThrown() {
+    return this.flight !== undefined
   }
 
   act(animation: string, length: number) {
@@ -101,27 +127,29 @@ export class Hero {
     this.flinch = FLINCH
   }
 
+  // Off his feet that way, until a wall or its end stops him; one who has fallen lies where he is
+  throw(way: Point, cells: number, speed: number, hop: number) {
+    if (this.downFor !== undefined) return
+    this.drop()
+    this.flight = { way, left: cells, cells, speed, hop }
+  }
+
   fall() {
-    this.stop()
-    this.action = undefined
-    this.isWalking = false
+    this.drop()
     this.downFor = 0
   }
 
-  revive() {
+  revive(home = this.home) {
     this.downFor = undefined
-    this.stop()
-    this.moveTo(this.home)
-    if (this.home.facing) this.face(this.home.facing)
+    this.drop()
+    this.moveTo(home)
+    if (home.facing) this.face(home.facing)
   }
 
-  // From there he goes on to where he was sent
   moveTo({ x, y }: Point) {
-    const end = this.path.at(-1)
     this.x = x
     this.y = y
-    this.stop()
-    if (end) this.goTo(end)
+    this.goOn()
   }
 
   face(point: Point) {
@@ -130,6 +158,15 @@ export class Hero {
 
   stop() {
     this.path = []
+  }
+
+  // All he was doing
+  private drop() {
+    this.stop()
+    this.action = undefined
+    this.isWalking = false
+    this.flight = undefined
+    this.lift = 0
   }
 
   // Tells whether there is a way
@@ -143,14 +180,23 @@ export class Hero {
     return true
   }
 
+  // To where he was sent, by the way from here
+  private goOn() {
+    const end = this.path.at(-1)
+    this.stop()
+    if (end) this.goTo(end)
+  }
+
   // steer: the way the keys point, over the path
   update(dt: number, steer: Point | null) {
     this.flash = Math.max(0, this.flash - dt)
     this.flinch = Math.max(0, this.flinch - dt)
+    this.idleFor = this.isWalking || this.action ? 0 : this.idleFor + dt
     if (this.downFor !== undefined) {
       this.downFor += dt
       return
     }
+    if (this.flight) return this.fly(dt, this.flight)
     if (steer) this.stop()
     if (this.action) {
       this.action.time += dt
@@ -170,6 +216,22 @@ export class Hero {
     if (!this.isWalking) this.stop()
   }
 
+  private fly(dt: number, flight: Flight) {
+    const { way, cells, speed, hop } = flight
+    const far = Math.min(flight.left, speed * dt)
+    flight.left -= far
+    // In short steps, so that he lands as near to a wall on a slow device
+    const steps = Math.ceil(far / LOOK_EVERY)
+    let moved = 0
+    for (let step = 0; step < steps; step++)
+      moved += this.move((way.x * far) / steps, (way.y * far) / steps)
+    const isOver = flight.left <= 0 || moved < far / 100
+    this.lift = isOver ? 0 : Math.sin((Math.PI * flight.left) / cells) * hop
+    if (!isOver) return
+    this.flight = undefined
+    this.goOn()
+  }
+
   private nearestFloor(point: Point): Point | undefined {
     const wanted = cellOf(point)
     if (this.walk(wanted.x, wanted.y)) return wanted
@@ -184,8 +246,7 @@ export class Hero {
   private wayAlongPath(): Point | null {
     for (let next = this.path[0]; next; next = this.path[0]) {
       const isLast = this.path.length === 1
-      if (distance(this, next) > (isLast ? ARRIVED : 0.35))
-        return { x: next.x - this.x, y: next.y - this.y }
+      if (distance(this, next) > (isLast ? ARRIVED : 0.35)) return offset(this, next)
       this.path.shift()
     }
     return null
@@ -193,7 +254,7 @@ export class Hero {
 
   // One axis at a time, so a wall is slid along
   private move(dx: number, dy: number) {
-    const before = { x: this.x, y: this.y }
+    const before = pointOf(this)
     if (canStep(this.walk, this, { x: this.x + dx, y: this.y }, HERO_RADIUS)) this.x += dx
     if (canStep(this.walk, this, { x: this.x, y: this.y + dy }, HERO_RADIUS)) this.y += dy
     return distance(before, this)

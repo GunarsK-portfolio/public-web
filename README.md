@@ -211,7 +211,9 @@ on, until the visitor presses "Enter" again (`public/theme.js`, `useGameSave`).
   and talks to the running game through its `createGame`
 - Nothing in it imports Vue or the app
 - `index.ts`, `scenes/` and `systems/` are the only files that import Phaser;
-  `art/`, `rules/` and `world/` do not, so unit tests cover them
+  `art/`, `attacks/`, `rules/` and `world/` do not, so unit tests cover them
+- Each boss in `attacks/` is a chunk of its own that loads with its level: every
+  attack is a script for the stage in `rules/`, which plays it
 
 `/?seed=1` makes the same level each time, for the same number of featured
 projects: each has a chest, up to three, and there are three when the API does

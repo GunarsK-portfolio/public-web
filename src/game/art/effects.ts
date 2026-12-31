@@ -33,33 +33,30 @@ const fire = (size: number, step: number) => {
 
 // A tongue of flame, its tip up and its base round, in hard bands; of the four each is smaller and more ragged
 function tongue(step: number, colours: readonly string[]) {
-  const px = new Px(14, 20)
-  const { width, height } = px.canvas
+  const [width, height] = [14, 20]
   const size = 1 - step * 0.16
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
-      // From its tip to its base, and how wide it is there
-      const down = ((y + 0.5) / height - 1 + size) / size
-      if (down < 0) continue
-      const isBase = down > 0.7
-      const round = isBase ? Math.sqrt(1 - ((down - 0.7) / 0.3) ** 2) : (down / 0.7) ** 0.85
-      const wide = round * size * (step === 3 ? 0.8 : 1)
-      const sway = Math.sin(down * 7 + step * 1.9) * 0.16 * (1 - down)
-      const off = Math.abs((x + 0.5) / (width / 2) - 1 - sway)
-      const isFork = step >= 2 && down < 0.35 && off < 0.12 * size
-      if (wide <= 0.05 || off >= wide || isFork) continue
-      const out = off / wide
-      // The first of these it does not reach
-      const band = [
-        out <= 0.82,
-        out <= 0.6 && down >= 0.25,
-        out <= 0.36 && down >= 0.45,
-        down >= 0.62,
-        false,
-      ].indexOf(false)
-      px.dots(x, y, ['#'], colours[Math.max(0, band - (step === 3 ? 1 : 0))] ?? INK)
-    }
-  return px.canvas
+  return new Px(width, height).each((x, y) => {
+    // From its tip to its base, and how wide it is there
+    const down = ((y + 0.5) / height - 1 + size) / size
+    if (down < 0) return undefined
+    const isBase = down > 0.7
+    const round = isBase ? Math.sqrt(1 - ((down - 0.7) / 0.3) ** 2) : (down / 0.7) ** 0.85
+    const wide = round * size * (step === 3 ? 0.8 : 1)
+    const sway = Math.sin(down * 7 + step * 1.9) * 0.16 * (1 - down)
+    const off = Math.abs((x + 0.5) / (width / 2) - 1 - sway)
+    const isFork = step >= 2 && down < 0.35 && off < 0.12 * size
+    if (wide <= 0.05 || off >= wide || isFork) return undefined
+    const out = off / wide
+    // The first of these it does not reach
+    const band = [
+      out <= 0.82,
+      out <= 0.6 && down >= 0.25,
+      out <= 0.36 && down >= 0.45,
+      down >= 0.62,
+      false,
+    ].indexOf(false)
+    return colours[Math.max(0, band - (step === 3 ? 1 : 0))] ?? INK
+  }).canvas
 }
 
 // A speck of dust is so many pixels wide and high

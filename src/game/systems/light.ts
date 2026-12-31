@@ -1,6 +1,16 @@
 import { Textures, type GameObjects, type Scene } from 'phaser'
 import { rgbOf, TINTS, VOID } from '../art/palette'
-import { cellOf, centreOf, DEPTHS, FLATNESS, HALF_W, toScreen, type Point } from '../iso'
+import {
+  cellOf,
+  centreOf,
+  DEPTHS,
+  EIGHTH,
+  FLATNESS,
+  HALF_W,
+  pointOf,
+  toScreen,
+  type Point,
+} from '../iso'
 import {
   brightnessAt,
   HERO_LIGHT,
@@ -23,13 +33,14 @@ export class Light {
   readonly explored: Uint8Array
   readonly inSight: Uint8Array
   private readonly brightness: Float32Array
-  private still: Float32Array
+  private still: Float32Array = new Float32Array()
   private readonly shade: Textures.CanvasTexture
   private readonly pixels: ImageData
   private lit = new Set<number>()
   // The upright pictures in sight, each with its cell
   private uprights: [cell: number, image: GameObjects.Image][] = []
-  private from = -1
+  // The cell he saw all that from; none if something has changed since
+  private from: number | undefined
 
   constructor(
     private readonly scene: Scene,
@@ -41,7 +52,6 @@ export class Light {
     this.explored = new Uint8Array(width * height)
     this.inSight = new Uint8Array(width * height)
     this.brightness = new Float32Array(width * height)
-    this.still = staticLight(level)
 
     const shade = scene.textures.createCanvas('shade', width, height)
     if (!shade) throw new Error('The shade could not be made')
@@ -54,23 +64,25 @@ export class Light {
     const image = scene.add
       .image(0, 0, 'shade')
       .setOrigin(0)
-      .setRotation(Math.PI / 4)
+      .setRotation(EIGHTH)
       .setScale(HALF_W * Math.SQRT2)
     scene.add.container(0, 0, [image]).setScale(1, FLATNESS).setDepth(DEPTHS.shade)
   }
 
-  // lamps: the lights that move, but the hero's own
-  update(hero: Point, flicker: number, lamps: readonly Lamp[]) {
+  // lamps: the lights that move, but the hero's own; darkness: what is gone of his and of those that stand
+  update(hero: Point, flicker: number, lamps: readonly Lamp[], darkness: number) {
     const origin = cellOf(hero)
     const from = indexAt(this.level, origin.x, origin.y)
+    if (this.from === undefined) this.still = staticLight(this.level)
     if (from !== this.from) {
       this.from = from
       this.lookAround(origin)
     }
-    const moving = [{ x: hero.x, y: hero.y, radius: HERO_LIGHT, power: 1 }, ...lamps]
+    const left = 1 - darkness
+    const moving = [{ ...pointOf(hero), radius: HERO_LIGHT, power: left }, ...lamps]
     for (const cell of this.lit) {
       const at = centreOf(pointAt(this.level, cell))
-      const brightness = brightnessAt((this.still[cell] ?? 0) * flicker, at, moving)
+      const brightness = brightnessAt((this.still[cell] ?? 0) * flicker * left, at, moving)
       this.brightness[cell] = brightness
       this.pixels.data[cell * 4 + 3] = shadeFor(brightness)
     }
@@ -89,8 +101,7 @@ export class Light {
 
   // Has the next update look around again, as after the window changed its size or a light came or went
   readonly lookAgain = () => {
-    this.still = staticLight(this.level)
-    this.from = -1
+    this.from = undefined
   }
 
   destroy() {

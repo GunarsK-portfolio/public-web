@@ -1,9 +1,25 @@
-import type { Point } from '../iso'
+import { clamp, distance, pixelsFrom, type Point } from '../iso'
 
 // The share of its way left after a 60th of a second
 const LAG = 0.86
 // The lag in whole pixels changes only this far from it, so one near a half never flickers
 const GRIP = 0.75
+
+// How high a window shows all a boss raises, what share of what it lacks the eye makes good for one within so many cells, and pixels a second it goes up and down again at: slowly, or it would sway as they circle him
+const TALL = { height: 320, share: 0.4, cells: 6, rises: 80, falls: 15 }
+// Pixels under the eye that his feet and the abilities below them need
+const KEPT = 84
+// Pixels a boss is below him on the screen from which nothing of it is too high
+const BELOW = 30
+
+// Pixels to look further up in a window that is low, as on a phone on its side, while a boss stands above him
+export function upFor(height: number, hero: Point, bosses: readonly Point[]) {
+  const most = Math.min((TALL.height - height) * TALL.share, height / 2 - KEPT)
+  const shares = bosses
+    .filter((boss) => distance(boss, hero) < TALL.cells)
+    .map((boss) => clamp(1 - pixelsFrom(hero, boss).y / BELOW, 0, 1))
+  return Math.max(0, most) * Math.max(0, ...shares)
+}
 
 // One axis of the picture, in whole pixels
 class Axis {
@@ -40,6 +56,7 @@ class Axis {
 export class Eye {
   private readonly across = new Axis()
   private readonly down = new Axis()
+  private up = 0
 
   get x() {
     return this.across.at
@@ -53,9 +70,11 @@ export class Eye {
     return this.across.isSettled && this.down.isSettled
   }
 
-  follow({ x, y }: Point, dt: number) {
+  // up: pixels above it that it looks to
+  follow({ x, y }: Point, dt: number, up = 0) {
     const left = LAG ** (dt * 60)
+    this.up += clamp(up - this.up, -TALL.falls * dt, TALL.rises * dt)
     this.across.follow(x, left)
-    this.down.follow(y, left)
+    this.down.follow(y - this.up, left)
   }
 }

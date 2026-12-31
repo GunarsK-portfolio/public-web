@@ -7,8 +7,11 @@ import type {
   SheetMeta,
   TilesMeta,
 } from '../types'
+import { HALF_H, HALF_W, type Point } from '../iso'
+import type { Hero } from '../rules/hero'
 import { MONSTERS } from '../rules/monsters'
-import type { MonsterKind } from '../world/level'
+import { originIn, type Around, type Picture, type Still } from './pictures'
+import { indexAt, type Level, type MonsterKind } from '../world/level'
 
 export interface Sheet<Meta extends SheetMeta = SheetMeta> {
   name: string
@@ -57,14 +60,31 @@ export const MONSTER_SHEETS: Record<MonsterKind, Sheet<ActorMeta>> = {
   angel: sheet('angel'),
 }
 
-// How far through an attack each of its blows lands, from 0 to 1, where the sheet says
-export const impactsOf = ({ meta }: Sheet<ActorMeta>, animation: string) => meta.impact?.[animation]
+// One picture of a sheet
+export const aroundOf = ({ meta: { fw, fh, ax, ay } }: Sheet): Around => ({
+  w: fw,
+  h: fh,
+  x: ax,
+  y: ay,
+})
+
+export const originOf = (sheet: Sheet) => originIn(aroundOf(sheet))
+
+export function rangeOf(ranges: Record<string, FrameRange> | undefined, kind: string): FrameRange {
+  const range = ranges?.[kind]
+  if (!range) throw new Error(`The art has no ${kind}`)
+  return range
+}
+
+// How far through an attack its first blow lands, from 0 to 1, where the sheet says
+export const impactOf = ({ meta }: Sheet<ActorMeta>, animation: string) =>
+  meta.impact?.[animation]?.[0]
 
 // Pictures a second of a body that only breathes
-export const IDLE_FPS = 3
+const IDLE_FPS = 3
 
 // Pictures a second of a body that falls
-export const FALL_FPS = 8
+const FALL_FPS = 8
 // How long a monster's fall is seen; one without pictures of it sinks away
 export const fallOf = (kind: MonsterKind) => {
   const { die } = MONSTER_SHEETS[kind].meta.anims
@@ -72,7 +92,7 @@ export const fallOf = (kind: MonsterKind) => {
 }
 
 // The frame of an animation so many steps in, facing that way; past its end the last one
-export const frameIn = (
+const frameIn = (
   { dirs }: ActorMeta,
   [first, count]: FrameRange,
   direction: number,
@@ -100,6 +120,31 @@ function stepAfter(kind: MonsterKind, animation: string, count: number, seconds:
   }
 }
 
+// The frame of an animation so far through it, from 0 to 1; without such pictures it breathes
+export function frameAlong(kind: MonsterKind, animation: string, direction: number, share: number) {
+  const { meta } = MONSTER_SHEETS[kind]
+  const range = meta.anims[animation] ?? meta.anims.idle ?? [0, 1]
+  return frameIn(meta, range, direction, Math.max(0, share) * range[1])
+}
+
+// How far through an animation that picture of it is shown, from 0 to 1
+export const shareOf = (kind: MonsterKind, animation: string, picture: number) =>
+  (picture + 0.5) / rangeOf(MONSTER_SHEETS[kind].meta.anims, animation)[1]
+
+// That picture itself, to paint from
+export function stillOf(
+  kind: MonsterKind,
+  animation: string,
+  direction: number,
+  picture: number
+): Still {
+  const sheet = MONSTER_SHEETS[kind]
+  return {
+    sheet,
+    frame: frameIn(sheet.meta, rangeOf(sheet.meta.anims, animation), direction, picture),
+  }
+}
+
 // The frame of a monster's animation at that time, facing that way
 export function frameOf(kind: MonsterKind, animation: string, direction: number, seconds: number) {
   const { meta } = MONSTER_SHEETS[kind]
@@ -111,7 +156,52 @@ export function frameOf(kind: MonsterKind, animation: string, direction: number,
   return frameIn(meta, anims.walk ?? [0, 1], direction, 0)
 }
 
+// Reads its sheet once, for the browser unpacks one as it is first read, which takes as long as a frame
+export const firstLook = (kind: MonsterKind): Picture => ({
+  key: `${kind}/first-look`,
+  width: 1,
+  height: 1,
+  paint: (_, pen, copy) => {
+    pen.drawImage(copy({ sheet: MONSTER_SHEETS[kind], frame: 0 }).canvas, 0, 0)
+    pen.getImageData(0, 0, 1, 1)
+  },
+})
+
+// The hero's, for what he does now
+export function heroFrameOf(hero: Hero, cls: HeroClass) {
+  const { action, isWalking, gait, direction, flinch, downFor, idleFor } = hero
+  const { meta } = HERO_SHEETS[cls]
+  const show = (animation: string, step: (count: number) => number) => {
+    const range = rangeOf(meta.anims, animation)
+    return frameIn(meta, range, direction, step(range[1]))
+  }
+  if (downFor !== undefined) return show('die', () => downFor * FALL_FPS)
+  if (action) return show(action.animation, (count) => (action.time / action.length) * count)
+  if (isWalking) return show('walk', (count) => ((gait / meta.stride) % 1) * count)
+  if (flinch > 0) return show('hit', () => 0)
+  return show('idle', (count) => (idleFor * IDLE_FPS) % count)
+}
+
 // What floats inside the cube
 export const CUBE_INSIDE = sheet<ActorMeta>('cubein')
 export const PROPS = sheet<PropsMeta>('props')
 export const TILES = sheet<TilesMeta>('tiles')
+
+// The diamond of a tile on its frame, in pixels
+export const TILE = {
+  x: TILES.meta.ax - HALF_W,
+  y: TILES.meta.ay - HALF_H,
+  w: 2 * HALF_W,
+  h: 2 * HALF_H,
+}
+
+// The same cell always gets the same variant
+export const variantAt = ({ x, y }: Point, [first, count]: FrameRange) =>
+  first + ((((x * 73856093) ^ (y * 19349663)) >>> 0) % count)
+
+// The tile a cell of the floor is laid with
+export function tileOf(level: Level, cell: Point) {
+  const { setting, floor } = level
+  const kind = floor[indexAt(level, cell.x, cell.y)]
+  return kind ? variantAt(cell, rangeOf(TILES.meta.index[setting]?.floor, kind)) : undefined
+}

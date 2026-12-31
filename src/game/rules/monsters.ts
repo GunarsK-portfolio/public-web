@@ -48,12 +48,6 @@ interface MonsterRules {
   splits?: readonly MonsterKind[]
   // They stand beside it where it is the mini boss
   escorts?: readonly MonsterKind[]
-  // Swings with either arm, the one that has room
-  isTwoArmed?: boolean
-  // The floor shakes at each blow
-  breaksGround?: boolean
-  // Its second arm sets the floor alight
-  burns?: boolean
   // Every so many-th of his bolts and blows goes back to him
   turnsBack?: number
   // Larger and stronger the longer it is awake
@@ -186,8 +180,8 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
   reviewer: {
     name: 'The Code Reviewer',
     base: 'Templar',
-    health: 110,
-    damage: [6, 10],
+    health: 220,
+    damage: [4, 7],
     speed: 1.6,
     treads: 9,
     experience: 700,
@@ -198,14 +192,13 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
     box: [32, 62],
     shadow: 1.3,
     escorts: ['opinion', 'opinion'],
-    isTwoArmed: true,
     turnsBack: 3,
   },
   opinion: {
     name: 'Second Opinion',
     base: 'Knight',
-    health: 34,
-    damage: [4, 8],
+    health: 68,
+    damage: [3, 5],
     speed: 1.8,
     treads: 9,
     experience: 260,
@@ -215,13 +208,12 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
     radius: 0.34,
     box: [24, 46],
     shadow: 1.05,
-    isTwoArmed: true,
   },
   check: {
     name: 'The Required Check',
     base: 'High Lord',
-    health: 150,
-    damage: [7, 12],
+    health: 375,
+    damage: [5, 9],
     speed: 1.3,
     treads: 8,
     experience: 1000,
@@ -231,14 +223,12 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
     radius: 0.45,
     box: [38, 64],
     shadow: 1.5,
-    isTwoArmed: true,
-    burns: true,
   },
   conflict: {
     name: 'Merge Conflict',
     base: 'Orc berserker',
-    health: 130,
-    damage: [3, 6],
+    health: 300,
+    damage: [2, 4],
     speed: 2,
     treads: 12,
     experience: 900,
@@ -252,8 +242,8 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
   creep: {
     name: 'Scope Creep',
     base: 'Bat demon',
-    health: 120,
-    damage: [5, 8],
+    health: 300,
+    damage: [4, 6],
     speed: 2.1,
     treads: 8,
     experience: 1100,
@@ -268,8 +258,8 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
   monolith: {
     name: 'The Monolith',
     base: 'Stone golem',
-    health: 170,
-    damage: [6, 10],
+    health: 340,
+    damage: [5, 8],
     speed: 0.9,
     treads: 4.2,
     experience: 1400,
@@ -282,15 +272,13 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
     shadow: 4.4,
     shoved: 1,
     splits: ['micro', 'micro', 'micro'],
-    isTwoArmed: true,
-    breaksGround: true,
     glow: { key: 'glow', scale: 2.4, alpha: 0.42 },
   },
   angel: {
     name: 'The Deadline',
     base: 'Archangel',
-    health: 150,
-    damage: [7, 11],
+    health: 300,
+    damage: [5, 9],
     speed: 1.7,
     treads: 8,
     experience: 1300,
@@ -300,7 +288,6 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
     radius: 0.4,
     box: [44, 58],
     shadow: 1.15,
-    isTwoArmed: true,
     swoops: true,
   },
   micro: {

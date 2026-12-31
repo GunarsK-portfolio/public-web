@@ -3,6 +3,7 @@ import { found } from '../../__tests__/found'
 import { HALL, HERO, playFor, put, show, startFight } from '../../__tests__/fight'
 import { centreOf, distance } from '../iso'
 import type { Run } from '../run'
+import { canStand } from '../world/grid'
 import { isOpen, type LevelObject, type MonsterKind } from '../world/level'
 import { ABILITIES, type AbilityId } from './abilities'
 import type { Fight } from './fight'
@@ -32,7 +33,7 @@ function start(rows = HALL, kind: MonsterKind = 'monolith', late: MonsterKind[] 
   keeper = found(fight.lair.keeper, 'keeper')
 }
 
-const play = (seconds: number) => playFor(seconds, { run, fight }, (dt) => hero.update(dt, null))
+const play = (seconds: number) => playFor(seconds, { run, hero, fight })
 const kinds = () => fight.monsters.filter(({ isAlive }) => isAlive).map(({ kind }) => kind)
 // One blow of a hero it does not strike back, at so much health
 const strike = (health: number, id: AbilityId = 'strike') => {
@@ -101,7 +102,7 @@ describe('the keeper of the lair', () => {
   })
 
   it('is tougher than its kind, and wakes when it sees him past the open seal', () => {
-    expect(keeper.maxHealth).toBe(306)
+    expect(keeper.maxHealth).toBe(612)
     run.isSealOpen = false
     play(1)
     run.isSealOpen = true
@@ -131,26 +132,22 @@ describe('the keeper of the lair', () => {
   })
 
   it('calls for help past half its health, once', () => {
-    strike(200)
+    strike(400)
     expect(kinds()).toEqual(['monolith'])
-    strike(154)
+    strike(307)
     expect(kinds()).toEqual(['monolith', 'zombie', 'zombie', 'archer', 'spider'])
     expect(fight.monsters.every(({ isAwake }) => isAwake)).toBe(true)
     strike(100)
     expect(kinds()).toHaveLength(5)
   })
 
-  it('swings the arm that has room', () => {
-    const swingBeside = (wall: number) => {
-      start(HALL.map((row, y) => (y === wall ? '#'.repeat(row.length) : row)))
-      hero.moveTo({ x: 13.5, y: 6.5 })
-      for (let step = 0; step < 100 && keeper.state !== 'attacking'; step++) play(0.05)
-      expect(keeper.state).toBe('attacking')
-      return keeper.swing
-    }
-    // He is to its west: its right hand is to the north
-    expect(swingBeside(5)).toBe('attack2')
-    expect(swingBeside(7)).toBe('attack')
+  it('calls them to its side while it is over the furniture, and not into that', () => {
+    start(HALL.map((row, y) => (y === 6 ? `${row.slice(0, 15)}o${row.slice(16)}` : row)))
+    expect(isOpen(fight.level, 15, 6)).toBe(false)
+    strike(keeper.maxHealth / 2 + 1)
+    const helpers = fight.monsters.slice(1)
+    expect(helpers.length).toBeGreaterThan(0)
+    for (const helper of helpers) expect(canStand(fight.walk, helper, helper.radius)).toBe(true)
   })
 
   it('breaks into three once it lies, and leaves the hoard though he dies right then', () => {

@@ -187,7 +187,10 @@ const load = async () => {
         isReady.value = true
         if (boss.value) start()
       },
-      error: fail,
+      // The files of a boss come with its level, and a release may have taken them away since
+      error: (error) => {
+        if (!reloadForMissingChunk(error)) fail(error)
+      },
       hud: (now) => (hud.vitals = now),
       map: (now) => (hud.map = now),
       target: (now) => (hud.target = now),

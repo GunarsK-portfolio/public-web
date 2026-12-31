@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Eye } from './eye'
+import { Eye, upFor } from './eye'
 
 // The hero's pace along a wall, across the screen: never a whole pixel a picture
 const PIXELS_A_SECOND = 49.6
@@ -64,5 +64,48 @@ describe('Eye', () => {
     const { eye, x } = walk(60, 1, 1)
     expect(eye.isSettled).toBe(true)
     expect(eye.x).toBe(Math.round(x))
+  })
+
+  it('looks up and, slower, down again without a jump', () => {
+    const eye = new Eye()
+    const seen: number[] = []
+    const look = (up: number, seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        eye.follow({ x: 0, y: 0 }, 1 / 60, up)
+        seen.push(eye.y)
+      }
+    }
+    look(0, 0.1)
+    look(30, 1)
+    expect(eye.y).toBe(-30)
+    look(0, 1)
+    expect(eye.y).toBeLessThan(-12)
+    look(0, 2)
+    expect(eye).toMatchObject({ y: 0, isSettled: true })
+    expect(seen.every((y, i) => Math.abs(y - (seen[i - 1] ?? 0)) <= 2)).toBe(true)
+  })
+})
+
+describe('upFor', () => {
+  const hero = { x: 5, y: 5 }
+  const [above, below] = [
+    { x: 4, y: 4 },
+    { x: 7, y: 7 },
+  ]
+
+  it('looks further up in a low window while a boss near him stands above him', () => {
+    expect(upFor(234, hero, [above, below])).toBeGreaterThan(30)
+    expect(upFor(234, hero, [below])).toBe(0)
+    expect(upFor(234, { x: 12, y: 12 }, [above])).toBe(0)
+    expect(upFor(234, hero, [])).toBe(0)
+  })
+
+  it('keeps his feet above the abilities in the lowest', () => {
+    expect(upFor(180, hero, [above])).toBe(6)
+    expect(upFor(140, hero, [above])).toBe(0)
+  })
+
+  it('looks no other way in one that shows enough', () => {
+    expect(upFor(390, hero, [above])).toBe(0)
   })
 })

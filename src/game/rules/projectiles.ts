@@ -1,4 +1,4 @@
-import { along, angleOf, distance, stepAt, turnTo, type Point } from '../iso'
+import { along, angleOf, clamp, distance, pointOf, stepAt, turnTo, type Point } from '../iso'
 import type { BurstKind } from '../art/bursts'
 import type { SoundId } from '../sfx'
 import type { Harm } from './combat'
@@ -149,7 +149,7 @@ export class Projectile {
     for (let step = 0; step < steps; step++) {
       const met = meet(this)
       if (met) return met
-      this.last = { x: this.x, y: this.y }
+      this.last = pointOf(this)
       Object.assign(this, along(this, way, (this.speed * flown) / steps))
     }
     if (this.age >= this.life) this.isSpent = true
@@ -159,7 +159,7 @@ export class Projectile {
   private steer(dt: number, target: Point) {
     const turn = dt * (TURN + this.age * TURN_GAIN)
     const off = turnTo(this.angle, angleOf(this, target))
-    this.angle += Math.max(-turn, Math.min(turn, off))
+    this.angle += clamp(off, -turn, turn)
     this.speed = Math.min(DART_SPEED, this.speed + dt * DART_GAIN)
     if (!this.prey && distance(this, target) < AT_SPOT) this.isSpent = true
   }

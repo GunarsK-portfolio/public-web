@@ -18,9 +18,9 @@ const middleOf = ({ left, right, top, bottom }: Box): Point => ({
 // What lies on the floor is drawn smaller than a finger or a mouse finds
 const DROP_BOX = [16, 16] as const
 
-function boxOn(feet: Point, [width, height]: readonly [number, number]): Box {
+function boxOn(feet: Point, [width, height]: readonly [number, number], lift = 0): Box {
   const { x, y } = toScreen(feet)
-  return { left: x - width / 2, right: x + width / 2, top: y - height, bottom: y }
+  return { left: x - width / 2, right: x + width / 2, top: y - lift - height, bottom: y - lift }
 }
 
 interface Boxed<Thing> {
@@ -47,7 +47,7 @@ export class Hover {
     const { fight } = this
     const monsters = fight.seen.map((monster) => ({
       thing: monster,
-      box: boxOn(monster, monster.box),
+      box: boxOn(monster, monster.box, monster.lift),
     }))
     const monster = pick(point, monsters)
     if (monster) return monster

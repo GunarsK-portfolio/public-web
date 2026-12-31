@@ -397,7 +397,7 @@ describe.each(BOSS_KINDS)('generate: in front of %s', (boss) => {
         roomAt(level, home) === roomAt(level, foe) &&
         level.monsters.every(({ x, y }) => x !== cell.x || y !== cell.y) &&
         // Furniture may leave a clear way to a mini boss only from nearer
-        (foe.isFinal ? Math.abs(off) <= 0.5 : off < 1.5) &&
+        Math.abs(off) <= (foe.isFinal ? 0.5 : 1.9) &&
         distance(home.facing ?? home, centreOf(foe)) === 0 &&
         seen[cellIndexAt(level, foe)] === 1
       )

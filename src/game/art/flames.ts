@@ -1,4 +1,4 @@
-import { along, stepAt, toScreen, type Point } from '../iso'
+import { along, ORIGIN, stepAt, toScreen, TURN, type Point } from '../iso'
 import { within } from './bursts'
 
 // Tongues a second over a patch of floor that burns
@@ -38,11 +38,11 @@ export class Flames {
   lick(patch: Point, radius: number, dt: number) {
     for (let due = dueIn(dt, OVER_PATCH); due > 0; due--) {
       const far = Math.sqrt(Math.random()) * radius
-      const at = along(patch, stepAt(within([0, 2 * Math.PI])), far)
+      const at = along(patch, stepAt(within([0, TURN])), far)
       if (!this.isOpen(at)) continue
       this.tongues.push({
         ...at,
-        way: { x: 0, y: 0 },
+        way: ORIGIN,
         from: 0,
         rises: 10,
         age: 0,
@@ -79,6 +79,6 @@ export function lookOf({ way, from, rises, age, life, phase }: Tongue, isStill: 
     scale: Math.round((1 + share * 1.2) * 2) / 2,
     opacity: Math.min(1, (1 - share) * 5),
     // Radians from upright
-    turn: Math.atan2(-y - UPWARDS, -x) + Math.PI / 2 + sway,
+    turn: Math.atan2(-y - UPWARDS, -x) + TURN / 4 + sway,
   }
 }

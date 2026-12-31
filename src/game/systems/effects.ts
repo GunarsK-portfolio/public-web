@@ -1,10 +1,10 @@
 import type { GameObjects, Scene } from 'phaser'
 import { numberIn, type GlowArt } from '../art/effects'
 import { BLOOD, GOLD, LEAF, STEEL } from '../art/palette'
-import { DEPTHS, toScreen, type Point } from '../iso'
+import { DEPTHS, ORIGIN, toScreen, type Point } from '../iso'
 import type { NumberKind } from '../rules/fight'
 import type { Lamp } from '../rules/light'
-import { addGlow, addShape, pictureAt } from './textures'
+import { addGlow, addPicture, addShape, pictureAt } from './textures'
 
 // The pixels it goes up are its rise
 const NUMBERS: Record<NumberKind, { colour: string; scale: number; rise: number }> = {
@@ -16,6 +16,9 @@ const NUMBERS: Record<NumberKind, { colour: string; scale: number; rise: number 
 // Seconds a number is seen, and those at its end in which it fades
 const NUMBER_LIFE = 0.75
 const NUMBER_FADE = 0.3
+
+// The share of a push of the picture that is left a second later goes this fast
+const SWINGS_BACK = 12
 
 // Leaning left, upright and right
 const FLAMES = ['flame-0', 'flame-1', 'flame-2'] as const
@@ -45,6 +48,7 @@ export class Effects {
   private numbers: Rising[] = []
   private flares: Flare[] = []
   private tremor = { left: 0, pixels: 0 }
+  private kicked = ORIGIN
 
   constructor(
     private readonly scene: Scene,
@@ -86,18 +90,18 @@ export class Effects {
     }))
   }
 
-  // Whole pixels the picture is off by in a shake
+  // Whole pixels the picture is off by in a shake and after a push
   get tremble(): Point {
     const { left, pixels } = this.tremor
-    const off = () => (left > 0 ? Math.round((Math.random() * 2 - 1) * pixels) : 0)
-    return { x: off(), y: off() }
+    const off = () => (left > 0 ? (Math.random() * 2 - 1) * pixels : 0)
+    return { x: Math.round(this.kicked.x + off()), y: Math.round(this.kicked.y + off()) }
   }
 
   readonly number = (kind: NumberKind, amount: number, at: Point, height: number) => {
     const key = `${kind}-${amount}`
     const { textures } = this.scene
     const { colour, scale, rise } = NUMBERS[kind]
-    if (!textures.exists(key)) textures.addCanvas(key, numberIn(amount, colour))
+    if (!textures.exists(key)) addPicture(textures, key, numberIn(amount, colour))
     const { x, y } = toScreen(at)
     const image = this.scene.add
       .image(Math.round(x + Math.random() * 8 - 4), 0, key)
@@ -118,9 +122,15 @@ export class Effects {
     if (!this.isStill) this.tremor = { left: seconds, pixels }
   }
 
+  readonly kick = (right: number, down: number) => {
+    if (!this.isStill) this.kicked = { x: right, y: down }
+  }
+
   // A light out of sight has no glow and its flame stands still
   update(time: number, dt: number) {
     this.tremor.left -= dt
+    const kept = Math.max(0, 1 - dt * SWINGS_BACK)
+    this.kicked = { x: this.kicked.x * kept, y: this.kicked.y * kept }
     for (const flare of this.flares) flare.left -= dt
     this.flares = this.flares.filter(({ left }) => left > 0)
     this.raise(dt)

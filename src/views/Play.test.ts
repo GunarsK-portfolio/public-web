@@ -367,6 +367,16 @@ describe('Play', () => {
     expect(handle.destroy).toHaveBeenCalledTimes(1)
   })
 
+  it('reloads the page for a file of a level that is gone since', async () => {
+    vi.mocked(reloadForMissingChunk).mockReturnValueOnce(true)
+    const wrapper = await render()
+    const on = await loaded()
+    on.error(new Error('Failed to fetch creep.js'))
+    await flushPromises()
+    expect(handle.destroy).not.toHaveBeenCalled()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
   it('hands the focus on when a failure takes away what had it', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const main = addMain()

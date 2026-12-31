@@ -1,5 +1,6 @@
 import { vi, afterEach } from 'vitest'
 import { config, enableAutoUnmount } from '@vue/test-utils'
+import { penFor } from './pen'
 
 // Mock localStorage
 const localStorageMock = {
@@ -28,24 +29,13 @@ HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
   this.dispatchEvent(new Event('close'))
 }
 
-// jsdom has no canvas; a test reads what was painted on one from the calls of its pen
-const blank = (width: number, height: number) => ({
-  data: new Uint8ClampedArray(width * height * 4),
-})
-const penFor = (canvas: HTMLCanvasElement) => ({
-  canvas,
-  clearRect: vi.fn(),
-  fillRect: vi.fn(),
-  createImageData: blank,
-  getImageData: (_x: number, _y: number, width: number, height: number) => blank(width, height),
-  putImageData: vi.fn(),
-})
-const pens = new WeakMap<HTMLCanvasElement, ReturnType<typeof penFor>>()
+// A test reads what was painted on a canvas from the calls of its pen
+const pens = new WeakMap<HTMLCanvasElement, never>()
 HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
-  const pen = pens.get(this) ?? penFor(this)
+  const pen = pens.get(this) ?? penFor(this, { fillRect: vi.fn(), putImageData: vi.fn() })
   pens.set(this, pen)
   return pen
-} as never
+}
 HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
 
 // Mock @unhead/vue for SEO composable

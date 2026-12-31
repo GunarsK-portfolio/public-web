@@ -52,6 +52,39 @@ describe('Hero', () => {
     expect(hero.gait - gait).toBeCloseTo(hero.y - y)
   })
 
+  it('is thrown off his feet with a hop, as far as a wall lets him, and steers nothing meanwhile', () => {
+    const hero = heroAt(5.5, 0.5)
+    hero.goTo({ x: 1.5, y: 0.5 })
+    hero.throw({ x: 0, y: 1 }, 2, 10, 12)
+    expect(hero).toMatchObject({ isThrown: true, isBusy: true })
+    run(hero, 0.1, { x: 1, y: 0 })
+    expect(hero.lift).toBeGreaterThan(8)
+    run(hero, 0.2)
+    expect(hero).toMatchObject({ isThrown: false, lift: 0, x: 5.5 })
+    expect(hero.y).toBeCloseTo(2.5)
+    run(hero, 1)
+    expect(hero.isWalking).toBe(false)
+
+    hero.throw({ x: -1, y: 0 }, 3, 10, 12)
+    run(hero, 1)
+    expect(hero.x).toBeGreaterThanOrEqual(4 + HERO_RADIUS)
+    expect(hero.isThrown).toBe(false)
+  })
+
+  it('goes from where he lands to where he was sent on the way there', () => {
+    const { walk } = map('...............', '...............')
+    const hero = new Hero({ x: 1.5, y: 0.5 }, walk)
+    hero.throw({ x: 1, y: 0 }, 6, 20, 8)
+    hero.update(FRAME, null)
+    hero.goTo({ x: 12.5, y: 0.5 })
+    for (let i = 0; i < 200; i++) {
+      const { x } = hero
+      hero.update(FRAME, null)
+      expect(hero.x).toBeGreaterThanOrEqual(x)
+    }
+    expect(hero.x).toBeCloseTo(12.5, 0)
+  })
+
   it('lets the keys take over from a path', () => {
     const hero = heroAt(1.5, 2.5)
     hero.goTo({ x: 5.5, y: 2.5 })

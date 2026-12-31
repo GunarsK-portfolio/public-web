@@ -1,4 +1,4 @@
-import { centreOf, distance, type Point } from '../iso'
+import { centreOf, distance, pointOf, type Point } from '../iso'
 import { aidOf, limitsOf, REFILL, type Run } from '../run'
 import {
   BANNER_SECONDS,
@@ -202,7 +202,7 @@ export class Report {
     if (this.mapWait > 0) return
     const { width, height, objects } = this.level
     const { explored } = this.sight
-    const foes = this.foesOf().map(({ x, y }) => ({ x, y }))
+    const foes = this.foesOf().map(pointOf)
     if (!this.isNews('map', [hero.x, hero.y, foes, objectsRead.size, hoardOf(this.level)?.hidden]))
       return
     this.mapWait = MAP_EVERY
@@ -210,7 +210,7 @@ export class Report {
       width,
       height,
       cells: Array.from(explored, (isExplored, cell) => (isExplored ? this.cellAt(cell) : null)),
-      hero: { x: hero.x, y: hero.y },
+      hero: pointOf(hero),
       marks: objects
         .filter((object) => isUsable(object) && explored[cellIndexAt(this.level, object)])
         .map((object) => ({ ...centreOf(object), isRead: objectsRead.has(object) })),

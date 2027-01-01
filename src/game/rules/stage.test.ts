@@ -5,7 +5,7 @@ import { frameOf } from '../art/sheets'
 import { distance, mirrorOf, pointOf, type Point } from '../iso'
 import { createRandom } from '../world/rng'
 import type { MonsterKind } from '../world/level'
-import type { Act, Attack, Blow, Script, Special } from './act'
+import type { Act, Attack, Attacks, Blow, Script, Special } from './act'
 import type { Force } from './combat'
 import { RULE_STEP as STEP } from './fight'
 import { Moves } from './stage'
@@ -25,13 +25,18 @@ const nothing = blowOf('nothing', () => idle(0), { reach: 0 })
 // A hero who is hard to kill, and bosses with these attacks instead of their own, awake at once
 function start(
   spots: ReturnType<typeof put>[],
-  { blows = [nothing], specials = [] as Special[], rows = HALL } = {}
+  {
+    blows = [nothing],
+    specials = [],
+    rows = HALL,
+    ...more
+  }: Partial<Attacks> & { rows?: string[] } = {}
 ) {
   const game = startFight('fighter', spots, { rows })
   const { run, fight } = game
   Object.assign(run, { health: ENDLESS, random: createRandom(1) })
   for (const monster of fight.monsters) {
-    monster.moves = new Moves({ blows, specials }, run.random)
+    monster.moves = new Moves({ blows, specials, ...more }, run.random)
     monster.rest = 0
     monster.enter('chasing')
   }
@@ -168,17 +173,24 @@ describe('a special', () => {
     ...(isFor && { isFor }),
   })
 
-  it('comes two seconds after it wakes, and again eight to eleven after its end', () => {
-    const { run, play } = start(near(), { specials: [special('one'), special('two')] })
-    const woken = run.time
-    play(60)
-    const times = begun.mock.calls.map(([at]) => at - woken)
-    expect(times[0]).toBeCloseTo(2, 0)
-    const waits = times.slice(1).map((at, i) => at - (times[i] ?? 0) - 2)
-    expect(waits.length).toBeGreaterThan(3)
-    expect(Math.min(...waits)).toBeGreaterThan(7.9)
-    expect(Math.max(...waits)).toBeLessThan(11.3)
-  })
+  it.each([
+    ['eight to eleven', {}, [7.9, 11.3]],
+    ['as many as its attacks name', { every: [5.5, 7.5] }, [5.4, 7.8]],
+  ] as const)(
+    'comes two seconds after it wakes, and again %s after its end',
+    (_, more, [least, most]) => {
+      const specials = [special('one'), special('two')]
+      const { run, play } = start(near(), { specials, ...more })
+      const woken = run.time
+      play(60)
+      const times = begun.mock.calls.map(([at]) => at - woken)
+      expect(times[0]).toBeCloseTo(2, 0)
+      const waits = times.slice(1).map((at, i) => at - (times[i] ?? 0) - 2)
+      expect(waits.length).toBeGreaterThan(3)
+      expect(Math.min(...waits)).toBeGreaterThan(least)
+      expect(Math.max(...waits)).toBeLessThan(most)
+    }
+  )
 
   it('waits for one that fits, for him to be near, and for all others to have ended', () => {
     start(near(), { specials: [special('never', 2, () => false)] }).play(5)

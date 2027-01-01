@@ -1,6 +1,6 @@
 import { frameAlong, MONSTER_SHEETS, shareOf } from '../art/sheets'
 import type { Still } from '../art/pictures'
-import { along, directionOf, directionTo, mix, turned, type Point } from '../iso'
+import { along, mix, offset, turned, type Point } from '../iso'
 import { easeOf, type Act, type Ease } from './act'
 import type { Monster } from './monster'
 
@@ -167,7 +167,7 @@ export class Actor {
   }
 
   face(point: Point) {
-    this.facing = directionTo(this, point)
+    this.facing = this.monster.directionFor(offset(this, point))
   }
 
   // Goes there where its body fits; tells whether it did
@@ -188,7 +188,7 @@ export class Actor {
   // On its feet that way, so many cells a second; tells whether it could
   tread(way: Point, speed: number) {
     const isFree = this.stepTo(along(this, way, speed * this.act.dt))
-    this.direction = directionOf(way)
+    this.direction = this.monster.directionFor(way)
     this.poseWalk(speed)
     return isFree
   }

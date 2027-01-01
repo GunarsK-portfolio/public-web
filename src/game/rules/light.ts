@@ -1,6 +1,16 @@
 import type { GlowArt } from '../art/effects'
-import { along, cellsAround, centreOf, clamp, distance, toWorld, type Point } from '../iso'
-import { look } from '../world/grid'
+import {
+  along,
+  cellsAround,
+  centreOf,
+  clamp,
+  distance,
+  stepAt,
+  toWorld,
+  TURN,
+  type Point,
+} from '../iso'
+import { look, wayFrom, type Walk } from '../world/grid'
 import {
   cellsOf,
   indexAt,
@@ -29,6 +39,18 @@ const LAIR_LIGHT = 0.14
 export interface Lamp extends Point {
   radius: number
   power: number
+}
+
+// How large a light on the floor may be there and not shine past the two lower walls into nothing
+export function poolSize(level: Level, at: Point, most: number) {
+  const isThere: Walk = (x, y) => isFloor(level, x, y)
+  const rooms = [0, TURN / 4].map((a) => wayFrom(isThere, at, stepAt(a), 0.8 * most, 0).far / 0.8)
+  return Math.max(0.3 * most, Math.min(...rooms))
+}
+// The same for one on its way that was so large before this step: it grows and shrinks by and by
+export function easedPool(level: Level, at: Point, most: number, was: number, dt: number) {
+  const step = 8 * dt
+  return clamp(poolSize(level, at, most), was - step, was + step)
 }
 
 // The light of a prop, and the flame or the glow it is drawn with, so many pixels above the floor and to the right

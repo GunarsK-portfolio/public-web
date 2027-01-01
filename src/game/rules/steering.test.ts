@@ -39,6 +39,15 @@ describe('Ways', () => {
     expect(ways.next({ x: 1.5, y: 0.5 }, 0.3)).toEqual({ x: 0.5, y: 0.5 })
   })
 
+  it('comes straight to him where every way is as many steps', () => {
+    const { walk, size } = map(...Array.from({ length: 7 }, () => '.......'))
+    const ways = new Ways(size, walk, WIDEST)
+    ways.update({ x: 3.5, y: 0.5 }, false)
+    const seen: Point[] = []
+    for (let at: Point | undefined = { x: 3.5, y: 6.5 }; at; at = ways.next(at, 0.3)) seen.push(at)
+    expect(seen).toEqual([6.5, 5.5, 4.5, 3.5, 2.5, 1.5, 0.5].map((y) => ({ x: 3.5, y })))
+  })
+
   it('knows no way from more than sixty steps off', () => {
     const { walk, size } = map('.'.repeat(80))
     const ways = new Ways(size, walk, WIDEST)
@@ -63,10 +72,18 @@ describe('Ways', () => {
         seen.push(at.x)
         at = ways.next(at, radius)
       }
+      expect(at).toEqual(hero)
       return Math.max(...seen)
     }
     expect(widthOf(0.3)).toBe(1.5)
     expect(widthOf(WIDEST)).toBe(10.5)
+  })
+
+  it('leads a wide body round a wall that he stands behind, where it fits nowhere on the way', () => {
+    const { walk, size } = map('..#..', '..#..', '..#..', '.....')
+    const ways = new Ways(size, walk, WIDEST)
+    ways.update({ x: 0.5, y: 0.5 }, true)
+    expect(ways.next({ x: 3.5, y: 0.5 }, WIDEST)).toEqual({ x: 3.5, y: 1.5 })
   })
 })
 
@@ -122,7 +139,7 @@ describe.each(['crypt', 'city', 'mines'] as const)('Body in the %s', (id) => {
   const { cx, cy } = level.lair
   const hero = centreOf({ x: cx - 3, y: cy })
 
-  it.each(['skel', 'monolith'] as const)(
+  it.each(['skel', 'monolith', 'dragon'] as const)(
     'a %s gets on, never walks on the spot and does not twitch',
     (kind) => {
       const radius = girthOf(kind)
@@ -134,9 +151,11 @@ describe.each(['crypt', 'city', 'mines'] as const)('Body in the %s', (id) => {
       const starts = Array.from(level.floor, (_, cell) => centreOf(pointAt(level, cell))).filter(
         (at) => canStand(walk, at, radius) && (isNear(at) || ways.next(at, radius))
       )
+      let flicks = 0
       for (const start of random.shuffle(starts).slice(0, 40)) {
         const body = new Body(start, radius, 0)
         let turns = 0
+        let [before, turnedAt] = [0, -1]
         for (let t = 0; t < 5; t += FRAME) {
           const { x, y, direction } = body
           const way = body.wayTo(hero, false, walk, ways)
@@ -145,7 +164,12 @@ describe.each(['crypt', 'city', 'mines'] as const)('Body in the %s', (id) => {
           const push = way && !isThere ? { x: way.x * speed, y: way.y * speed } : { x: 0, y: 0 }
           body.move(FRAME, push, speed, walk, hero)
           if (body.isWalking) expect(distance(body, { x, y })).toBeGreaterThan(speed * FRAME * 0.2)
-          if (body.direction !== direction) turns++
+          if (body.direction !== direction) {
+            turns++
+            // There and back again
+            if (body.direction === before && t - turnedAt < 0.3) flicks++
+            ;[before, turnedAt] = [direction, t]
+          }
           expect(canStand(walk, body, Math.min(radius, SQUEEZED))).toBe(true)
         }
         const spot = `from ${start.x},${start.y}`
@@ -154,6 +178,7 @@ describe.each(['crypt', 'city', 'mines'] as const)('Body in the %s', (id) => {
         expect(isNear(start) || gained > speed || isNear(body), spot).toBe(true)
         expect(turns, spot).toBeLessThan(20)
       }
+      expect(flicks).toBeLessThan(10)
     }
   )
 })

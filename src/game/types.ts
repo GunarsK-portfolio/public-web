@@ -25,6 +25,18 @@ export interface ActorMeta extends SheetMeta {
   anims: Record<string, FrameRange>
   // How far through an attack its blow lands, from 0 to 1
   impact?: Record<string, number[]>
+  // Of one that breathes fire, by direction and then by picture of its breath
+  mouth?: Mouth[][]
+}
+
+// Where it is in cells from the feet and above them, and the way the head points there
+export interface Mouth {
+  x: number
+  y: number
+  h: number
+  fx: number
+  fy: number
+  fh: number
 }
 
 export interface HeroMeta extends ActorMeta {

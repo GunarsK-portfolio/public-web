@@ -1,4 +1,4 @@
-import { sparks, within } from '../../art/bursts'
+import { dueIn, sparks, within } from '../../art/bursts'
 import { FIRE, INK, SMOKE, STEEL } from '../../art/palette'
 import { along, distance, seenAngle, stepAt, toScreen, towards, type Point } from '../../iso'
 import type { Act } from '../../rules/act'
@@ -112,7 +112,7 @@ function fling(act: Act, place: Meeting, way: Point, isGreat: boolean) {
     onWall: land,
     onLand: land,
     each: isGreat
-      ? (steel) => act.show.burst(sparks(1, [20, 30], 10), steel, steel.height)
+      ? (steel, dt) => act.show.burst(sparks(dueIn(dt, 60), [20, 30], 10), steel, steel.height)
       : undefined,
   })
 }

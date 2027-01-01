@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ENDLESS, keyOf, lay, put, show, startBosses, STEP } from '../../../__tests__/fight'
+import {
+  forgetCalls,
+  lay,
+  pixelsIn,
+  put,
+  show,
+  startBosses,
+  STEP,
+  thingsOf,
+} from '../../../__tests__/fight'
 import { found } from '../../../__tests__/found'
-import { penFor } from '../../../__tests__/pen'
 import { colourOf, tintOf } from '../../art/palette'
-import type { Copy, Pen, Picture } from '../../art/pictures'
-import { Px } from '../../art/px'
+import type { Picture } from '../../art/pictures'
 import { frameOf, stillOf } from '../../art/sheets'
 import { distance, EIGHTH, pixelAt, stepAt, toWorld, type Point } from '../../iso'
 import type { Attack } from '../../rules/act'
@@ -47,25 +54,11 @@ function putLectern({ hall }: Game, x: number, y: number) {
 const getImageData = (_x: number, _y: number, width: number, height: number) => ({
   data: new Uint8ClampedArray(width * height * 4).fill(200),
 })
-beforeEach(() => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
-    this: HTMLCanvasElement
-  ) {
-    return penFor(this, { getImageData })
-  })
-})
+beforeEach(() => void forgetCalls({ getImageData }))
 // The pixels a picture ends with, and how often another was drawn on it
-function paint({ width, height, paint }: Picture) {
-  let pixels = new Uint32Array()
+function paint(picture: Picture) {
   const drawImage = vi.fn()
-  const putImageData = ({ data }: ImageData) => (pixels = new Uint32Array(data.buffer))
-  const pen: Pen = penFor(document.createElement('canvas'), {
-    getImageData,
-    putImageData,
-    drawImage,
-  })
-  const copy: Copy = () => pen
-  paint(new Px(width, height, pen), pen, copy)
+  const pixels = pixelsIn(picture, { getImageData, drawImage })
   return { pixels, drawn: drawImage.mock.calls.length }
 }
 const isOnLand = (level: Level, { x, y }: Point) => isLand(level, Math.floor(x), Math.floor(y))
@@ -75,10 +68,8 @@ const strewnOff = ({ hall, fight }: Game) =>
     const isOnFloor = isOnLand(hall, at as Point) && fight.isSeen(at as Point)
     return typeof kind !== 'string' && height < 9 && !isOnFloor
   })
-// Those there now with such a picture, and the first of these pictures
-const thingsOf = ({ fight }: Game, name: string) =>
-  fight.stage.things.filter((thing) => keyOf(thing).includes(`/${name}`))
-const pictureOf = (game: Game, name: string) => thingsOf(game, name)[0]?.art as Picture
+// The first such picture there now
+const pictureOf = (game: Game, name: string) => thingsOf(game.fight, name)[0]?.art as Picture
 
 describe('monolith beneath', () => {
   it.each([
@@ -137,7 +128,7 @@ describe('monolith beneath', () => {
     const game = golemAt(14.5, 6.5)
     const { boss, play } = game
     begin(game, BENEATH)
-    const isWhiteHot = () => thingsOf(game, 'pit-0').length > 0
+    const isWhiteHot = () => thingsOf(game.fight, 'pit-0').length > 0
     play(1.5)
     expect(isWhiteHot()).toBe(false)
     while (!isWhiteHot()) play(STEP)
@@ -161,8 +152,8 @@ describe('monolith beneath', () => {
   it('has the cracks round its pit painted before that bursts', () => {
     const game = golemAt(14.5, 8.5)
     begin(game, BENEATH)
-    while (!thingsOf(game, 'cracks').length) game.play(STEP)
-    const shown = thingsOf(game, 'cracks').map(({ art }) => (isPicture(art) ? art.key : ''))
+    while (!thingsOf(game.fight, 'cracks').length) game.play(STEP)
+    const shown = thingsOf(game.fight, 'cracks').map(({ art }) => (isPicture(art) ? art.key : ''))
     const late = shown.filter((key) => !game.fight.stage.awaited.has(key))
     // They cool a little in the first step
     expect(late.length).toBeLessThan(shown.length / 3)
@@ -217,7 +208,7 @@ describe('monolith rift', () => {
     const land = hall.floor.filter((kind) => kind !== WATER).length
     expect(paint(pictureOf(game, 'chasm')).drawn).toBe(land)
     // Of its two blades one stands in the water
-    const heaps = thingsOf(game, 'heap').map((heap) => [heap.isVisible, isOnLand(hall, heap)])
+    const heaps = thingsOf(game.fight, 'heap').map((heap) => [heap.isVisible, isOnLand(hall, heap)])
     expect(heaps.filter(([isVisible]) => isVisible)).toHaveLength(2)
     expect(heaps.every(([isVisible, isDry]) => isVisible === isDry)).toBe(true)
     play(LONGEST)
@@ -245,7 +236,7 @@ describe('monolith rift', () => {
     game.hero.moveTo({ x: 14.5, y: 6.5 })
     begin(game, RIFT)
     game.play(GIVES + 0.5)
-    const flames = thingsOf(game, 'flame').map(({ x }) => x)
+    const flames = thingsOf(game.fight, 'flame').map(({ x }) => x)
     expect(flames.length).toBeGreaterThan(0)
     expect(Math.min(...flames)).toBeGreaterThan(12.5)
   })
@@ -280,7 +271,7 @@ describe('monolith rift', () => {
     putLectern(game, 12, 3)
     begin(game, RIFT)
     game.play(GIVES + 0.5, { x: 0, y: -1 })
-    expect(Math.min(...thingsOf(game, 'flame').map(({ x }) => x))).toBeLessThan(8)
+    expect(Math.min(...thingsOf(game.fight, 'flame').map(({ x }) => x))).toBeLessThan(8)
   })
 
   it('turns after him and never back, though of two ways each is the better by turns', () => {
@@ -300,12 +291,12 @@ describe('monolith rift', () => {
   it.each([2, 3])('lets him run down a passage of %i cells once it has struck him', (wide) => {
     for (let off = 0.3; off < wide - 0.3; off += 0.2) {
       const game = golemAt(15.5, 5 + wide / 2)
-      const { hall, hero, play, run } = game
+      const { hall, hero, play, lost } = game
       lay(hall, null, ({ y }) => y < 5 || y >= 5 + wide)
       hero.moveTo({ x: 10.5, y: 5 + off })
       begin(game, RIFT)
       play(GIVES + 0.5)
-      expect(run.health).toBeLessThan(ENDLESS)
+      expect(lost()).toBeGreaterThan(0)
       const { x, y } = hero
       hero.goTo({ x: 1.5, y })
       play(1)
@@ -315,15 +306,15 @@ describe('monolith rift', () => {
 
   it('burns him once more who has no room beside it and stays there', () => {
     const game = golemAt(15.5, 6)
-    const { hall, hero, play, run } = game
+    const { hall, hero, play, lost } = game
     lay(hall, null, ({ y }) => y < 5 || y > 6)
     hero.moveTo({ x: 10.5, y: 6 })
     begin(game, RIFT)
     play(GIVES + 0.5)
-    const { health } = run
-    expect(health).toBeLessThan(ENDLESS)
+    const torn = lost()
+    expect(torn).toBeGreaterThan(0)
     play(HOLDS)
-    expect(run.health).toBeLessThan(health)
+    expect(lost()).toBeGreaterThan(torn)
   })
 
   it.each([
@@ -367,7 +358,7 @@ describe('monolith rift', () => {
     const { fight, boss, play } = game
     begin(game, RIFT)
     play(GIVES + 0.8)
-    expect(thingsOf(game, 'chasm')).toMatchObject([{ isSeen: true }])
+    expect(thingsOf(game.fight, 'chasm')).toMatchObject([{ isSeen: true }])
     // At the golem's feet, where it shuts first
     const glow = fight.stage.things.find(({ art }) => art === 'glow')
     const before = glow?.alpha ?? 0
@@ -384,7 +375,7 @@ describe('monolith trio', () => {
     game.hero.moveTo({ x: 11.72, y: 6.5 })
     begin(game, TRIO)
     game.play(LONGEST)
-    expect(game.run.health).toBe(ENDLESS)
+    expect(game.lost()).toBe(0)
   })
 
   it('takes the golem no nearer to the wall behind it than it walks', () => {
@@ -404,8 +395,8 @@ describe('monolith trio', () => {
     lay(game.hall, WATER, ({ x }) => x === 9 || x === 10)
     game.hero.moveTo({ x: 8.5, y: 6.5 })
     begin(game, TRIO)
-    while (!thingsOf(game, 'pit').length) game.play(STEP)
-    expect(thingsOf(game, 'pit').some((pit) => isOnLand(game.hall, pit))).toBe(false)
+    while (!thingsOf(game.fight, 'pit').length) game.play(STEP)
+    expect(thingsOf(game.fight, 'pit').some((pit) => isOnLand(game.hall, pit))).toBe(false)
     game.play(1)
     expect(strewnOff(game)).toEqual([])
   })
@@ -419,8 +410,8 @@ describe('monolith killed', () => {
     const game = golemAt(14.5, 6.5)
     const { boss, play } = game
     begin(game, attack)
-    while (!thingsOf(game, seen).length) play(STEP)
-    const { height } = found(thingsOf(game, seen)[0], 'its double')
+    while (!thingsOf(game.fight, seen).length) play(STEP)
+    const { height } = found(thingsOf(game.fight, seen)[0], 'its double')
     boss.enter('dead')
     const { kind, direction, time } = boss
     expect(frameOf(kind, 'die', direction, time)).toBe(
@@ -437,19 +428,19 @@ describe('monolith scythes', () => {
   it('throws up four slabs, each as it is measured', () => {
     const game = golemAt(12.5, 6.5)
     begin(game, SCYTHES)
-    while (thingsOf(game, 'slab').length < 4) game.play(STEP)
+    while (thingsOf(game.fight, 'slab').length < 4) game.play(STEP)
     // Till all of them stand as they will
     game.play(0.2)
-    const slabs = thingsOf(game, 'slab').map(({ art }) => isPicture(art) && art.key)
+    const slabs = thingsOf(game.fight, 'slab').map(({ art }) => isPicture(art) && art.key)
     expect(new Set(slabs).size).toBe(4)
   })
 
   it('leave nothing of the arm in the air when it is killed in the blow', () => {
     const game = golemAt(12.5, 6.5)
     begin(game, SCYTHES)
-    while (!thingsOf(game, 'blur').length) game.play(STEP)
+    while (!thingsOf(game.fight, 'blur').length) game.play(STEP)
     game.boss.enter('dead')
-    expect(thingsOf(game, 'blur')).toMatchObject([{ isGone: true }])
+    expect(thingsOf(game.fight, 'blur')).toMatchObject([{ isGone: true }])
   })
 })
 
@@ -468,7 +459,7 @@ describe.each([TRIO, SCYTHES, BENEATH])('monolith $name', (attack) => {
     for (let time = 0; time < LONGEST; time += STEP) {
       if (!boss.actor) begin(game, attack)
       play(STEP)
-      for (const { art } of thingsOf(game, ''))
+      for (const { art } of thingsOf(game.fight, ''))
         if (isPicture(art) && /[/-](slab|shard|scratch|cold|bare)-/.test(art.key))
           broken.set(art.key, art)
     }
@@ -506,7 +497,7 @@ describe.each([
     for (let time = 0; time < LONGEST; time += STEP) {
       if (!boss.actor) begin(game, attack)
       play(STEP)
-      const broken = ['pit-', 'crack-', 'scratch-'].flatMap((name) => thingsOf(game, name))
+      const broken = ['pit-', 'crack-', 'scratch-'].flatMap((name) => thingsOf(game.fight, name))
       for (const { art, ...at } of broken) {
         if (!isPicture(art) || seen.has(art.key)) continue
         seen.add(art.key)

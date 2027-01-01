@@ -14,8 +14,8 @@ import {
   type Point,
 } from '../../iso'
 import type { Act } from '../../rules/act'
-import { groundGrit, groundKey, strew, type Ground } from '../debris'
-import { onLand, toneOf } from './paving'
+import { groundKey, onLand, throwGround, type Ground } from '../debris'
+import { toneOf } from './paving'
 
 // The floor that breaks open ahead of the golem, and the slabs of it that are thrown up on both sides
 
@@ -174,7 +174,7 @@ export class Split {
           one.art = this.slabPicture(slab, step)
         },
       })
-      strew(act, groundGrit(act, 4, [20, 90], 110, place), place, 8)
+      throwGround(act, place, 4, [20, 90], 110, 8)
     }
   }
 

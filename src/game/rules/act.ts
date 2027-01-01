@@ -1,3 +1,5 @@
+import type { Span } from '../art/bursts'
+import type { Jet } from '../art/flames'
 import { floorPicture, type Around, type Pen, type Picture, type Still } from '../art/pictures'
 import type { Px } from '../art/px'
 import { HERO_SHEETS, heroFrameOf, originOf } from '../art/sheets'
@@ -10,10 +12,10 @@ import {
   distance,
   farAlong,
   FLATNESS,
-  mirrorOf,
   mix,
   ORIGIN,
   pointOf,
+  seenAs,
   towards,
   turnTo,
   wayOf,
@@ -35,7 +37,7 @@ import { Actor } from './actor'
 import type { Force } from './combat'
 import type { Fight } from './fight'
 import { HERO_RADIUS, SPEED } from './hero'
-import { flamesOf, type Flame, type Lamp } from './light'
+import { easedPool, flamesOf, poolSize, type Flame, type Lamp } from './light'
 import type { Monster } from './monster'
 import { SQUEEZED } from './steering'
 import { Thing, type Art, type ThingOptions } from './things'
@@ -82,15 +84,22 @@ export interface Special extends Attack {
   isFor?: (fight: Fight, monster: Monster) => boolean
 }
 
-// For one that needs him in the same room; in a corridor it needs nothing
-export function isWithHim({ level, hero }: Fight, monster: Monster) {
-  const room = roomAt(level, monster)
-  return !room || room === roomAt(level, hero)
+// The room he is in too, if it is in one
+export function sharedRoom({ level, hero }: Pick<Fight, 'level' | 'hero'>, at: Point) {
+  const room = roomAt(level, at)
+  return room === roomAt(level, hero) ? room : undefined
 }
+// For one that needs him in the same room; in a corridor it needs nothing
+export const isWithHim = (fight: Fight, monster: Monster) =>
+  !roomAt(fight.level, monster) || sharedRoom(fight, monster) !== undefined
 
 export interface Attacks {
   blows: readonly Blow[]
   specials: readonly Special[]
+  // Seconds from the end of a special to the next, where not as with any
+  every?: Span
+  // What it does as it wakes, before all else
+  wakes?: Attack
 }
 
 // A piece of furniture, at the middle of its cell
@@ -127,6 +136,7 @@ export class Act {
   private readonly main: Thread
   private readonly things: Thing[] = []
   private readonly lamps: Lamp[] = []
+  private readonly jets: Jet[] = []
   // When each thing of it harmed him last
   private readonly harmedAt = new Map<string, number>()
 
@@ -151,6 +161,11 @@ export class Act {
 
   get walk() {
     return this.fight.walk
+  }
+
+  // For what flies over the furniture
+  get overhead() {
+    return this.fight.overhead
   }
 
   get show() {
@@ -290,8 +305,15 @@ export class Act {
   }
 
   // One that lies on the floor
-  pool(art: Art, options?: ThingOptions): Thing {
-    return this.lay(art, { glows: true, sy: FLATNESS, ...options })
+  pool(art: Art, { scale = 1, ...options }: ThingOptions & Point): Thing {
+    const looks = { glows: true, sy: FLATNESS, scale: poolSize(this.level, options, scale) }
+    return this.lay(art, { ...looks, ...options })
+  }
+
+  // Takes one there, as large as there is room for it
+  movePool(pool: Thing, at: Point, most: number) {
+    const scale = easedPool(this.level, at, most, pool.scale, this.dt)
+    Object.assign(pool, pointOf(at), { scale })
   }
 
   // A picture of it as it is now, in its place
@@ -323,6 +345,17 @@ export class Act {
 
   putOut(lamp: Lamp) {
     this.fight.stage.lamps.delete(lamp)
+  }
+
+  // Flames that shoot from there until it is shut or the attack is over
+  jet(jet: Jet): Jet {
+    this.jets.push(jet)
+    this.fight.stage.jets.add(jet)
+    return jet
+  }
+
+  shut(jet: Jet) {
+    this.fight.stage.jets.delete(jet)
   }
 
   // So much of the room's light and of the hero's goes, from 0 to 1
@@ -361,9 +394,8 @@ export class Act {
     )
   }
 
-  // beyond: so many cells outside it too
-  isInRoom(at: Point, beyond?: number) {
-    return isIn(this.room, at, beyond)
+  isInRoom(at: Point) {
+    return isIn(this.room, at)
   }
 
   // What stands in it that holds nothing for a visitor
@@ -497,10 +529,10 @@ export class Act {
   }
 
   // One of them has gone its own way: without the boss there is no attack, without its partner it goes on
-  lose({ monster, sx }: Actor) {
+  lose({ monster, facing }: Actor) {
     this.actors.delete(monster)
     // It goes on looking where its picture did, from where it can walk on
-    if (sx < 0) monster.direction = mirrorOf(monster.direction)
+    monster.direction = seenAs(facing)
     Object.assign(monster, fitNear(this.walk, monster, Math.min(SQUEEZED, monster.radius)))
     for (const thing of this.things)
       if (thing.holder === monster || thing.body === monster) thing.remove()
@@ -527,6 +559,7 @@ export class Act {
   private tidy() {
     for (const thing of this.things) if (thing.life === Infinity) thing.end()
     for (const lamp of this.lamps) this.putOut(lamp)
+    for (const jet of this.jets) this.shut(jet)
     this.fight.stage.calm(this)
     Object.assign(this.hero, { turn: 0, tint: undefined })
   }

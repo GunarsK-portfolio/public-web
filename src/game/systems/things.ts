@@ -12,6 +12,7 @@ import {
   frameAt,
   lightUp,
   penOfFrame,
+  readPage,
   shadeAt,
   standAt,
 } from './textures'
@@ -48,7 +49,10 @@ export class ThingsView {
   ) {}
 
   update(stage: Stage, brightnessAt: (thing: Thing) => number | undefined, pointedAt: unknown) {
-    this.paintAhead(stage.awaited)
+    // A page takes all the time there is in a frame
+    const unread = stage.unread.shift()
+    if (unread) readPage(this.scene, unread)
+    else this.paintAhead(stage.awaited)
     // A shot may have felled a boss since the last step of the stage
     const things = stage.things.filter(({ isGone }) => !isGone)
     for (const thing of things)

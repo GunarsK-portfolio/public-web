@@ -2,9 +2,9 @@ import { TintModes, type GameObjects, type Scene } from 'phaser'
 import { GLEAMS, TINTS, tintOf } from '../art/palette'
 import { CUBE_INSIDE, fallOf, frameOf, MONSTER_SHEETS } from '../art/sheets'
 import { FLATNESS } from '../iso'
-import { multiplyTints, type TintFor } from '../rules/light'
+import { easedPool, multiplyTints, type TintFor } from '../rules/light'
 import type { Monster } from '../rules/monster'
-import { isBossKind } from '../world/level'
+import { isBossKind, type Level } from '../world/level'
 import { addFrame, addGlow, addShape, frameAt, lightUp, shadeAt, standAt } from './textures'
 
 // How much of what floats in the cube its jelly hides
@@ -34,11 +34,15 @@ function pictureOf(monster: Monster, clock: number): [animation: string, seconds
 // The monsters in sight, as the fight has them
 export class MonstersView {
   private readonly looks = new Map<Monster, Look>()
+  private time = 0
+  // Seconds of this step
+  private dt = 0
 
   constructor(
     private readonly scene: Scene,
     private readonly tintFor: TintFor,
-    private readonly isStill: boolean
+    private readonly isStill: boolean,
+    private readonly level: Level
   ) {}
 
   update(
@@ -47,6 +51,8 @@ export class MonstersView {
     brightnessAt: (monster: Monster) => number | undefined,
     pointedAt: unknown
   ) {
+    this.dt = time - this.time
+    this.time = time
     for (const monster of monsters) {
       const brightness = brightnessAt(monster)
       const look = this.looks.get(monster) ?? (brightness ? this.dress(monster) : undefined)
@@ -57,6 +63,8 @@ export class MonstersView {
       for (const part of [look.shadow, look.inside, look.glow])
         part?.setVisible(isSeen && monster.isAlive)
       if (isSeen) this.draw(monster, look, time, brightness, monster === pointedAt)
+      // It grows again wherever it comes up
+      else look.glow?.setScale(0)
     }
   }
 
@@ -68,13 +76,12 @@ export class MonstersView {
   }
 
   private dress(monster: Monster): Look {
-    const { kind, scale, rules, title } = monster
+    const { kind, rules, title } = monster
     const { glow } = rules
-    const lit = (glow?.scale ?? 1) * scale
     const look: Look = {
       shadow: addShape(this.scene, 'shadow'),
       inside: rules.isJelly ? addFrame(this.scene, CUBE_INSIDE, 0) : undefined,
-      glow: glow && addGlow(this.scene, glow).setScale(lit, lit * FLATNESS),
+      glow: glow && addGlow(this.scene, glow).setScale(0),
       image: addFrame(this.scene, MONSTER_SHEETS[kind], 0).setAlpha(title?.opacity ?? 1),
       phase: Math.random() * 10,
     }
@@ -107,7 +114,11 @@ export class MonstersView {
     standAt(image, monster, isAlive ? 'body' : 'fallen', lift)
     image.setScale(scale * sx, scale * sy).setRotation(turn).x += aside
     standAt(shadow, monster, 'shadow', -1).setScale(rules.shadow * scale * shade * shadeAt(lift))
-    if (glow) standAt(glow, monster, 'shadow', lift / 2 - 1).x += aside
+    if (glow) {
+      const most = (rules.glow?.scale ?? 1) * scale
+      const lit = easedPool(this.level, monster, most, glow.scaleX, this.dt)
+      standAt(glow, monster, 'shadow', lift / 2 - 1).setScale(lit, lit * FLATNESS).x += aside
+    }
     if (rules.isJelly) this.wobble(monster, look, clock)
     if (inside) standAt(inside, monster, 'inside').setTint(this.tintFor(brightness))
 

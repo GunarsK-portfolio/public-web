@@ -1,4 +1,17 @@
-import { along, centreOf, distance, ORIGIN, towards, type Point } from '../iso'
+import {
+  along,
+  angleAlong,
+  angleAt,
+  centreOf,
+  distance,
+  eighthsTo,
+  ORIGIN,
+  towards,
+  turnTo,
+  wayOf,
+  wrap,
+  type Point,
+} from '../iso'
 import { fallOf, impactOf, MONSTER_SHEETS } from '../art/sheets'
 import { hasClearWay } from '../world/grid'
 import type { ChampionId, MonsterKind, Spawn } from '../world/level'
@@ -10,7 +23,7 @@ import { CHAMPIONS, girthOf, MONSTERS } from './monsters'
 import type { Moves } from './stage'
 import { Body } from './steering'
 
-// How near the hero wakes one that sees him, in cells
+// How near the hero wakes one that sees him, in cells, if its rules name no other
 const WAKES_AT = 9
 // Cells beyond its reach that it starts an attack from, and that the blow still lands at
 const EAGER = 0.25
@@ -84,6 +97,7 @@ export class Monster extends Body {
     this.maxHealth = Math.round(this.rules.health * (this.gain?.health ?? 1))
     this.health = this.maxHealth
     this.rest = random.int(3, 10) / 10
+    this.direction = this.directionFor(wayOf(this.direction))
   }
 
   get rules() {
@@ -100,7 +114,7 @@ export class Monster extends Body {
 
   // What makes it more than its kind
   private get gain() {
-    return this.isFinal ? KEEPER : this.title
+    return this.isFinal && !this.rules.isKeeper ? KEEPER : this.title
   }
 
   // Next to its size as it woke
@@ -192,7 +206,7 @@ export class Monster extends Body {
     const { actor } = this
     this.time = state === 'dead' ? this.fallen : 0
     this.state = state
-    this.isWalking = false
+    this.halt()
     this.actor = undefined
     this.isDazedNext = false
     if (state === 'asleep') {
@@ -217,6 +231,18 @@ export class Monster extends Body {
     this.stun = seconds
     if (actor && this.isInAir) this.isDazedNext = true
     else this.enter('stunned')
+  }
+
+  // Past the one it shuns: the nearer beside that
+  override directionFor(way: Point) {
+    const direction = super.directionFor(way)
+    const { shuns } = this.rules
+    if (direction !== shuns) return direction
+    const off = turnTo(angleAt(shuns), angleAlong(way))
+    // Halfway between the two it keeps the one it has, or it would twitch
+    if (Math.abs(off) < 0.2 && Math.abs(eighthsTo(this.direction, shuns)) === 1)
+      return this.direction
+    return wrap(off > 0 ? shuns - 1 : shuns + 1, 8)
   }
 
   // Asleep where it stands, its wounds kept
@@ -277,7 +303,7 @@ export class Monster extends Body {
   // The one that keeps the lair sleeps for as long as the seal holds
   private notices(around: Fight) {
     if (this.isFinal && !around.isSealOpen) return false
-    return around.isSeen(this) && distance(this, around.hero) < WAKES_AT
+    return around.isSeen(this) && distance(this, around.hero) < (this.rules.wakesAt ?? WAKES_AT)
   }
 
   private begin({ hero, stage }: Fight, isThrowing: boolean) {

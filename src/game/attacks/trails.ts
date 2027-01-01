@@ -1,4 +1,4 @@
-import { originIn, type Around } from '../art/pictures'
+import { boxAround, originIn, type Around } from '../art/pictures'
 import { cornerOf, type Corner, type Px } from '../art/px'
 import {
   along,
@@ -60,7 +60,27 @@ export function strip(px: Px, places: readonly (readonly [Corner, Corner])[], co
   })
 }
 
-// The same along a part of a way; sides: how far to its right it begins and ends there
+// A strip of the air behind a weapon, by places along both its edges in pixels from the feet
+interface Strip {
+  colour: string
+  places: readonly (readonly [Point, Point])[]
+}
+// Some of them, the last on top, on a picture no larger than they are
+export function airPicture(act: Act, key: string, strips: readonly Strip[]) {
+  const box = boxAround(
+    strips.flatMap(({ places }) => places.flat()),
+    1
+  )
+  const art = act.pictureIn(key, box, (px) => {
+    for (const { colour, places } of strips) {
+      const corners = places.map(([one, other]) => [cornerOf(one), cornerOf(other)] as const)
+      strip(px, corners, colour)
+    }
+  })
+  return { art, origin: originIn(box) }
+}
+
+// Paints what lies along a part of a way; sides: how far to its right it begins and ends there
 export function band(
   px: Px,
   way: Way,

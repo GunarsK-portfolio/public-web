@@ -1,10 +1,9 @@
 import { within, type Span } from '../../art/bursts'
-import { boxAround, originIn, type Picture, type Still } from '../../art/pictures'
-import { cornerOf, fill, pixelsOf } from '../../art/px'
+import type { Picture, Still } from '../../art/pictures'
+import { fill, pixelsOf } from '../../art/px'
 import { aroundOf, MONSTER_SHEETS } from '../../art/sheets'
-import { pixelsTo, type Place, type Point, type Side } from '../../iso'
+import { pixelsTo, type Place, type Side } from '../../iso'
 import type { Act } from '../../rules/act'
-import { strip } from '../trails'
 
 // What the golem's attacks share: its sheet and what is painted from it, and the arms that end in blades as that shows them
 
@@ -64,24 +63,4 @@ export function repaint(
     const look = lookOn(stills.map((still) => pixelsOf(copy(still), 0, 0, w, h)))
     fill(pen, w, h, (x, y, i) => look(x - footX, y - footY, i))
   })
-}
-
-// A strip of the air behind a blade, by places along both its edges in pixels from its feet
-interface Strip {
-  colour: string
-  places: readonly (readonly [Point, Point])[]
-}
-// Some of them, the last on top, on a picture no larger than they are
-export function airPicture(act: Act, key: string, strips: readonly Strip[]) {
-  const box = boxAround(
-    strips.flatMap(({ places }) => places.flat()),
-    1
-  )
-  const art = act.pictureIn(key, box, (px) => {
-    for (const { colour, places } of strips) {
-      const corners = places.map(([one, other]) => [cornerOf(one), cornerOf(other)] as const)
-      strip(px, corners, colour)
-    }
-  })
-  return { art, origin: originIn(box) }
 }

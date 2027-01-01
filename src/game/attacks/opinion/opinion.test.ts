@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { ENDLESS, lay, leaveRoom, playFor, put, startBosses, STEP } from '../../../__tests__/fight'
+import {
+  furnish,
+  lay,
+  leaveRoom,
+  playFor,
+  put,
+  startBosses,
+  STEP,
+  thingsOf,
+} from '../../../__tests__/fight'
 import { found } from '../../../__tests__/found'
 import { penFor } from '../../../__tests__/pen'
 import { Px } from '../../art/px'
@@ -20,7 +29,7 @@ import {
 import type { Attack } from '../../rules/act'
 import { isPicture } from '../../rules/things'
 import { canStand } from '../../world/grid'
-import { cellIndexAt, isIn, type Level, type Spawn } from '../../world/level'
+import { isIn, type Spawn } from '../../world/level'
 import { BETWEEN } from './between'
 import { cleave } from './cleave'
 import { CLOSING } from './closing'
@@ -34,24 +43,18 @@ function start(
 ) {
   const two = [put('opinion', first.x, first.y), put('opinion', second.x, second.y)]
   const game = startBosses(...two, ...others)
-  const { hall, fight, run } = game
+  const { hall, fight } = game
   lay(hall, null, isRock)
   return {
     ...game,
     other: found(fight.monsters[1], 'other'),
-    lost: () => ENDLESS - run.health,
-    thing: (name: string) =>
-      fight.stage.things.find(({ art }) => isPicture(art) && art.key.includes(`/${name}`)),
+    thing: (name: string) => thingsOf(fight, name)[0],
   }
 }
 const SPOTS = [
   { x: 14, y: 6 },
   { x: 7, y: 6 },
 ] as const
-
-function furnish(hall: Level, cells: readonly Point[]) {
-  for (const cell of cells) hall.blocked[cellIndexAt(hall, cell)] = 1
-}
 
 describe('opinion whiteAxe', () => {
   // From where they are to their posts
@@ -93,11 +96,7 @@ describe('opinion whiteAxe', () => {
   it('has nobody run through furniture', () => {
     const game = start(SPOTS)
     // Between one of them and the hero, with a gap
-    const row = Array.from({ length: 13 }, (_, y) => ({ x: 12, y }))
-    furnish(
-      game.hall,
-      row.filter(({ y }) => y !== 6)
-    )
+    furnish(game.hall, ({ x, y }) => x === 12 && y !== 6)
     expectClearRun(game)
   })
 
@@ -263,10 +262,7 @@ describe('opinion closing', () => {
       { x: 13, y: 9 },
     ])
     const { hall, fight, boss, other, thing } = game
-    furnish(hall, [
-      { x: 12, y: 7 },
-      { x: 10, y: 9 },
-    ])
+    furnish(hall, ({ x, y }) => (x === 12 && y === 7) || (x === 10 && y === 9))
     fight.stage.begin(boss, CLOSING, true)
     while (!thing('glint-')) playFor(step, game, { step })
     expect([boss, other].every(({ actor }) => actor?.picture)).toBe(true)

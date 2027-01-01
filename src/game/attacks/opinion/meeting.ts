@@ -5,7 +5,6 @@ import {
   centreOf,
   clamp,
   distance,
-  EIGHTH,
   nearest,
   partWay,
   pixelsFrom,
@@ -14,6 +13,7 @@ import {
   stepAt,
   towards,
   turnTo,
+  waysRound,
   type Point,
   type Side,
 } from '../../iso'
@@ -190,8 +190,8 @@ export function meetingPlace(act: Act, knights: readonly Actor[]): Meeting | und
     },
     // Walls swallow light and steel
     ({ light }: Plan) =>
-      [0, 1, 2, 3, 4, 5, 6, 7].reduce((sum, turn) => {
-        const { far } = act.ray(light, stepAt(turn * EIGHTH), 3, 0.05)
+      waysRound(8).reduce((sum, way) => {
+        const { far } = act.ray(light, way, 3, 0.05)
         return sum + 9 * (3 - far) ** 2
       }, 0),
   ]

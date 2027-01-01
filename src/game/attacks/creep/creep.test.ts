@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { ENDLESS, keyOf, lay, playFor, put, startBosses } from '../../../__tests__/fight'
+import { furnish, keyOf, lay, playFor, put, startBosses, thingsOf } from '../../../__tests__/fight'
 import { cellOf, distance, partWay, pixelsFrom, pointOf, type Point } from '../../iso'
 import type { Attack } from '../../rules/act'
 import { canStand, hasClearWay } from '../../world/grid'
-import { cellIndexAt, pointAt, WATER, type Level } from '../../world/level'
+import { cellIndexAt, WATER, type Level } from '../../world/level'
 import { createRandom } from '../../world/rng'
 import { CLAWS } from './claws'
 import { HUNT } from './hunt'
@@ -39,7 +39,7 @@ function begin(attack: Attack, seed: number, at: Point, from: Point, grownFor = 
     watch(() => boss.actor && (end = pointOf(boss)), STEP, way)
     return end
   }
-  return { ...game, watch, endOf, lost: () => ENDLESS - run.health }
+  return { ...game, watch, endOf }
 }
 
 // The cells that it gets from one picture to the next at the most
@@ -62,11 +62,7 @@ function shownBy({ fight, watch }: ReturnType<typeof begin>, step?: number) {
 const divide = (hall: Level, last: number) =>
   lay(hall, null, ({ x, y }) => x === 10 && (y < 5 || y > last))
 // Barrels on every third cell
-const furnish = (hall: Level) =>
-  hall.blocked.forEach((_, cell) => {
-    const { x, y } = pointAt(hall, cell)
-    if (x % 3 === 0 && y % 3 === 0) hall.blocked[cell] = 1
-  })
+const isBarrel = ({ x, y }: Point) => x % 3 === 0 && y % 3 === 0
 
 describe('creep in the air', () => {
   it.each([
@@ -93,7 +89,7 @@ describe('creep in the air', () => {
   it.each(SIZES)('never leaps as it circles one who walks past barrels, %s', (_, age) => {
     for (const seed of SEEDS) {
       const game = begin(HUNT, seed, { x: 2.5, y: 7.5 }, { x: 6.5, y: 7.5 }, age)
-      furnish(game.hall)
+      furnish(game.hall, isBarrel)
       expect(furthestOf(game, { x: 1, y: 0 })).toBeLessThan(0.6)
     }
   })
@@ -108,8 +104,8 @@ describe('creep in the air', () => {
   })
 
   it.each(['a barrel', 'water'])('strikes him from over %s', (under) => {
-    const lost = SEEDS.map((seed) => {
-      const { run, hall, boss, play, watch } = begin(
+    const losses = SEEDS.map((seed) => {
+      const { hall, boss, play, watch, lost } = begin(
         CLAWS,
         seed,
         { x: 10.9, y: 6.5 },
@@ -121,9 +117,9 @@ describe('creep in the air', () => {
       hall.blocked[cell] = 1
       if (under === 'water') hall.floor[cell] = WATER
       watch()
-      return ENDLESS - run.health
+      return lost()
     })
-    expect(Math.max(...lost)).toBeGreaterThan(0)
+    expect(Math.max(...losses)).toBeGreaterThan(0)
   })
 
   it.each([STEP, 0.05])('does him nothing after a shove up there, by steps of %f s', (step) => {
@@ -153,8 +149,7 @@ describe('creep claws', () => {
     lay(hall, null, ({ y }) => Math.abs(y - 6) > 1)
     let down: number | undefined
     watch(() => {
-      if (fight.stage.things.some((thing) => keyOf(thing).includes('/slash-')))
-        down ??= pixelsFrom(hero, boss).y
+      if (thingsOf(fight, 'slash-').length) down ??= pixelsFrom(hero, boss).y
     })
     expect(down).toBeLessThan(-2)
   })
@@ -202,7 +197,7 @@ describe('creep hunt', () => {
   function hang(seed: number, isFurnished = false) {
     const game = begin(HUNT, seed, { x: 10.5, y: 7.5 }, { x: 13.5, y: 8 })
     const { hall, hero, boss, play } = game
-    if (isFurnished) furnish(hall)
+    if (isFurnished) furnish(hall, isBarrel)
     play(1)
     for (let was = pointOf(hero); distance(was, boss) > 0; play(STEP)) was = pointOf(boss)
     return game

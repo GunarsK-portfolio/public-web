@@ -1,4 +1,4 @@
-import { within, type Recipe } from '../../art/bursts'
+import { dueIn, within, type Recipe } from '../../art/bursts'
 import { INK, tintOf } from '../../art/palette'
 import { area, originIn, type Picture } from '../../art/pictures'
 import { cornerOf } from '../../art/px'
@@ -195,7 +195,7 @@ class WhiteIron {
       const fire = time < 0.6 ? Math.round((time / 0.5) * 12) / 12 : 2
       const iron = time < 0.46 ? 0 : time < 0.62 ? 1 : 2
       const at = heat.show({ picture: time < 0.1 ? 7 : 6, facing, fire, iron }, 0.5)
-      act.show.burst(embers(1, { gravity: -60 }), at, at.height)
+      act.show.burst(embers(dueIn(act.dt, 60), { gravity: -60 }), at, at.height)
       lamp.power = Math.min(0.55, 0.55 * fire)
     })
   }

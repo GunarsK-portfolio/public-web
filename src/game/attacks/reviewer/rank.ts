@@ -1,12 +1,11 @@
-import { oneOf, RECIPES, sparks, within, type Recipe } from '../../art/bursts'
+import { dueIn, oneOf, RECIPES, sparks, within, type Recipe } from '../../art/bursts'
 import { STEEL, tintOf } from '../../art/palette'
 import { originIn } from '../../art/pictures'
 import { along, clamp, distance, farAlong, isAway, pointOf, type Point } from '../../iso'
-import { isWithHim, type Act, type Prop, type Script, type Special } from '../../rules/act'
+import { sharedRoom, type Act, type Prop, type Script, type Special } from '../../rules/act'
 import type { Lamp } from '../../rules/light'
 import type { Thing, ThingOptions } from '../../rules/things'
-import { roomAt } from '../../world/level'
-import { groundGrit, smash, SOFT, strew } from '../debris'
+import { isSoft, smash, strew, throwGround } from '../debris'
 import { AROUND, deadPicture, headFrom, LOOK_NAMES, type LookName, type Move } from './dead'
 import { lanePicture, layCut, RIFT, RIP, WARM } from './rift'
 import { floorTo, missOf, placesOn, standFor, type Post, type Stand } from './stand'
@@ -56,7 +55,7 @@ const WARM_SPARKS: Recipe = {
 }
 
 // Bits of the floor come up there
-const crumbs = (act: Act, at: Point) => strew(act, groundGrit(act, 14, [30, 110], 40, at), at, 2)
+const crumbs = (act: Act, at: Point) => throwGround(act, at, 14, [30, 110], 40, 2)
 
 const gleam = (act: Act, options: ThingOptions) =>
   act.glow(
@@ -183,7 +182,7 @@ class Fallen {
         [stuck, fallsAt] = [0.2, far - 0.75]
       this.strike(thing)
       if (fallen < 2) continue
-      strew(act, coldSparks(2, [30, 140], 60), axe, 2)
+      strew(act, coldSparks(dueIn(act.dt, 120), [30, 140], 60), axe, 2)
       if (!rip && act.isLand(axe)) {
         rip = layCut(act, axe, way, RIP)
         torn = far
@@ -387,14 +386,13 @@ class Rank {
   // What stands so near to there: wood bursts, stone and iron throw sparks
   private strike(at: Point, near: number, isWoodOnly = false) {
     const { act, props } = this
-    const isWood = (prop: Prop) => SOFT.includes(prop.kind) && act.isLand(prop)
     const struck = props.filter(
-      (prop) => distance(prop, at) < near && (isWood(prop) || !isWoodOnly)
+      (prop) => distance(prop, at) < near && (isSoft(act, prop) || !isWoodOnly)
     )
     if (!struck.length) return
     this.props = props.filter((prop) => !struck.includes(prop))
     for (const prop of struck) {
-      if (isWood(prop)) {
+      if (isSoft(act, prop)) {
         smash(act, prop, at)
         continue
       }
@@ -407,6 +405,6 @@ class Rank {
 // The dead of his order charge from wall to wall, and only the way before him stays open: get in front of him, and strike him while his axe is down
 export const RANK: Special = {
   name: 'rank',
-  isFor: (fight, boss) => roomAt(fight.level, boss) !== undefined && isWithHim(fight, boss),
+  isFor: (fight, boss) => sharedRoom(fight, boss) !== undefined,
   run: (act) => new Rank(act).run(),
 }

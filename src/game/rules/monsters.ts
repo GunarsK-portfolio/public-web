@@ -1,6 +1,7 @@
 import type { GlowArt } from '../art/effects'
 import { TINTS } from '../art/palette'
 import { BOSS_KINDS, type BossKind, type ChampionId, type MonsterKind } from '../world/level'
+import type { Harm } from './combat'
 import type { ProjectileKind } from './projectiles'
 
 interface MonsterRules {
@@ -26,6 +27,14 @@ interface MonsterRules {
   box: readonly [width: number, height: number]
   // Next to a hero's
   shadow: number
+  // These are a final boss's numbers already
+  isKeeper?: boolean
+  // How near the hero wakes it, where not from as far as any
+  wakesAt?: number
+  // The direction it never faces, for that picture of it reads poorly
+  shuns?: number
+  // Such harm does it half
+  resists?: Harm
   // What it shoots or spits, and from how many cells away
   throws?: ProjectileKind
   range?: number
@@ -289,6 +298,27 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
     box: [44, 58],
     shadow: 1.15,
     swoops: true,
+  },
+  dragon: {
+    name: 'Ashmaw, the Deprecated',
+    base: 'Bone dragon',
+    health: 380,
+    damage: [7, 12],
+    speed: 0.9,
+    treads: 10,
+    experience: 3600,
+    reach: 2.6,
+    cooldown: 2.2,
+    attackTime: 0.75,
+    radius: 1.6,
+    girth: 0.9,
+    box: [150, 120],
+    shadow: 5,
+    isKeeper: true,
+    wakesAt: 6,
+    shuns: 1,
+    shoved: 0,
+    resists: 'fire',
   },
   micro: {
     name: 'Microservice',

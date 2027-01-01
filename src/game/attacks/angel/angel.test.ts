@@ -1,16 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  ENDLESS,
   keyOf,
   lay,
   playFor,
   put,
+  remind,
   show,
   startBosses,
   STEP,
+  thingsOf,
 } from '../../../__tests__/fight'
 import { penFor } from '../../../__tests__/pen'
 import { along, depthAt, distance, wayOf } from '../../iso'
+import type { Blow } from '../../rules/act'
 import { isPicture, type Thing } from '../../rules/things'
 import { cellIndexAt } from '../../world/level'
 import { CLEFT } from './cleft'
@@ -19,14 +21,22 @@ import { LATE_BLOW } from './late'
 import { POINT } from './point'
 
 describe('angel', () => {
-  it.each([POINT, LATE_BLOW, FIRES].map((attack) => [attack.name, attack] as const))(
+  it.each([
+    ['point, thrust', POINT],
+    ['point, out of the air', POINT, { isThrust: true, times: 2 }],
+    ['late, two cuts', LATE_BLOW],
+    ['late, the late cut', LATE_BLOW, { pairs: 1, most: 1 }],
+    ['fires', FIRES],
+  ] as const)(
     'takes all that is on its weapon along as it falls: %s',
-    (_, attack) => {
+    (_, attack, memo: object | undefined = undefined) => {
       // What lies on the floor, its after-images and the flames it drew in or let go may stay
       const isOnIt = ({ art, isFlat }: Thing) =>
         !isFlat && (typeof art === 'string' || (isPicture(art) && !/\/(air|crest)/.test(art.key)))
       for (let at = STEP; at < 3; at += 0.1) {
-        const { fight, boss, play } = startBosses(put('angel', 13, 6))
+        const game = startBosses(put('angel', 13, 6))
+        const { fight, boss, play } = game
+        if (memo) remind(game, attack as Blow, memo)
         fight.stage.begin(boss, attack, attack === FIRES)
         play(at)
         boss.enter('dead')
@@ -77,7 +87,7 @@ describe('angel fires', () => {
   it('burn him right before the angel, but not behind its wings, nor in the light once they are past', () => {
     // What it costs him who stands so many cells before it as it strikes, and soon after so many
     const costOf = (before: number, after: number) => {
-      const { run, hero, fight, boss, play } = startBosses(put('angel', 14, 6))
+      const { hero, fight, boss, play, lost } = startBosses(put('angel', 14, 6))
       const goTo = (far: number) => hero.moveTo(along(boss, wayOf(boss.direction), far))
       fight.stage.begin(boss, FIRES, true)
       play(1.9)
@@ -85,7 +95,7 @@ describe('angel fires', () => {
       play(0.5)
       goTo(after)
       play(4)
-      return ENDLESS - run.health
+      return lost()
     }
     expect(costOf(0.7, 0.7)).toBeGreaterThan(0)
     expect(costOf(-1.4, 1.4)).toBe(0)
@@ -94,12 +104,12 @@ describe('angel fires', () => {
 
 describe('angel cleft', () => {
   it('goes through nothing that stands right before the angel', () => {
-    const { run, hall, fight, boss, play } = startBosses(put('angel', 12, 6))
+    const { hall, fight, boss, play, lost } = startBosses(put('angel', 12, 6))
     // A pillar between them
     lay(hall, null, ({ x, y }) => x === 11 && y === 6)
     fight.stage.begin(boss, CLEFT, true)
     play(6)
-    expect(run.health).toBe(ENDLESS)
+    expect(lost()).toBe(0)
   })
 
   it('has room for each lick of its fire on the picture', () => {
@@ -140,9 +150,7 @@ describe('angel cleft', () => {
     hero.moveTo({ x: 0.5, y: 6.5 })
     fight.stage.begin(boss, CLEFT, true)
     play(2)
-    const flames = fight.stage.things.filter(
-      (thing) => thing.x < 1 && keyOf(thing).includes('/fire-')
-    )
+    const flames = thingsOf(fight, 'fire-').filter(({ x }) => x < 1)
     expect(flames.length).toBeGreaterThan(0)
     for (const { x, y, z, layer } of flames) {
       const nextPiece = { x: -0.5, y: Math.floor(y) + 1.5 }

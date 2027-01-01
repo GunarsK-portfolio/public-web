@@ -5,6 +5,8 @@ export const INK = '#120b1a'
 export const FIRE = ['#b8321e', '#f2782c', '#ffc94a', '#fff3c4'] as const
 // A tongue of flame, from its rim to its core
 export const BLAZE = ['#4a1606', ...FIRE] as const
+// The same of a dragon's
+export const BANE = ['#0d3f1d', '#1f7a33', '#4fd04a', '#a6ff78', '#effff0'] as const
 export const STEEL = ['#475d7d', '#7f98bb', '#c9dbef', '#ffffff'] as const
 export const WOOD = ['#80492d', '#ab6e3e'] as const
 export const MIST = ['#45205c', '#713d91', '#a66fc4'] as const

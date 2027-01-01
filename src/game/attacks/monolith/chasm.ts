@@ -25,6 +25,7 @@ import { isLand } from '../../world/level'
 
 // Seconds from its blades going in: it pulls twice in vain, with the third pull the ground gives, and it holds that open
 export const PULLS = [0, 0.26, 0.56] as const
+export const pullAt = (time: number) => PULLS.filter((at) => time >= at).length - 1
 export const OPENS = 0.86
 export const HOLDS = 1.6
 // From when on it shuts, once the golem lets go
@@ -169,7 +170,7 @@ export class Chasm {
     // Without the golem nothing holds it open
     if (act.isOver) this.shutsAt = Math.min(this.shutsAt, time)
     if (time < OPENS) {
-      const pull = PULLS.filter((at) => time >= at).length - 1
+      const pull = pullAt(time)
       const share = Math.min(1, dt * YIELDS)
       this.gape += ((GAPES[pull] ?? 0) - this.gape) * share
       this.heave += ((HEAVES[pull] ?? 0) - this.heave) * share

@@ -1,9 +1,10 @@
-import { oneOf, within } from '../../art/bursts'
+import { dueIn, oneOf, within } from '../../art/bursts'
 import { BLAZE } from '../../art/palette'
 import { originOf } from '../../art/sheets'
 import {
   along,
   angleOf,
+  asideOf,
   clamp,
   DEGREE,
   distance,
@@ -20,12 +21,10 @@ import {
   wrap,
   type Point,
 } from '../../iso'
-import type { Act, Script, Special } from '../../rules/act'
-import type { Fight } from '../../rules/fight'
+import { sharedRoom, type Act, type Script, type Special } from '../../rules/act'
 import { HERO_RADIUS, type Hero } from '../../rules/hero'
 import type { Thing } from '../../rules/things'
 import { hasClearWay } from '../../world/grid'
-import { roomAt } from '../../world/level'
 import { swungAt } from '../trails'
 import { Flail, type Held } from './flail'
 import { Obstacles, type Stand } from './obstacles'
@@ -281,10 +280,10 @@ class Chain {
         power: 0.6 + 0.45 * digs,
         glows: 0.4 + digs,
         long: 1.4,
-        way: stepAt(angle + TURN / 4),
+        way: asideOf(stepAt(angle)),
       })
-      throwGrit(act, at, 1 + Math.round(3 * digs))
-      throwSparks(act, at, 4, 2)
+      throwGrit(act, at, dueIn(act.dt, 60 + 180 * digs))
+      throwSparks(act, at, 4, dueIn(act.dt, 120))
     } else if (this.isDue()) {
       act.put('speck', {
         ...at,
@@ -318,7 +317,7 @@ class Chain {
 
   private scrape() {
     const { act, from, flail } = this
-    throwSparks(act, along(from, stepAt(flail.angle), flail.far + 0.4), 16, 3)
+    throwSparks(act, along(from, stepAt(flail.angle), flail.far + 0.4), 16, dueIn(act.dt, 180))
     if (this.isDue()) this.knock()
   }
 
@@ -366,7 +365,7 @@ class Chain {
         obstacles.isBlocked(angle - round * off * TURN, far)
       )
       const { x, y } = toScreen(stepAt(angle))
-      const isOff = distance(thrown, at) >= 2.3 && hasClearWay(act.fight.overhead, thrown, at, 0)
+      const isOff = distance(thrown, at) >= 2.3 && hasClearWay(act.overhead, thrown, at, 0)
       const ill = obstacles.faultsAt(at, 36) + blocked.length * 5 + (isOff ? 0 : 16)
       return { rounds, far, ill: ill - far * 3 - Math.abs(x) / 8 - y / 9 }
     })
@@ -385,7 +384,7 @@ class Chain {
       power: 1.15,
       glows: 2.4,
       long: 1.6,
-      way: stepAt(flail.angle + TURN / 4),
+      way: asideOf(stepAt(flail.angle)),
     })
     plates.show()
     if (act.hits(at, IRON.bites) && this.canFind()) this.hit()
@@ -439,10 +438,8 @@ class Chain {
 }
 
 // How near he comes for it
-function nearFor({ level, hero }: Pick<Fight, 'level' | 'hero'>, boss: Point) {
-  const room = roomAt(level, boss)
-  return room && room === roomAt(level, hero) ? COMES.near : COMES.narrow
-}
+const nearFor = (at: Parameters<typeof sharedRoom>[0], boss: Point) =>
+  sharedRoom(at, boss) ? COMES.near : COMES.narrow
 
 // Close to him it cannot reach, nor behind a pillar: once the hammer has fallen one gets in to him
 export const CHAIN: Special = {

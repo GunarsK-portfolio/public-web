@@ -267,8 +267,8 @@ describe('Report', () => {
     update(HOME, undefined, 5)
     hoard.hidden = true
     expect(on.banner.mock.calls).toEqual([
-      [{ title: 'The seal breaks', about: "The Monolith's hall" }],
-      [{ title: 'The Monolith falls', about: 'The hoard is open' }],
+      [{ title: 'The seal breaks', about: "Ashmaw's lair" }],
+      [{ title: 'Ashmaw falls', about: 'The hoard is open' }],
     ])
   })
 

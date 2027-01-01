@@ -1,4 +1,4 @@
-import { sparks } from '../../art/bursts'
+import { dueIn, sparks } from '../../art/bursts'
 import { INK, VOID } from '../../art/palette'
 import type { Corner } from '../../art/px'
 import {
@@ -6,6 +6,7 @@ import {
   angleOf,
   asideOf,
   distance,
+  mix,
   ORIGIN,
   placeFrom,
   sideOf,
@@ -15,7 +16,7 @@ import {
   type Point,
 } from '../../iso'
 import type { Act } from '../../rules/act'
-import { groundGrit, groundKey, GROUNDS, strew, type Ground } from '../debris'
+import { groundKey, GROUNDS, strew, throwGround, type Ground } from '../debris'
 
 // What an axe does to the floor when it goes through it: a black rent that runs on ahead of it
 
@@ -99,14 +100,13 @@ const SLABS: readonly Slab[] = [
     ],
   },
 ]
-// The shares of it at which sparks run along it, and the seconds they take from one to the next
-const RUNS = [0.25, 0.45, 0.65, 0.85]
-const RUN = 0.03
+// The share of it from which sparks run along it, the one to which, and the seconds they take
+const RUN = { from: 0.25, to: 0.85, seconds: 0.12 }
 // Seconds in which all of it fades
 const FADE = 0.4
 
 export const crumbs = (act: Act, at: Point, count: number) =>
-  strew(act, groundGrit(act, count, [30, 110], 100, at), at, 2)
+  throwGround(act, at, count, [30, 110], 100, 2)
 const sparkle = (act: Act, at: Point, count: number) =>
   strew(act, sparks(count, [40, 150], 70), at, 3)
 
@@ -189,9 +189,9 @@ export function rend(act: Act, from: Point, to: Point, seconds: number) {
   crumbs(act, from, 14)
   sparkle(act, from, 14)
   act.go(
-    (function* () {
-      for (const share of RUNS)
-        yield* act.phase(RUN, () => sparkle(act, along(from, way, long * share), 2))
-    })()
+    act.phase(RUN.seconds, (share) => {
+      const at = along(from, way, long * mix(RUN.from, RUN.to, share))
+      sparkle(act, at, dueIn(act.dt, 120))
+    })
   )
 }

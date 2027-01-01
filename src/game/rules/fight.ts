@@ -1,6 +1,6 @@
 import { attacksOf } from '../attacks'
 import type { BurstKind, Recipe } from '../art/bursts'
-import { firstLook, HERO_SHEETS, impactOf } from '../art/sheets'
+import { firstLooks, HERO_SHEETS, impactOf } from '../art/sheets'
 import {
   along,
   angleOf,
@@ -48,7 +48,7 @@ import {
   timesAt,
   type AbilityId,
 } from './abilities'
-import { heal, hurtHero, wound, type Force, type Harm } from './combat'
+import { harmTo, heal, hurtHero, wound, type Force, type Harm } from './combat'
 import { roll } from './dice'
 import { ARRIVED, HERO_RADIUS, homeOf, type Hero } from './hero'
 import { hoardOf, Lair } from './lair'
@@ -261,7 +261,8 @@ export class Fight {
   update(dt: number) {
     const { run, hero } = this
     hero.pace = lasts(run, 'web') ? WEBBED : 1
-    this.letIn()
+    // Not while he lies there, for what is to come then is dropped, the first looks too
+    if (this.isHeroUp) this.letIn()
 
     const due = this.pending.filter(({ at }) => at <= run.time)
     this.pending = this.pending.filter(({ at }) => at > run.time)
@@ -358,7 +359,7 @@ export class Fight {
       const attacks = attacksOf(monster.kind)
       if (!attacks) continue
       monster.moves = new Moves(attacks, this.random)
-      this.after(LOOKS_AFTER, () => this.stage.prepare([firstLook(monster.kind)]))
+      this.after(LOOKS_AFTER, () => this.stage.unread.push(...firstLooks(monster.kind)))
     }
     this.monsters.push(...ready)
     this.awaited = this.awaited.filter((monster) => !ready.includes(monster))
@@ -458,7 +459,9 @@ export class Fight {
   wake(monster: Monster) {
     if (monster.state !== 'asleep') return
     monster.enter('chasing')
-    if (monster.isFinal) {
+    const wakes = monster.moves?.attacks.wakes
+    if (wakes) this.stage.begin(monster, wakes)
+    else if (monster.isFinal) {
       this.show.play('roar')
       this.show.shake(0.5, 1)
     }
@@ -777,12 +780,13 @@ export class Fight {
     if ((harm === 'blow' || answer) && monster.turnsBack())
       return this.turnBack(monster, Math.ceil(damage * TURNED), answer)
     const { box, lift } = monster
-    this.show.number(isCritical ? 'critical' : 'dealt', damage, monster, box[1] * 0.9 + lift)
+    const dealt = harmTo(monster.kind, damage, harm)
+    this.show.number(isCritical ? 'critical' : 'dealt', dealt, monster, box[1] * 0.9 + lift)
     this.show.play('hit')
     if (monster.rules.isBony) this.show.burst('bone', monster, CHEST_HIGH)
     this.wake(monster)
     monster.react()
-    const fate = wound(this.random, monster, damage, harm)
+    const fate = wound(this.random, monster, dealt, harm)
     if (fate === 'down') monster.enter('down')
     if (fate === 'dead') this.kill(monster)
     // Past half its health the lair's keeper calls for help, once

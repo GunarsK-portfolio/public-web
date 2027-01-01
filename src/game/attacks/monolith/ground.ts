@@ -10,22 +10,22 @@ import {
   clamp,
   DEGREE,
   distance,
-  EIGHTH,
   farAlong,
   nearest,
   nearestWay,
   pointOf,
-  stepAt,
   towards,
   TURN,
   turnTo,
   upTo,
+  waysRound,
   type Point,
 } from '../../iso'
 import type { Act, Script } from '../../rules/act'
 import { HERO_RADIUS } from '../../rules/hero'
 import type { Thing } from '../../rules/things'
-import { groundGrit, groundOf, strew } from '../debris'
+import { wayTowards } from '../../world/grid'
+import { groundOf, strew, throwGround } from '../debris'
 import { flicker, helpersOf, LEAVES } from './golem'
 import { COLD, crackPicture, pitPicture, RIM_LIT, slabPicture } from './molten'
 import { pavingAt, type Paving } from './paving'
@@ -40,7 +40,7 @@ const FADES = 0.8
 const AGES = [0.2, 0.65, 1]
 export const HOT = 1.6
 // All round it
-export const WAYS = Array.from({ length: 8 }, (_, i) => stepAt(i * EIGHTH))
+export const WAYS = waysRound(8)
 // Degrees the slabs at its rim stand up at first
 const STANDS = 72
 // Degrees between two pictures of a slab, and of one that flies, of which it shows so many a second
@@ -194,7 +194,7 @@ export class Ground {
       const falls = knocked(STANDS, -24, 0)
       if (fate === 'stands') this.loosen(cell, at, falls, { seconds: cools, z })
       if (fate === 'sags') this.loosen(cell, at, falls, { seconds: lasts, stays: true, z })
-      strew(act, groundGrit(act, 8, [50, 170], 130, cell), cell, 4)
+      throwGround(act, cell, 8, [50, 170], 130, 4)
       strew(act, flames(8, 130), cell, 4)
       if (Math.abs(turnTo(angleOf(at, cell), angleOf(at, spot))) >= 1)
         this.throwSlab(cell, towards(at, cell), lasts, z)
@@ -291,10 +291,7 @@ export class Ground {
     const outOf = (at: Point, radius: number) => {
       const ahead = towards(pit, distance(pit, at) ? at : spot)
       const exits = [ahead, ...WAYS].map((way) => along(pit, way, HOT))
-      const open = exits.filter((exit) => {
-        const far = distance(at, exit)
-        return !act.ray(at, towards(at, exit), far, radius).isStopped
-      })
+      const open = exits.filter((exit) => !wayTowards(walk, at, exit, radius).isStopped)
       const exit = nearest(open, (exit) => distance(at, exit)) ?? at
       return upTo(at, exit, LEAVES * act.dt)
     }

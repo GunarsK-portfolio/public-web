@@ -1,21 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   burstsOf,
-  ENDLESS,
   keyOf,
   lay,
   leaveRoom,
   numbersOf,
+  pixelsIn,
   playFor,
   put,
+  show,
   startBosses,
   STEP,
+  thingsOf,
 } from '../../../__tests__/fight'
 import { found } from '../../../__tests__/found'
-import { penFor } from '../../../__tests__/pen'
 import { BLAZE, colourOf, SOIL, STONE } from '../../art/palette'
 import type { Picture } from '../../art/pictures'
-import { Px } from '../../art/px'
 import {
   along,
   cellOf,
@@ -50,11 +50,10 @@ function ready(attack: Attack, at: Point, from: Point, seed = 1) {
   hero.moveTo(at)
   Object.assign(boss, from)
   const begin = () => fight.stage.begin(boss, attack, attack !== HAMMER)
-  return { ...game, begin, lost: () => ENDLESS - run.health }
+  return { ...game, begin }
 }
 
-const thingIn = ({ stage }: Fight, name: string) =>
-  stage.things.find((thing) => keyOf(thing).includes(`/${name}`))
+const thingIn = (fight: Fight, name: string) => thingsOf(fight, name)[0]
 const ironIn = (fight: Fight) => thingIn(fight, 'iron-')
 // He as he is seen while the iron is out
 const doubleIn = (fight: Fight) => thingIn(fight, 'bare-')
@@ -267,6 +266,20 @@ describe('check chain', () => {
     }
   })
 
+  it('strikes as many sparks off a wall that holds it in, whatever a step takes', () => {
+    const [slow = 0, fast = 0] = [0.05, 1 / 60].map((step) => {
+      const game = ready(CHAIN, { x: 7.5, y: 2.5 }, { x: 10.5, y: 6.5 })
+      lay(game.hall, null, ({ x }) => x > 12)
+      show.burst.mockClear()
+      game.begin()
+      playFor(4, game, { step })
+      const off = show.burst.mock.calls.filter(([, , height]) => height === 16)
+      return off.reduce((sum, [{ count }]) => sum + count, 0)
+    })
+    expect(fast).toBeGreaterThan(20)
+    expect(Math.abs(slow / fast - 1)).toBeLessThan(0.4)
+  })
+
   it('shows none of its spike past the foot of a low wall', () => {
     const { hall, fight, boss, begin, play } = ready(
       CHAIN,
@@ -292,11 +305,7 @@ describe('check chain', () => {
     hall.floor = hall.floor.map((floor, cell) => (cell % 2 ? 'grass' : floor))
     begin()
     while (!isSunk(ironIn(fight))) play(STEP)
-    const { width, height, paint } = found(thingIn(fight, 'plates'), 'plates').art as Picture
-    let pixels = new Uint32Array()
-    const putImageData = ({ data }: ImageData) => (pixels = new Uint32Array(data.buffer))
-    const pen = penFor(document.createElement('canvas'), { putImageData })
-    paint(new Px(width, height, pen), pen, () => pen)
+    const pixels = pixelsIn(found(thingIn(fight, 'plates'), 'plates').art as Picture)
     for (const tone of [SOIL[2], STONE[2]]) expect(pixels).toContain(colourOf(tone))
   })
 

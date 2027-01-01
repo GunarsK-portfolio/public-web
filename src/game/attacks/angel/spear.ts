@@ -1,9 +1,7 @@
-import { scatterOf, type Span } from '../../art/bursts'
+import { scatterOf } from '../../art/bursts'
 import { EIGHTH, pixelsTo, type Point } from '../../iso'
-import type { Act } from '../../rules/act'
-import { groundGrit } from '../debris'
 
-// What the attacks of The Deadline share: where its spear is, and the air around it
+// What the attacks of The Deadline share: where its spear is, and a chance that is always the same
 
 // Both ends of its spear, in pixels from its feet on the screen
 export interface Held {
@@ -58,14 +56,6 @@ const swept =
   })
 export const ended = swept(2.14, 18)
 export const sunk = swept(2.5, 8)
-
-// Dust off the floor from the beat of its wings
-export const stirDust = (act: Act, at: Point, count: number, speed: Span) =>
-  act.show.burst(
-    { ...groundGrit(act, count, speed, 10, at), life: [0.2, 0.5], size: [2, 1], gravity: 30 },
-    at,
-    2
-  )
 
 // Between 0 and 1, always the same for the same number
 export const chanceAt = scatterOf(127.1, 3.7, 43758.5)

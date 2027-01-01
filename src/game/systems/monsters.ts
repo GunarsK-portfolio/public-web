@@ -63,6 +63,8 @@ export class MonstersView {
       for (const part of [look.shadow, look.inside, look.glow])
         part?.setVisible(isSeen && monster.isAlive)
       if (isSeen) this.draw(monster, look, time, brightness, monster === pointedAt)
+      // It grows again wherever it comes up
+      else look.glow?.setScale(0)
     }
   }
 
@@ -79,7 +81,7 @@ export class MonstersView {
     const look: Look = {
       shadow: addShape(this.scene, 'shadow'),
       inside: rules.isJelly ? addFrame(this.scene, CUBE_INSIDE, 0) : undefined,
-      glow: glow && addGlow(this.scene, glow),
+      glow: glow && addGlow(this.scene, glow).setScale(0),
       image: addFrame(this.scene, MONSTER_SHEETS[kind], 0).setAlpha(title?.opacity ?? 1),
       phase: Math.random() * 10,
     }

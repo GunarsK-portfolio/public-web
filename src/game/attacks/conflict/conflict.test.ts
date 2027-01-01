@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ENDLESS,
   keyOf,
   lay,
   leaveRoom,
@@ -9,12 +8,15 @@ import {
   show,
   startBosses,
   STEP,
+  thingsOf,
 } from '../../../__tests__/fight'
+import { found } from '../../../__tests__/found'
 import { along, cellsTo, distance, type Point } from '../../iso'
 import type { Attack } from '../../rules/act'
 import type { Thing } from '../../rules/things'
 import { canStand } from '../../world/grid'
 import { indexAt, WATER, type LevelObject } from '../../world/level'
+import { spray } from '../debris'
 import { COMBO } from './combo'
 import { FOOTWORK } from './footwork'
 import { CHOP } from './weapons'
@@ -77,7 +79,7 @@ describe('conflict', () => {
       hero.moveTo({ x: 9.68, y: 6.57 })
       fight.stage.begin(boss, WHIRL, true)
       play(1.2)
-      return fight.stage.things.filter((thing) => keyOf(thing).includes('/gouge-')).length
+      return thingsOf(fight, 'gouge-').length
     }
     expect(scoresWith(() => false)).toBe(1)
     expect(scoresWith(({ x, y }) => x === 9 && y === 7)).toBe(0)
@@ -96,16 +98,20 @@ describe('conflict', () => {
     expect(reeds.map(({ hidden }) => hidden)).toEqual([true, undefined])
   })
 
-  it('throws as many sparks whatever a step takes', () => {
-    const thrownAt = (step: number) => {
-      const game = start(7)
+  it('throws up half as many crumbs of soil as sparks off stone, though a few in each step', () => {
+    const { hall, fight, boss } = start(14)
+    fight.stage.begin(boss, WHIRL, true)
+    const { act } = found(boss.actor, 'actor')
+    for (const [floor, each] of [
+      ['flag', 3],
+      ['grass', 1.5],
+    ] as const) {
+      hall.floor.fill(floor)
       show.burst.mockClear()
-      game.fight.stage.begin(game.boss, WHIRL, true)
-      playFor(5, game, { step })
-      const counts = show.burst.mock.calls.map(([one]) => (one.glows ? (one.count as number) : 0))
-      return counts.reduce((sum, count) => sum + count, 0)
+      for (let i = 0; i < 2000; i++) spray(act, boss, 3, [30, 120], 40, 3)
+      const thrown = show.burst.mock.calls.reduce((sum, [{ count }]) => sum + (count as number), 0)
+      expect(thrown / 2000).toBeCloseTo(each, 1)
     }
-    expect(thrownAt(0.05) / thrownAt(1 / 60)).toBeCloseTo(1, 1)
   })
 
   it('leaps no further than there is floor at one who has run off round a pond', () => {
@@ -117,7 +123,7 @@ describe('conflict', () => {
   })
 
   it('brings the axe down where the floor splits, on one in a corner too', () => {
-    const { run, hero, fight, boss, play } = start(3)
+    const { hero, fight, boss, play, lost } = start(3)
     Object.assign(boss, { x: 3, y: 3 })
     hero.moveTo({ x: 0.6, y: 0.6 })
     fight.stage.begin(boss, FOOTWORK)
@@ -128,7 +134,7 @@ describe('conflict', () => {
     }
     const axe = along(boss, cellsTo(boss.actor?.facing ?? 0, CHOP.end), 0.9)
     expect(light && distance(light, axe)).toBeLessThan(0.3)
-    expect(run.health).toBeLessThan(ENDLESS)
+    expect(lost()).toBeGreaterThan(0)
   })
 
   it('chops one who stands still from his other side where there is no room on this one', () => {
@@ -144,10 +150,10 @@ describe('conflict', () => {
     'leaps on one who walks straight on, by steps of %f s',
     (step) => {
       const game = start(13)
-      const { run, hero, fight, boss } = game
+      const { hero, fight, boss, lost } = game
       fight.stage.begin(boss, FOOTWORK)
       playFor(1.5, game, { step, move: (dt) => hero.update(dt, { x: 0, y: 1 }) })
-      expect(run.health).toBeLessThan(ENDLESS)
+      expect(lost()).toBeGreaterThan(0)
     }
   )
 

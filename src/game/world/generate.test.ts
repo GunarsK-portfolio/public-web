@@ -5,7 +5,7 @@ import { homeOf } from '../rules/hero'
 import { seenFrom, shineOf } from '../rules/light'
 import { FINDING, readingOf, SEAL_LEVEL, spanOf } from '../rules/levels'
 import { Monster } from '../rules/monster'
-import { MONSTERS } from '../rules/monsters'
+import { MONSTERS, WIDEST } from '../rules/monsters'
 import { placesOf } from '../run'
 import { depthOf } from './carve'
 import { reachable } from './furnish'
@@ -341,7 +341,7 @@ describe.each(SETTING_IDS)('generate: %s', (id) => {
       return (
         level.monsters.filter(({ isFinal }) => isFinal).length === 1 &&
         setting.finalBosses.some((kind) => kind === keeper.kind) &&
-        canStand(walk, centreOf(keeper), 0.9) &&
+        canStand(walk, centreOf(keeper), WIDEST) &&
         Boolean(level.lair.name) &&
         level.lair.name === LAIRS[keeper.kind]
       )
@@ -388,7 +388,8 @@ describe.each(BOSS_KINDS)('generate: in front of %s', (boss) => {
       if (!foe || !isOpen(level, cell.x, cell.y)) return false
       const seen = new Uint8Array(level.width * level.height)
       seenFrom(level, new Set(), cell, seen)
-      const off = distance(home, centreOf(foe)) - (boss === 'monolith' ? 5.5 : 4.2)
+      const off =
+        distance(home, centreOf(foe)) - (['monolith', 'dragon'].includes(boss) ? 5.5 : 4.2)
       return (
         !level.seal.length &&
         !level.objects.some(({ kind }) => kind === 'seal') &&

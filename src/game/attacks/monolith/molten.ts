@@ -26,8 +26,9 @@ import {
   type Point,
 } from '../../iso'
 import type { Act } from '../../rules/act'
+import { onLand } from '../debris'
 import { SHEET } from './golem'
-import { onLand, tilePixels, toneOf, type Paving } from './paving'
+import { tilePixels, toneOf, type Paving } from './paving'
 
 // What is seen of the golem's way under the floor: the paving with light in its cracks and its loose slabs, the pits, and its body over the fire
 

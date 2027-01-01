@@ -23,7 +23,7 @@ import { seenAt, type Actor } from '../../rules/actor'
 import { HERO_RADIUS } from '../../rules/hero'
 import type { Thing } from '../../rules/things'
 import { canStand, hasClearWay } from '../../world/grid'
-import { groundGrit, strew } from '../debris'
+import { stirDust, throwGround } from '../debris'
 import { band, bent } from '../trails'
 import {
   breakStone,
@@ -37,7 +37,7 @@ import {
   RAISED,
   WHITE,
 } from './litpoint'
-import { ended, stirDust } from './spear'
+import { ended } from './spear'
 
 // Seconds in which it draws off, and cells a second
 const OFF = { least: 0.26, most: 0.36, pace: 11 }
@@ -175,7 +175,7 @@ function* recover(
   const { boss } = act
   boss.play(animation, held, { from: 0.5, to: 0.79 })
   yield held
-  if (stuckAt) strew(act, groundGrit(act, 9, [40, 140], 85, stuckAt), stuckAt, 2)
+  if (stuckAt) throwGround(act, stuckAt, 9, [40, 140], 85, 2)
   boss.play(animation, up, { from: 0.8 })
   yield* act.tween(boss, { lift: 0, turn: 0 }, up, 'out')
 }

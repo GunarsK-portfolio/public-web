@@ -3,14 +3,16 @@ import type {
   FrameRange,
   HeroClass,
   HeroMeta,
+  Mouth,
   PropsMeta,
   SheetMeta,
   TilesMeta,
 } from '../types'
-import { HALF_H, HALF_W, type Point } from '../iso'
+import { angleAlong, CELL_HIGH, HALF_H, HALF_W, lengthOf, mix, type Point } from '../iso'
 import type { Hero } from '../rules/hero'
 import { MONSTERS } from '../rules/monsters'
-import { originIn, type Around, type Picture, type Still } from './pictures'
+import type { Jet } from './flames'
+import { originIn, type Around, type Still } from './pictures'
 import { indexAt, type Level, type MonsterKind } from '../world/level'
 
 export interface Sheet<Meta extends SheetMeta = SheetMeta> {
@@ -58,6 +60,7 @@ export const MONSTER_SHEETS: Record<MonsterKind, Sheet<ActorMeta>> = {
   monolith: sheet('monolith'),
   micro: sheet('micro'),
   angel: sheet('angel'),
+  dragon: sheet('dragon'),
 }
 
 // One picture of a sheet
@@ -156,16 +159,27 @@ export function frameOf(kind: MonsterKind, animation: string, direction: number,
   return frameIn(meta, anims.walk ?? [0, 1], direction, 0)
 }
 
-// Reads its sheet once, for the browser unpacks one as it is first read, which takes as long as a frame
-export const firstLook = (kind: MonsterKind): Picture => ({
-  key: `${kind}/first-look`,
-  width: 1,
-  height: 1,
-  paint: (_, pen, copy) => {
-    pen.drawImage(copy({ sheet: MONSTER_SHEETS[kind], frame: 0 }).canvas, 0, 0)
-    pen.getImageData(0, 0, 1, 1)
-  },
-})
+// A picture of each page of its sheet, to read that by: the browser unpacks one as it is first read, which takes as long as a frame
+export function firstLooks(kind: MonsterKind): Still[] {
+  const sheet = MONSTER_SHEETS[kind]
+  return sheet.urls.map((_, page) => ({ sheet, frame: page * sheet.meta.perPage }))
+}
+
+// The mouth of one that breathes fire in that picture of its breath, or between two, from its feet
+export function mouthOf(kind: MonsterKind, direction: number, picture: number): Jet {
+  const all = MONSTER_SHEETS[kind].meta.mouth?.[direction] ?? []
+  const [from, to] = [all[Math.floor(picture)], all[Math.ceil(picture)]]
+  if (!from || !to) throw new Error(`The breath of ${kind} has no picture ${picture}`)
+  const at = (key: keyof Mouth) => mix(from[key], to[key], picture % 1)
+  const way = { x: at('fx'), y: at('fy') }
+  return {
+    x: at('x'),
+    y: at('y'),
+    height: at('h') * CELL_HIGH,
+    falls: (Math.max(0, -at('fh')) / lengthOf(way)) * CELL_HIGH,
+    angle: angleAlong(way),
+  }
+}
 
 // The hero's, for what he does now
 export function heroFrameOf(hero: Hero, cls: HeroClass) {

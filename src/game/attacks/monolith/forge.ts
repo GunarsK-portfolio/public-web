@@ -16,7 +16,8 @@ import {
 } from '../../iso'
 import type { Act } from '../../rules/act'
 import type { Ground } from '../debris'
-import { airPicture, repaint, tipAt, TIPS, type Arm } from './golem'
+import { airPicture } from '../trails'
+import { repaint, tipAt, TIPS, type Arm } from './golem'
 import { toneOf } from './paving'
 
 // What is seen of the three blows on one beat: the air behind an arm, one that glows like iron from the forge, and the pit it strikes into the floor

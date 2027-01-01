@@ -17,6 +17,7 @@ export const BOSS_KINDS = [
   'creep',
   'monolith',
   'angel',
+  'dragon',
 ] as const
 export type BossKind = (typeof BOSS_KINDS)[number]
 export const isBossKind = (value: unknown): value is BossKind =>

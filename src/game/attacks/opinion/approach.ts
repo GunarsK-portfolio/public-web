@@ -16,6 +16,7 @@ import {
 } from '../../iso'
 import type { Act } from '../../rules/act'
 import type { Actor } from '../../rules/actor'
+import { wayTowards } from '../../world/grid'
 import { seek, stepTowards } from './flank'
 import { afterImage, isHidden } from './knights'
 import { stanceOf } from './stances'
@@ -136,8 +137,7 @@ export class Runner {
     const turn = turnTo(angleOf(middle, body), angle)
     const next = along(middle, stepAt(angle - turn + ROUND * Math.sign(turn)), far)
     const isRound = Math.abs(turn) > ROUND
-    this.isBarred ||=
-      isRound && act.ray(body, towards(body, next), distance(body, next), body.radius).isStopped
+    this.isBarred ||= isRound && wayTowards(act.walk, body, next, body.radius).isStopped
     return {
       goal: isRound && !this.isBarred ? next : spot,
       away: distance(body, spot),

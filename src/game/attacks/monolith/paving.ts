@@ -1,10 +1,9 @@
 import { blueOf, greenOf, hexOf, redOf, rgbOf } from '../../art/palette'
-import type { Copy, Picture } from '../../art/pictures'
-import { fill, pixelsOf } from '../../art/px'
+import type { Copy } from '../../art/pictures'
+import { pixelsOf } from '../../art/px'
 import { TILE, tileOf, TILES } from '../../art/sheets'
-import { pixelAt, toWorld, type Point } from '../../iso'
+import type { Point } from '../../iso'
 import type { Act } from '../../rules/act'
-import { canStand } from '../../world/grid'
 import { groundKey, GROUNDS, type Ground } from '../debris'
 
 // The floor as the level laid it, to paint what the golem breaks out of it
@@ -13,24 +12,6 @@ import { groundKey, GROUNDS, type Ground } from '../debris'
 export function toneOf(ground: Ground, stone: string) {
   const [from, to] = [rgbOf(GROUNDS.stone[2]), rgbOf(GROUNDS[ground][2])]
   return hexOf(...rgbOf(stone).map((value, i) => (value * (to[i] ?? 0)) / (from[i] ?? 1)))
-}
-
-// A picture that lies there, but for what of it would lie on water or beyond a wall; reach: cells from its middle as far as it is painted
-export function onLand(act: Act, picture: Picture, at: Point, reach: number): Picture {
-  if (canStand((x, y) => act.isLand({ x, y }), at, reach)) return picture
-  const { key, width, height, paint } = picture
-  const { x, y } = pixelAt(at)
-  const isKept = (column: number, row: number) =>
-    act.isLand(toWorld({ x: x + column + 0.5 - width / 2, y: y + row + 0.5 - height / 2 }))
-  return {
-    ...picture,
-    key: `${key}-${x}-${y}`,
-    paint: (px, pen, copy) => {
-      paint(px, pen, copy)
-      const pixels = pixelsOf(pen, 0, 0, width, height)
-      fill(pen, width, height, (column, row, i) => (isKept(column, row) ? (pixels[i] ?? 0) : 0))
-    },
-  }
 }
 
 // The tile of a cell, what that is of, and its place in a pattern that comes again every four cells

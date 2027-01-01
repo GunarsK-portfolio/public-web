@@ -11,20 +11,18 @@ import {
   partWay,
   pixelsFrom,
   pointOf,
-  stepAt,
   toScreen,
   towards,
-  TURN,
   wayOf,
+  waysRound,
   type Point,
 } from '../../iso'
-import { EASES, isWithHim, type Act, type Script, type Special } from '../../rules/act'
+import { EASES, sharedRoom, type Act, type Script, type Special } from '../../rules/act'
 import { seenAt, type Actor } from '../../rules/actor'
 import type { Hero } from '../../rules/hero'
 import type { Flame, Lamp } from '../../rules/light'
 import type { Thing, ThingOptions } from '../../rules/things'
 import { canStand, hasClearWay } from '../../world/grid'
-import { roomAt } from '../../world/level'
 import {
   bladePicture,
   COLD,
@@ -112,9 +110,7 @@ function landingSpot(act: Act): Point {
       [0, -1.2, -2].every((far) => canStand(walk, along(at, way, far), 0.4))
     )
   }
-  const spots = [NEAR, 2, 1.5].flatMap((far) =>
-    Array.from({ length: 24 }, (_, i) => along(hero, stepAt((i * TURN) / 24), far))
-  )
+  const spots = [NEAR, 2, 1.5].flatMap((far) => waysRound(24).map((way) => along(hero, way, far)))
   const cost = (at: Point) =>
     distance(at, own) + 3 * (NEAR - distance(at, hero)) + (AWAY[directionTo(at, hero)] ?? 0)
   return nearest([own, ...spots].filter(isGood), cost) ?? own
@@ -339,8 +335,7 @@ class Rite {
     boss.pose('attack2', 0.6)
     const { picture, origin } = crescentPicture(act, direction)
     act.put(picture, { ...this.looks, origin, z: 40, life: 0.09 })
-    this.pieces = Array.from({ length: PIECES }, (_, i) => {
-      const way = stepAt((i * TURN) / PIECES)
+    this.pieces = waysRound(PIECES).map((way, i) => {
       const thing = act.put(crestPicture(act, 0, 0), {
         ...from,
         layer: 'dust',
@@ -446,7 +441,7 @@ class Rite {
 export const FIRES: Special = {
   name: 'fires',
   // Light, shade and ring go by the four walls around both of them
-  isFor: (fight, boss) => roomAt(fight.level, boss) !== undefined && isWithHim(fight, boss),
+  isFor: (fight, boss) => sharedRoom(fight, boss) !== undefined,
   *run(act) {
     const { boss, hero, show, room } = act
     const from = landingSpot(act)

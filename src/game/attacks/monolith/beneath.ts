@@ -7,6 +7,7 @@ import {
   directionTo,
   distance,
   EIGHTH,
+  eighthsTo,
   nearest,
   ORIGIN,
   pointOf,
@@ -149,7 +150,8 @@ class Beneath {
     const lamp = act.lamp({ ...head, radius: 3.8, power: 1.1 })
     const looks = { isBright: true, scale: 2.3, z: 5, alpha: 0.7 }
     const follow = () => {
-      for (const one of [glow, lamp, boss]) Object.assign(one, head)
+      for (const one of [lamp, boss]) Object.assign(one, head)
+      act.movePool(glow, head, looks.scale)
     }
     const glow = act.pool('glow', { ...head, ...looks, each: follow })
     yield* this.hunt()
@@ -171,8 +173,7 @@ class Beneath {
     const { boss, hero } = this
     const wanted = to ?? directionTo(boss, hero)
     while (boss.direction !== wanted) {
-      const isLeft = wrap(wanted - boss.direction, 8) < 5
-      boss.direction = (boss.direction + (isLeft ? 1 : 7)) % 8
+      boss.direction = wrap(boss.direction + Math.sign(eighthsTo(boss.direction, wanted)), 8)
       yield 0.045
     }
   }

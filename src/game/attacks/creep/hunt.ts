@@ -4,6 +4,7 @@ import { stillOf } from '../../art/sheets'
 import {
   along,
   angleOf,
+  asideOf,
   clamp,
   depthTo,
   distance,
@@ -25,7 +26,7 @@ import type { Hero } from '../../rules/hero'
 import { flamesOf, type Flame, type Lamp } from '../../rules/light'
 import type { Thing } from '../../rules/things'
 import { fitNear, hasClearWay, wayFrom } from '../../world/grid'
-import { groundGrit, strew } from '../debris'
+import { strew, throwGround } from '../debris'
 import { isOpenTo, markOn, openTo } from './body'
 import {
   EMBER,
@@ -259,7 +260,7 @@ class Hunt {
   private leash(from: Point, angle: number) {
     const { act, boss } = this
     const spare = SPARE * boss.scale
-    const { far } = wayFrom(act.fight.overhead, from, stepAt(angle), FAR + spare, 0)
+    const { far } = wayFrom(act.overhead, from, stepAt(angle), FAR + spare, 0)
     return Math.max(0.5, far - spare)
   }
 
@@ -305,7 +306,7 @@ class Hunt {
       const mark = markNow()
       const angle = from + turn * EASES.inOut(share)
       radius += (this.leash(mark, angle) - radius) * Math.min(1, 9 * act.dt)
-      const way = stepAt(angle + (Math.sign(turn) * Math.PI) / 2)
+      const way = asideOf(stepAt(angle), turn < 0 ? -1 : 1)
       Object.assign(boss, along(mark, stepAt(angle), radius), {
         direction: flightTo(way),
         turn: 0.4 * (way.x - way.y) * Math.sin(Math.PI * share),
@@ -379,7 +380,7 @@ class Hunt {
         if (!act.isLand(at)) continue
         layGash(act, at, way, torn, pieces)
         strew(act, sparks(4, [50, 210], 70), at, 4)
-        strew(act, groundGrit(act, 3, [30, 130], 120, at), at, 4)
+        throwGround(act, at, 3, [30, 130], 120, 4)
       }
       if (this.metFor !== undefined || gone < met) continue
       this.metFor = 0

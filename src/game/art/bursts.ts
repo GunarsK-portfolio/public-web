@@ -20,6 +20,9 @@ export const within = ([least, most]: Span) => least + Math.random() * (most - l
 export const oneOf = <Item>(items: readonly Item[]) =>
   items[Math.floor(Math.random() * items.length)] as Item
 
+// How many of so many a second fall into this step, by time and not by picture
+export const dueIn = (dt: number, each: number) => Math.floor(dt * each + Math.random())
+
 // From 0 to 1 as if by chance, and always the same for the same one or two numbers
 export const scatterOf =
   (p: number, q: number, much: number) =>
@@ -233,3 +236,10 @@ export const RECIPES = {
 } satisfies Record<string, Recipe>
 
 export type BurstKind = keyof typeof RECIPES
+
+// Specks of a trail each second, and as many of them as fall into this step
+const TRAIL = 60
+export const trailIn = (dt: number, kind: BurstKind): Recipe => ({
+  ...RECIPES[kind],
+  count: dueIn(dt, TRAIL),
+})

@@ -11,6 +11,7 @@ import {
   partWay,
   placeFrom,
   pointOf,
+  stepIn,
   toScreen,
   towards,
   wayOf,
@@ -22,7 +23,7 @@ import { EASES, type Act, type Blow, type Script } from '../../rules/act'
 import type { Actor } from '../../rules/actor'
 import type { Lamp } from '../../rules/light'
 import type { Thing } from '../../rules/things'
-import { groundGrit, groundKey, strew } from '../debris'
+import { groundKey, stirDust, strew, throwGround } from '../debris'
 import {
   bladeAt,
   FLASH,
@@ -36,7 +37,6 @@ import {
   trailPicture,
   type Holds,
 } from './glaive'
-import { stirDust } from './spear'
 
 // The cut from one shoulder, the one from the other, and the late one
 const FIRST = {
@@ -201,7 +201,7 @@ class Phrase {
     yield* act.phase(wind - locks, (through) => {
       this.stalk(from)
       const back = EASES.out(through)
-      const share = shares[Math.min(shares.length - 1, Math.floor(through * shares.length))]
+      const share = shares[stepIn(through, shares.length)]
       this.pose(share ?? 0)
       boss.lift = rises * back
       this.lean(-0.13 * back)
@@ -217,7 +217,7 @@ class Phrase {
     const lamp = act.lamp({ ...pointOf(boss), radius: 3.5, power: 0 })
     this.lamp = lamp
     yield* act.phase(locks, (through) => {
-      this.heat = Math.min(HOT, Math.floor(5 * through))
+      this.heat = stepIn(through, HOT + 1)
       lamp.power = 0.9 * through
     })
   }
@@ -333,7 +333,7 @@ class Phrase {
     boss.play('attack', TUGS, { from: 0.65, to: 0.79 })
     yield TUGS
     const tip = along(boss, wayOf(facing), 1.9)
-    strew(act, groundGrit(act, 18, [40, 130], 100, tip), tip, 3)
+    throwGround(act, tip, 18, [40, 130], 100, 3)
     yield* this.recover(LATE)
   }
 
@@ -346,7 +346,7 @@ class Phrase {
     show.play('boom')
     show.freeze(0.1)
     show.shake(0.3, 3)
-    strew(act, groundGrit(act, 18, [40, 130], 100, tip), tip, 2)
+    throwGround(act, tip, 18, [40, 130], 100, 2)
     strew(act, sparks(14, [90, 220], 80), tip, 4)
     stirDust(act, at(1.8), 20, [30, 100])
     if (lamp) {

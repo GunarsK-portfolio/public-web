@@ -1,4 +1,4 @@
-import { grit, oneOf, within, type Recipe } from '../../art/bursts'
+import { dueIn, grit, oneOf, within, type Recipe } from '../../art/bursts'
 import { FIRE, tintOf } from '../../art/palette'
 import { tileOf } from '../../art/sheets'
 import {
@@ -21,7 +21,18 @@ import type { Lamp } from '../../rules/light'
 import type { Thing, ThingOptions } from '../../rules/things'
 import type { LevelObject } from '../../world/level'
 import { groundOf, strew } from '../debris'
-import { Chasm, courseTo, HOLDS, OPENS, PULLS, SHUTS, TEARS, WIDEST, type Course } from './chasm'
+import {
+  Chasm,
+  courseTo,
+  HOLDS,
+  OPENS,
+  pullAt,
+  PULLS,
+  SHUTS,
+  TEARS,
+  WIDEST,
+  type Course,
+} from './chasm'
 import { bladesOf, Crouched, IN, REARS, SPREAD, type Blade } from './crouch'
 import { flicker, helpersOf, LEAVES } from './golem'
 import { BROADSIDE, burnAt, chipPicture, flamePictures, HEAP, heapPicture, STEEP } from './outbreak'
@@ -184,7 +195,7 @@ class Rift {
     PULLS.forEach((at, pull) => act.later(at, () => this.jolt(pull)))
     yield* act.phase(OPENS, (share) => {
       const time = share * OPENS
-      const pull = PULLS.filter((at) => time >= at).length - 1
+      const pull = pullAt(time)
       const since = time - (PULLS[pull] ?? 0)
       const force = clamp(1.25 - since / 0.2, 0, Math.min(1, since / 0.05 + 0.4))
       const shivers = act.sway(pull * 0.4, 60)
@@ -233,8 +244,7 @@ class Rift {
     this.light()
     yield* act.phase(HOLDS, (share) => {
       const time = share * HOLDS
-      if (Math.random() < act.dt * 22)
-        strew(act, embers(1, 45, -30), chasm.placeAt(within([0.8, long])), 0)
+      strew(act, embers(dueIn(act.dt, 22), 45, -30), chasm.placeAt(within([0.8, long])), 0)
       const shivers = act.sway(0.6, 60)
       const haul = 8 * Math.max(0, 1 - time / 0.25) ** 2 + shivers
       golem.crouch(way, SPREAD, flicker(act, [0.85, 1]), true, haul)

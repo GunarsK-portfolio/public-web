@@ -27,16 +27,15 @@ import {
 import type { Act, Blow, Script } from '../../rules/act'
 import { seenAt } from '../../rules/actor'
 import type { Thing } from '../../rules/things'
-import { canStand, fitNear, hasClearWay } from '../../world/grid'
+import { canStand, fitNear, hasClearWay, wayTowards } from '../../world/grid'
 import {
   flingShards,
-  groundGrit,
   heaveUp,
   prepareTear,
   spray,
-  strew,
   strikeGround,
   tear,
+  throwGround,
   type Splits,
 } from '../debris'
 import { AXE, CHOP, otherThan, sweep, sweepPictures, SWORD, type Weapon } from './weapons'
@@ -179,8 +178,8 @@ function* raise(act: Act, weapon: Weapon, to: Point, seconds: number, hold: numb
   const { boss } = act
   const { raised, tip } = weapon
   const from = pointOf(boss)
-  const end = act.ray(from, towards(from, to), distance(from, to), boss.radius)
-  strew(act, groundGrit(act, 5, [15, 55], 30, from), from, 2)
+  const end = wayTowards(act.walk, from, to, boss.radius)
+  throwGround(act, from, 5, [15, 55], 30, 2)
   act.later(seconds, () => glint(act, weapon))
   yield* act.phase(seconds + hold, (part) => {
     const time = part * (seconds + hold)
@@ -210,9 +209,8 @@ function standFor(act: Act, weapon: Weapon): Stand {
     })
   )
   const isFree = (at: Point) => {
-    const far = distance(boss, at)
-    if (far >= CUT.stride || !hasClearWay(walk, at, hero, 0.1)) return false
-    return !act.ray(boss, towards(boss, at), far, boss.radius).isStopped
+    if (distance(boss, at) >= CUT.stride || !hasClearWay(walk, at, hero, 0.1)) return false
+    return !wayTowards(walk, boss, at, boss.radius).isStopped
   }
   const stand = nearest(stands.filter(isFree), ({ off }) => off)
   return stand ?? { ...pointOf(boss), weapon, off: Infinity }
@@ -287,7 +285,7 @@ function breakFloor(act: Act, at: Point, facing: number, angle: number) {
   flingShards(act, at, angle, 1, 2.4, [12, 9, 15])
   for (const far of [0, 0.5, 1, 1.5]) {
     const spot = along(at, stepAt(angle), far)
-    strew(act, spray(act, 10, [40, 200], 55, spot), spot, 3)
+    spray(act, spot, 10, [40, 200], 55, 3)
   }
 }
 
@@ -311,7 +309,7 @@ function* leap(act: Act): Script {
   boss.facing = landing.facing
   boss.poseAt('attack', 9)
   yield LEAP.crouch
-  strew(act, groundGrit(act, 10, [15, 70], 60, boss), boss, 2)
+  throwGround(act, boss, 10, [15, 70], 60, 2)
   yield* fly(act, landing)
   play(act, [8, 10], 0.08)
   roll(act, CHOP.end, -0.26)
@@ -327,7 +325,7 @@ function* leap(act: Act): Script {
   yield
   show.freeze(0.09)
   yield LEAP.stuck
-  strew(act, groundGrit(act, 10, [15, 85], 90, spot), spot, 2)
+  throwGround(act, spot, 10, [15, 85], 90, 2)
 }
 
 // Berserker's footwork: near the hero a cut from one side and one from the other, then, or from across the room, a leap on him

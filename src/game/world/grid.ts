@@ -65,6 +65,10 @@ export function wayFrom(walk: Walk, from: Point, way: Point, most: number, radiu
   return { ...along(from, way, far), far, isStopped: far < most }
 }
 
+// The same on the way to a place, and no further
+export const wayTowards = (walk: Walk, from: Point, to: Point, radius = 0) =>
+  wayFrom(walk, from, towards(from, to), distance(from, to), radius)
+
 // There, or at the nearest place around where something this wide fits
 export function fitNear(walk: Walk, at: Point, radius: number): Point {
   if (canStand(walk, at, radius)) return at

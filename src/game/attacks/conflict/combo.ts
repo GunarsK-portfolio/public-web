@@ -23,15 +23,7 @@ import { EASES, type Act, type Blow, type Script } from '../../rules/act'
 import type { Actor } from '../../rules/actor'
 import { HERO_RADIUS, type Hero } from '../../rules/hero'
 import { canStand } from '../../world/grid'
-import {
-  flingShards,
-  groundGrit,
-  prepareTear,
-  strew,
-  strikeGround,
-  tear,
-  type Splits,
-} from '../debris'
+import { flingShards, prepareTear, strikeGround, tear, throwGround, type Splits } from '../debris'
 import { CHOP, otherThan, sweep, sweepPictures, SWORD, type Weapon } from './weapons'
 
 // Seconds into the blow at which each of the three lands, and how long a weapon comes down
@@ -324,7 +316,7 @@ class Combo {
     yield* act.until(second)
     act.show.shake(0.08, 1)
     act.show.play('tink')
-    strew(act, groundGrit(act, 6, [30, 90], 110, at), at, 4)
+    throwGround(act, at, 6, [30, 90], 110, 4)
     yield* this.backOff(0.8, second + LEAP.torn, (share) => {
       // With a wall behind him it stays low
       const up = distance(boss, hero) > 2 ? share : Math.min(share, 0.5)

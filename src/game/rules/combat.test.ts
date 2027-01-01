@@ -3,7 +3,7 @@ import { startRun } from '../../__tests__/run'
 import type { Run } from '../run'
 import type { HeroClass } from '../types'
 import { createRandom } from '../world/rng'
-import { heal, hitChance, hurtHero, wound } from './combat'
+import { harmTo, heal, hitChance, hurtHero, wound } from './combat'
 
 const ROLLS = 4000
 
@@ -67,6 +67,14 @@ describe('heal', () => {
     expect(run.health).toBe(13)
     heal(run, 100)
     expect(run.health).toBe(26)
+  })
+})
+
+describe('harmTo', () => {
+  it('halves for one that resists it, and never to nothing', () => {
+    expect([9, 8, 1].map((damage) => harmTo('dragon', damage, 'fire'))).toEqual([5, 4, 1])
+    expect(harmTo('dragon', 9, 'force')).toBe(9)
+    expect(harmTo('monolith', 9, 'fire')).toBe(9)
   })
 })
 

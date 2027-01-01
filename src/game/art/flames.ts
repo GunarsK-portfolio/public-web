@@ -1,5 +1,5 @@
 import { along, ORIGIN, stepAt, toScreen, TURN, type Point } from '../iso'
-import { within } from './bursts'
+import { dueIn, within } from './bursts'
 
 // Tongues a second over a patch of floor that burns
 const OVER_PATCH = 14
@@ -8,11 +8,27 @@ const SLOWS = 0.9
 const STOPPED = 0.15
 // Pixels above the floor that none sinks below
 const LOWEST = 5
+// Seconds of a step at most: in a longer one the fastest would pass through a wall
+const STEP = 0.05
 // How strongly one that hardly moves points up, in pixels a second
 const UPWARDS = 18
 
+// Out of a mouth: tongues a second, the cells each goes in one, the radians it flies beside the way at most, and the seconds it lasts
+export const SPAT = { each: 240, speed: [10, 14.5], beside: 0.28, life: [0.48, 0.66] } as const
+
+// Where flames shoot from, and the way they go
+export interface Jet extends Point {
+  // Pixels above the floor, and those they come down in each cell
+  height: number
+  falls: number
+  // Radians
+  angle: number
+}
+
 // A tongue of flame on its way
 interface Tongue extends Point {
+  // One of a dragon's
+  isBane: boolean
   // Cells a second
   way: Point
   // Pixels above the floor as it sets off, and those it rises in a second
@@ -25,14 +41,21 @@ interface Tongue extends Point {
   phase: number
 }
 
-// How many of so many a second fall into this one, by time and not by picture
-const dueIn = (dt: number, each: number) => Math.floor(dt * each + Math.random())
+// A step on its way, and slower after it
+export function flyOn(flame: Point & { way: Point }, dt: number) {
+  Object.assign(flame, along(flame, flame.way, dt))
+  flame.way = along(ORIGIN, flame.way, 1 - dt * SLOWS)
+}
 
 // Flames that fly, slow down and burn out; the game and the bosses' page draw them
 export class Flames {
   tongues: Tongue[] = []
 
-  constructor(private readonly isOpen: (at: Point) => boolean) {}
+  constructor(
+    private readonly isOpen: (at: Point) => boolean,
+    // Whether one flies on there: furniture stops none
+    private readonly isFree = isOpen
+  ) {}
 
   // Up from a patch of floor that burns
   lick(patch: Point, radius: number, dt: number) {
@@ -42,6 +65,7 @@ export class Flames {
       if (!this.isOpen(at)) continue
       this.tongues.push({
         ...at,
+        isBane: false,
         way: ORIGIN,
         from: 0,
         rises: 10,
@@ -52,14 +76,32 @@ export class Flames {
     }
   }
 
+  // Out of a dragon's mouth
+  spit({ x, y, height, falls, angle }: Jet, dt: number) {
+    for (let due = dueIn(dt, SPAT.each); due > 0; due--) {
+      const speed = within(SPAT.speed)
+      const way = stepAt(angle + within([-SPAT.beside, SPAT.beside]))
+      this.tongues.push({
+        x,
+        y,
+        isBane: true,
+        way: along(ORIGIN, way, speed),
+        from: height,
+        rises: -falls * speed,
+        age: 0,
+        life: within(SPAT.life),
+        phase: within([-4, 4]),
+      })
+    }
+  }
+
   update(dt: number) {
+    if (dt > STEP) this.update(dt - STEP)
+    dt = Math.min(dt, STEP)
     for (const tongue of this.tongues) {
       tongue.age += dt
-      const to = along(tongue, tongue.way, dt)
-      const isFree = this.isOpen(to)
-      if (isFree) Object.assign(tongue, to)
-      const kept = isFree ? 1 - dt * SLOWS : STOPPED
-      tongue.way = { x: tongue.way.x * kept, y: tongue.way.y * kept }
+      if (this.isFree(along(tongue, tongue.way, dt))) flyOn(tongue, dt)
+      else tongue.way = along(ORIGIN, tongue.way, STOPPED)
     }
     this.tongues = this.tongues.filter(({ age, life }) => age < life)
   }

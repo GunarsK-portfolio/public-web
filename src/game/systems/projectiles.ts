@@ -1,5 +1,5 @@
 import type { GameObjects, Scene } from 'phaser'
-import type { BurstKind } from '../art/bursts'
+import { trailIn, type BurstKind } from '../art/bursts'
 import { angleAlong, stepAt, toScreen } from '../iso'
 import type { Lamp } from '../rules/light'
 import type { Projectile, ProjectileKind } from '../rules/projectiles'
@@ -33,8 +33,6 @@ const FLYING: Record<ProjectileKind, Flying> = {
   web: { reel: ['web'] },
 }
 const FPS = 14
-// Specks of a trail each second
-const TRAIL = 60
 
 // What flies, drawn while in sight
 export class ProjectilesView {
@@ -58,7 +56,7 @@ export class ProjectilesView {
       const way = toScreen(stepAt(angle))
       if (isTurned) image.setRotation(angleAlong(way))
       else image.setFlipX(way.x < 0)
-      if (trail && Math.random() < dt * TRAIL) this.particles.burst(trail, shot, flight.height)
+      if (trail) this.particles.burst(trailIn(dt, trail), shot, flight.height)
     }
     dropGone(this.images, shots, (image) => image.destroy())
   }

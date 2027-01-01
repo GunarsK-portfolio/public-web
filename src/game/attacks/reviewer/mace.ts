@@ -11,6 +11,7 @@ import {
   ORIGIN,
   pixelsTo,
   placeFrom,
+  stepIn,
   towards,
   wayOf,
   wrap,
@@ -22,8 +23,8 @@ import type { Force } from '../../rules/combat'
 import type { Lamp } from '../../rules/light'
 import type { Thing } from '../../rules/things'
 import type { SoundId } from '../../sfx'
-import { canStand } from '../../world/grid'
-import { groundGrit, spray, strew } from '../debris'
+import { canStand, wayTowards } from '../../world/grid'
+import { spray, throwGround } from '../debris'
 import { hang } from '../trails'
 import { AXE, axePicture, cutPicture, headOf, MACE, macePicture, type Weapon } from './arms'
 import { flatShape, rightOf, SHEET, type Shape } from './steel'
@@ -104,6 +105,9 @@ const SECOND: Stroke = {
 // Turned aside by his armour or his Shield it still pushes him so many cells, and all stands still for so long
 const STOPPED = { cells: 0.1, stills: 0.03 }
 
+// The size of the weapon's light on the floor
+const POOL = 1.8
+
 // Where the edge of the axe has gone into the floor
 const SCAR: Shape = [
   [0.05, -0.36],
@@ -135,7 +139,7 @@ class Held {
     const looks = { x, y, alpha: 0, layer: 'body' } as const
     this.lamp = act.lamp({ x, y, radius: 3, power: 0 })
     this.halo = act.glow('glowBlue', { ...looks, z: -0.2, holder: monster })
-    this.pool = act.pool('glowBlue', { x, y, alpha: 0, isBright: true, scale: 1.8 })
+    this.pool = act.pool('glowBlue', { x, y, alpha: 0, isBright: true, scale: POOL })
     this.iron = act.put('speck', { ...looks, body: monster })
     this.steel = act.put('speck', { ...looks, isLit: false, body: monster })
   }
@@ -153,7 +157,8 @@ class Held {
     Object.assign(lamp, at, { power: 0.9 * light })
     Object.assign(halo, { x, y, aside: over.x, height: -over.y })
     Object.assign(halo, { alpha: 0.6 * light, scale: 0.4 + 0.3 * light })
-    Object.assign(pool, at, { alpha: 0.4 * light })
+    act.movePool(pool, at, POOL)
+    pool.alpha = 0.4 * light
     const place = { x, y, z, turn, scale, alpha: 0 }
     const held = weapon === MACE && macePicture(act, direction, picture, false)
     Object.assign(iron, place, held && { ...held, alpha: 1 })
@@ -195,7 +200,7 @@ class Strike {
     yield* act.until(begins + RAISED, (share) => {
       sets(share)
       this.way = towards(boss, hero)
-      const picture = 1 + Math.min(up - 1, Math.floor(share * up))
+      const picture = 1 + stepIn(share, up)
       held.show(picture, 0, this.coiled(Math.min(1, 1.5 * share)))
       this.prepare()
     })
@@ -350,7 +355,7 @@ class Strike {
   // The last place before the wall or the furniture where the weapon meets it
   before(at: Point): Point {
     const { act } = this
-    return act.ray(act.boss, towards(act.boss, at), distance(act.boss, at))
+    return wayTowards(act.walk, act.boss, at)
   }
 }
 
@@ -368,8 +373,8 @@ function scar(act: Act, at: Point, met: Point) {
     const ember = { z: 1, isBright: true, isLit: false, life: 0.4, fade: 0.3 }
     act.lay(picture('ember', FROST[3], 0.6), { ...at, ...ember })
   }
-  strew(act, groundGrit(act, 7, [40, 100], 80, met), met, 3)
-  strew(act, spray(act, 14, [40, 130], 45, met), met, 3)
+  throwGround(act, met, 7, [40, 100], 80, 3)
+  spray(act, met, 14, [40, 130], 45, 3)
   show.flare(met, 3.5, 0.8, 0.15)
   show.shake(0.2, 2.5)
   show.play('tink')

@@ -24,6 +24,8 @@ export const clamp = (value: number, least: number, most: number) =>
   Math.min(most, Math.max(least, value))
 // So far from one number to another
 export const mix = (from: number, to: number, share: number) => from + (to - from) * share
+// Which of so many steps that share of the time falls into, from 0 on
+export const stepIn = (share: number, many: number) => Math.min(many - 1, Math.floor(share * many))
 // The same place on a round so long, from 0 on
 export const wrap = (value: number, round: number) => ((value % round) + round) % round
 
@@ -66,6 +68,9 @@ export const angleOf = (from: Point, to: Point) => Math.atan2(to.y - from.y, to.
 export const angleAlong = ({ x, y }: Point) => Math.atan2(y, x)
 // A step of length 1 at such an angle
 export const stepAt = (angle: number): Point => ({ x: Math.cos(angle), y: Math.sin(angle) })
+// So many of them, evenly all round
+export const waysRound = (many: number) =>
+  Array.from({ length: many }, (_, i) => stepAt((i * TURN) / many))
 // Which of so many ways in a round is the nearest to it
 export const nearestWay = (ways: number, angle: number) =>
   wrap(Math.round((angle / TURN) * ways), ways)
@@ -166,6 +171,10 @@ export const directionOf = ({ x, y }: Point) => nearestWay(8, Math.atan2(x, y))
 export const directionTo = (from: Point, to: Point) => directionOf(offset(from, to))
 // The one that is seen the same way, turned round left to right
 export const mirrorOf = (direction: number) => (10 - direction) % 8
+// The one he is seen in who faces that way, from 8 on turned round left to right
+export const seenAs = (facing: number) => (facing < 8 ? facing : mirrorOf(facing % 8))
+// The shorter way round from one to another in eighths, below zero the other way
+export const eighthsTo = (from: number, to: number) => wrap(to - from + 3, 8) - 3
 
 // Radians, and a step of length 1, in one of them
 export const angleAt = (direction: number) => TURN / 4 - direction * EIGHTH

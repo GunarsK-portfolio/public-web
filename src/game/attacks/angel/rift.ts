@@ -103,13 +103,9 @@ const stoneOf = (act: Act, at: Point) => {
   return STONES[isScorched ? 'wood' : groundKey(act, at)]
 }
 
-// Light on the floor, smaller where it would shine past the walls into nothing
-export function shine(act: Act, { x, y }: Point, size: number, each?: Thing['each']) {
-  const fits = (cells: number) =>
-    act.isFloor({ x: x + cells * 0.8, y }) && act.isFloor({ x, y: y + cells * 0.8 })
-  const scale = [size, 0.7 * size, 0.45 * size].find(fits) ?? 0.3 * size
-  return act.pool('glowGold', { x, y, scale, isBright: true, isLit: false, alpha: 0, each })
-}
+// Light on the floor
+export const shine = (act: Act, { x, y }: Point, scale: number, each?: Thing['each']) =>
+  act.pool('glowGold', { x, y, scale, isBright: true, isLit: false, alpha: 0, each })
 
 // The line on which the floor will split, towards that place: crooked, as far as the next thing in the way
 export class Line {

@@ -1,9 +1,10 @@
-import { oneOf, within } from '../../art/bursts'
+import { dueIn, oneOf, within } from '../../art/bursts'
 import { STEEL } from '../../art/palette'
 import {
   along,
   angleAt,
   angleOf,
+  asideOf,
   cellOf,
   centreOf,
   clamp,
@@ -25,29 +26,28 @@ import {
   wrap,
   type Point,
 } from '../../iso'
-import { EASES, type Act, type Prop, type Script, type Special } from '../../rules/act'
+import { EASES, sharedRoom, type Act, type Prop, type Script, type Special } from '../../rules/act'
 import type { Actor } from '../../rules/actor'
 import { HERO_RADIUS, type Hero } from '../../rules/hero'
 import type { Lamp } from '../../rules/light'
 import type { Thing } from '../../rules/things'
 import { wayFrom } from '../../world/grid'
-import { hasHighWall, isIn, roomAt } from '../../world/level'
+import { hasHighWall, isIn } from '../../world/level'
 import {
   flingShards,
-  groundGrit,
   groundKey,
   heaveUp,
+  isSoft,
   isSoil,
   layWound,
   paintWound,
   prepareTear,
   smash,
-  SOFT,
   spray,
-  strew,
   strikeGround,
   tear,
   TEARS,
+  throwGround,
   type Ground,
   type Splits,
 } from '../debris'
@@ -231,8 +231,7 @@ class Whirl {
     this.hero = hero
     this.aim = angleAt(boss.direction)
     this.lamp = act.lamp({ ...pointOf(boss), radius: 4.5, power: 0.6 })
-    // Where reeds in the water fell one could walk
-    this.soft = act.props.filter((prop) => SOFT.includes(prop.kind) && act.isLand(prop))
+    this.soft = act.props.filter((prop) => isSoft(act, prop))
     const looks = { layer: 'body', origin: [0.5, AIR.y / AIR.h], isLit: false, alpha: 0 } as const
     this.cuts = [-1, 12].map((z) => act.put(cutPicture(act, z > 0, 0, true), { ...looks, z }))
   }
@@ -255,7 +254,7 @@ class Whirl {
     const grind = (count: number) => {
       const [right, up] = TIPS[boss.direction] as (typeof TIPS)[number]
       Object.assign(lamp, onFloor(boss, { x: right, y: 0 }))
-      strew(act, spray(act, count, [30, 120], 60, lamp), lamp, up + 1)
+      spray(act, lamp, count, [30, 120], 60, up + 1)
     }
     boss.face(hero)
     boss.pose('attack', POSES.low)
@@ -316,12 +315,11 @@ class Whirl {
 
   // The places he runs through that way. What he only grazes he scrapes along; a doorway stops him only in the room his prey is in too
   private lineAt(angle: number) {
-    const { act, boss, hero } = this
+    const { act, boss } = this
     const straight = Math.round((angle * 4) / TURN) * (TURN / 4)
     const angles = Math.abs(angle - straight) < 0.6 ? [angle, straight] : [angle]
     const ways = angles.map(stepAt)
-    const home = roomAt(act.level, boss)
-    const room = home === roomAt(act.level, hero) ? home : undefined
+    const room = sharedRoom(act, boss)
     const isFree = (at: Point) =>
       (!room || isIn(room, at)) &&
       [-BODY, BODY].every((dx) =>
@@ -409,9 +407,9 @@ class Whirl {
       const out = clamp(Math.min(share, 0.95 - share) * 8, 0, 1)
       boss.aside = (share < 0.85 ? act.tremor() : 0) - beside * out
       for (const cut of this.cuts) cut.alpha = Math.max(0, 1 - share * hold * 7)
-      if (!isAway) strew(act, spray(act, Math.round(180 * act.dt), [40, 180], 110, tip), tip, 3)
+      if (!isAway) spray(act, tip, dueIn(act.dt, 180), [40, 180], 110, 3)
     })
-    if (!isAway) strew(act, groundGrit(act, 12, [60, 220], 90, tip), tip, 4)
+    if (!isAway) throwGround(act, tip, 12, [60, 220], 90, 4)
     show.play('slash')
     boss.pose('attack', POSES.low)
     Object.assign(this, { isGreat: false, alpha: 0.3 })
@@ -424,7 +422,7 @@ class Whirl {
     const [long = 0] = tear(act, tip, heading, { ways, cools: [0.4, 0.9, 1.5], life: 4 })
     this.heaved = Array.from({ length: Math.floor(long * 2) }, (_, i) => {
       const share = (i + 0.5) / (long * 2)
-      const aside = stepAt(heading + ((i % 2 ? 1 : -1) * TURN) / 4)
+      const aside = asideOf(stepAt(heading), i % 2 ? 1 : -1)
       const tall = 14 - 7 * share + ((i * 5) % 4)
       const high = Math.round((tall * (toScreen(aside).y > 2 ? 0.55 : 1)) / 3) * 3
       const at = along(along(tip, stepAt(heading), share * long), aside, 0.4 - 0.15 * share)
@@ -519,8 +517,7 @@ class Whirl {
     this.alpha = Math.min(0.95, this.alpha + 5 * dt)
     this.show()
     const after = turnTo(heading, this.aim)
-    if (Math.abs(after) < 0.7)
-      strew(act, spray(act, Math.round(240 * dt), [30, 120], 40, lamp), lamp, 3)
+    if (Math.abs(after) < 0.7) spray(act, lamp, dueIn(dt, 240), [30, 120], 40, 3)
     if (before > 0 && before < 1.5 && after <= 0) {
       show.play('slash')
       this.gouge(heading + within([-0.35, 0.35]))
@@ -552,7 +549,7 @@ class Whirl {
     tear(act, foot, facing, SPLITS)
     const level = depthTo(foot, boss)
     strikeGround(act, foot, level - 3, isSoil(act, foot) ? 0.4 : 0.2, 2)
-    strew(act, spray(act, 12, [60, 260], 90, foot), foot, 6)
+    spray(act, foot, 12, [60, 260], 90, 6)
     // From beyond the axe, not to hide it in the still moment
     flingShards(act, along(foot, stepAt(facing), 0.3), facing, 1.4, 2.2, [9, 12, 15, 6, 15, 9])
     show.play('boom')
@@ -564,7 +561,7 @@ class Whirl {
     const [seconds, breaths] = this.hasStruck ? [0, 2] : [SECONDS.missed, 3]
     const heaves = (share: number) => (1 - Math.cos(share * breaths * TURN)) / 2
     yield* act.tween(boss, { sy: 0.96 }, SECONDS.spent + seconds, heaves)
-    strew(act, groundGrit(act, 10, [40, 170], 70, foot), foot, 4)
+    throwGround(act, foot, 10, [40, 170], 70, 4)
     show.play('tink')
     boss.pose('attack', POSES.torn)
     yield 0.12

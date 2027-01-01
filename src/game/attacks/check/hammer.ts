@@ -1,4 +1,4 @@
-import { sparks } from '../../art/bursts'
+import { sparks, trailIn } from '../../art/bursts'
 import {
   along,
   angleOf,
@@ -222,8 +222,8 @@ function* comeRound(act: Act, way: Point, { facing, drawn, pictures, seen, z }: 
     const looks = { aside: x, height: -y, alpha: power * 0.9, scale: 0.35 + 0.35 * power }
     Object.assign(glow, { ...pointOf(boss), ...looks })
     Object.assign(lamp, onFloor(boss, { x, y: y + COALS.up }), { power })
-    show.burst('fireTrail', lamp, COALS.up)
   }
+  const smoulder = () => show.burst(trailIn(act.dt, 'fireTrail'), lamp, COALS.up)
   // Leans him that way on the screen, by small steps
   const lean = (share: number) => {
     boss.turn = Math.round((way.x - way.y) * share * 2.5) / 25
@@ -231,6 +231,7 @@ function* comeRound(act: Act, way: Point, { facing, drawn, pictures, seen, z }: 
   pose(boss, 'attack2', 2, drawn)
   yield* act.phase(LUNGE.hold, (share) => {
     carry(held, Math.min(1, 0.1 + share * 1.6))
+    smoulder()
     lean(-Math.min(1, share * 2))
   })
   const walked = { x: held.x * COALS.nearer, y: held.y + COALS.lower }
@@ -240,6 +241,7 @@ function* comeRound(act: Act, way: Point, { facing, drawn, pictures, seen, z }: 
     yield* act.phase(LUNGE.stride / STRIDES.length, () => {
       stepOn(act, way, (before * act.dt) / LUNGE.stride)
       carry(walked, 1)
+      smoulder()
     })
   }
   let hasStruck = false
@@ -261,6 +263,7 @@ function* comeRound(act: Act, way: Point, { facing, drawn, pictures, seen, z }: 
     yield* act.phase(LUNGE.each, () => {
       stepOn(act, way, (during * act.dt) / lasts)
       carry(at, 1)
+      smoulder()
       // It burns all it passes over
       meet(act.hits(lamp, LUNGE.coals))
     })

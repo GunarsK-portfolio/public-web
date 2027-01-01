@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { distance } from '../iso'
+import { angleAlong, distance, lengthOf, ORIGIN } from '../iso'
 import { Flames, lookOf } from './flames'
 
 const PATCH = { x: 5, y: 5 }
-const tongue = { ...PATCH, way: { x: 0, y: 0 }, from: 0, rises: 10, age: 0, life: 0.5, phase: 0 }
+const tongue = {
+  ...PATCH,
+  isBane: false,
+  way: ORIGIN,
+  from: 0,
+  rises: 10,
+  age: 0,
+  life: 0.5,
+  phase: 0,
+}
 
 describe('Flames', () => {
   it.each([1 / 60, 1 / 12])('lick up from a patch as often in pictures of %d s', (dt) => {
@@ -32,6 +41,41 @@ describe('Flames', () => {
     expect(flames.tongues.length).toBeGreaterThan(0)
     for (let t = 0; t < 0.7; t += 0.05) flames.update(0.05)
     expect(flames.tongues).toEqual([])
+  })
+
+  it('shoot from a mouth as often in slow pictures, down to the floor', () => {
+    const jet = { ...PATCH, height: 24, falls: 9, angle: 1 }
+    for (const dt of [1 / 60, 1 / 12]) {
+      const flames = new Flames(() => false)
+      for (let t = 0; t < 10; t += dt) flames.spit(jet, dt)
+      expect(flames.tongues.length / 10).toBeGreaterThan(230)
+      expect(flames.tongues.length / 10).toBeLessThan(250)
+      for (const { x, y, way, from, rises, isBane } of flames.tongues) {
+        expect({ x, y, from, isBane }).toEqual({ ...PATCH, from: 24, isBane: true })
+        expect(Math.abs(angleAlong(way) - 1)).toBeLessThanOrEqual(0.28)
+        expect(rises / lengthOf(way)).toBeCloseTo(-9)
+      }
+    }
+  })
+
+  it('fly over what stops a patch from burning', () => {
+    const flames = new Flames(
+      ({ x }) => x < 5.5,
+      ({ x }) => x < 6.5
+    )
+    flames.spit({ ...PATCH, height: 24, falls: 9, angle: 0 }, 0.1)
+    for (let t = 0; t < 0.4; t += 0.02) flames.update(0.02)
+    const furthest = Math.max(...flames.tongues.map(({ x }) => x))
+    expect(furthest).toBeGreaterThan(6)
+    expect(furthest).toBeLessThan(6.5)
+  })
+
+  it('pass through no wall in a slow picture', () => {
+    // Rock from 6 to 7
+    const flames = new Flames(({ x }) => x < 6 || x > 7)
+    flames.tongues.push({ ...tongue, way: { x: 14.5, y: 0 } })
+    flames.update(0.2)
+    expect(flames.tongues[0]?.x).toBeLessThan(6)
   })
 
   it('slow down on their way, and stay before a wall', () => {

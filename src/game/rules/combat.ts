@@ -3,6 +3,7 @@ import type { Random } from '../world/rng'
 import { SHIELDED, SURGE } from './abilities'
 import { CLASSES } from './classes'
 import type { Monster } from './monster'
+import type { MonsterKind } from '../world/level'
 import { MONSTERS } from './monsters'
 
 export type Harm = 'fire' | 'force' | 'blow'
@@ -26,6 +27,10 @@ export function hurtHero(run: Run, damage: number, force: Force = 'light'): numb
 export const heal = (run: Run, health: number) => {
   run.health = Math.min(limitsOf(run).health, run.health + health)
 }
+
+// What such harm comes to for a monster of that kind
+export const harmTo = (kind: MonsterKind, damage: number, harm: Harm) =>
+  MONSTERS[kind].resists === harm ? Math.ceil(damage / 2) : damage
 
 // What a wound does to a monster: down is dead for a moment, and then up again
 export function wound(

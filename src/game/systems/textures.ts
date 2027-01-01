@@ -145,6 +145,10 @@ function maskOf(source: Textures.TextureSource): Uint32Array {
   return mask
 }
 
+// Reads the page of a frame before showsAt asks for it: the first time takes as long as a picture
+export const readPage = ({ textures }: Scene, { sheet, frame }: Still) =>
+  maskOf(textures.getFrame(...frameAt(sheet, frame)).source)
+
 // Whether it shows something at a point of the level's picture, to within those pixels
 export function showsAt(image: GameObjects.Image, { x, y }: Point) {
   const { cutX, cutY, cutWidth, cutHeight, source } = image.frame

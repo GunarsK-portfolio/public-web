@@ -1,11 +1,16 @@
 import { vi } from 'vitest'
 import { found } from './found'
 import { crypt } from './map'
+import { penFor } from './pen'
 import { startRun } from './run'
+import type { Pen, Picture } from '../game/art/pictures'
+import { Px } from '../game/art/px'
+import type { Blow } from '../game/rules/act'
 import { Fight, RULE_STEP, type NumberKind, type Show } from '../game/rules/fight'
 import { Hero } from '../game/rules/hero'
 import { spanOf } from '../game/rules/levels'
 import type { Monster } from '../game/rules/monster'
+import { Moves } from '../game/rules/stage'
 import { isPicture, type Thing } from '../game/rules/things'
 import type { Point } from '../game/iso'
 import { fill } from '../game/run'
@@ -104,6 +109,12 @@ export function lay(hall: Level, kind: null | 'water', isThere: (cell: Point) =>
     hall.blocked[cell] = 1
   })
 }
+// Furniture on it instead
+export function furnish(hall: Level, isThere: (cell: Point) => boolean) {
+  hall.blocked.forEach((_, cell) => {
+    if (isThere(pointAt(hall, cell))) hall.blocked[cell] = 1
+  })
+}
 // A passage in place of the room there
 export function leaveRoom(hall: Level, isThere: (cell: Point) => boolean) {
   hall.room = hall.room.map((room, cell) => (isThere(pointAt(hall, cell)) ? -1 : room))
@@ -111,6 +122,25 @@ export function leaveRoom(hall: Level, isThere: (cell: Point) => boolean) {
 
 // The name of the picture an attack has put there
 export const keyOf = ({ art }: Thing) => (isPicture(art) ? art.key : '')
+// All there now with such a one
+export const thingsOf = ({ stage }: Fight, name: string) =>
+  stage.things.filter((thing) => keyOf(thing).includes(`/${name}`))
+
+// In place of the setup's pens, which keep each call: a whole attack makes millions of them
+export const forgetCalls = (told?: object) =>
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+    this: HTMLCanvasElement
+  ) {
+    return penFor(this, told)
+  })
+// The pixels a picture ends with
+export function pixelsIn({ width, height, paint }: Picture, told?: object) {
+  let pixels = new Uint32Array()
+  const putImageData = ({ data }: ImageData) => (pixels = new Uint32Array(data.buffer))
+  const pen: Pen = penFor(document.createElement('canvas'), { ...told, putImageData })
+  paint(new Px(width, height, pen), pen, () => pen)
+  return pixels
+}
 
 // Bosses awake beside a hero who is hard to kill, with nothing to do but what a test has them begin
 export function startBosses(...spots: Spawn[]) {
@@ -124,7 +154,18 @@ export function startBosses(...spots: Spawn[]) {
   // He stands, or walks on that way
   const play = (seconds: number, way: Point | null = null) =>
     playFor(seconds, game, { step: STEP, move: (dt) => hero.update(dt, way) })
-  return { ...game, boss: found(fight.monsters[0], 'boss'), play }
+  const lost = () => ENDLESS - run.health
+  return { ...game, boss: found(fight.monsters[0], 'boss'), play, lost }
+}
+
+// The boss has that in mind of its last uses of a blow
+export function remind(
+  { boss, run }: Pick<ReturnType<typeof startBosses>, 'boss' | 'run'>,
+  blow: Blow,
+  memo: object
+) {
+  boss.moves = new Moves({ blows: [blow], specials: [] }, run.random)
+  boss.moves.memos.set(blow, { ...memo })
 }
 
 // One that neither moves nor dies

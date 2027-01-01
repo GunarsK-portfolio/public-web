@@ -13,6 +13,7 @@ import {
   ORIGIN,
   pointOf,
   stepAt,
+  stepIn,
   toScreen,
   towards,
   wayOf,
@@ -22,9 +23,10 @@ import {
 import type { Act, Blow, Script } from '../../rules/act'
 import type { Actor } from '../../rules/actor'
 import type { Hero } from '../../rules/hero'
-import { groundGrit, groundKey, spray, strew } from '../debris'
-import { airPicture, signOf, TIPS, type Arm } from './golem'
-import { onLand, toneOf } from './paving'
+import { groundKey, onLand, spray, strew, throwGround } from '../debris'
+import { airPicture } from '../trails'
+import { signOf, TIPS, type Arm } from './golem'
+import { toneOf } from './paving'
 import { LIP, Split } from './split'
 
 // Cells from its middle: where the blade scrapes the floor as it mows, and as near as it comes to him
@@ -171,7 +173,7 @@ class Stroke {
     yield* this.breakFloor()
     yield FELL.stuck
     const blade = along(boss, this.way, 1.2)
-    strew(act, groundGrit(act, 8, [20, 90], 60, blade), blade, 6)
+    throwGround(act, blade, 8, [20, 90], 60, 6)
     const pull: Step[] = [
       [1, 7],
       [0, 7],
@@ -254,8 +256,7 @@ class Stroke {
   private *recover(pictures: readonly Step[], seconds: number, back: number): Script {
     const stride = this.boss.stride(this.way, -back, 'inOut')
     yield* this.act.phase(seconds, (share) => {
-      const now = Math.min(pictures.length - 1, Math.floor(share * pictures.length))
-      this.show(pictures[now] ?? [0, 10])
+      this.show(pictures[stepIn(share, pictures.length)] ?? [0, 10])
       stride(share)
       this.lean(1 - share)
     })
@@ -289,7 +290,7 @@ class Stroke {
     const { act, boss } = this
     for (let i = 0; i <= 8; i += 2) {
       const at = along(boss, this.scrapesAt(i), 1)
-      strew(act, spray(act, 4, [40, 150], 40, at), at, within([0, 4]))
+      spray(act, at, 4, [40, 150], 40, within([0, 4]))
     }
     act.lay(this.scratchPicture, { ...pointOf(this.end), life: 1.5, fade: 0.7 })
   }

@@ -1,4 +1,6 @@
-import type { Picture } from '../art/pictures'
+import type { Span } from '../art/bursts'
+import type { Jet } from '../art/flames'
+import type { Picture, Still } from '../art/pictures'
 import { clamp, distance, nearest } from '../iso'
 import type { LevelObject } from '../world/level'
 import type { Random } from '../world/rng'
@@ -8,9 +10,9 @@ import type { Lamp } from './light'
 import type { Monster } from './monster'
 import type { Thing } from './things'
 
-// Seconds from a boss's waking to its first special, and from the end of one to the next
+// Seconds from a boss's waking to its first special, and from the end of one to the next if its attacks name no other
 const FIRST_SPECIAL = 2
-const NEXT_SPECIAL = [8, 11] as const
+const NEXT_SPECIAL: Span = [8, 11]
 // Seconds one that is due waits, where there are several bosses, until all have ended their blows: the longest takes 6.3
 const FOR_OTHERS = 6.5
 // How near the hero one begins it, in cells
@@ -47,11 +49,11 @@ export class Moves {
   private readonly specials: Draw<Special>
 
   constructor(
-    { blows, specials }: Attacks,
+    readonly attacks: Attacks,
     private readonly random: Random
   ) {
-    this.blows = new Draw(blows)
-    this.specials = new Draw(specials)
+    this.blows = new Draw(attacks.blows)
+    this.specials = new Draw(attacks.specials)
     this.blow = this.blows.next(random) as Blow
   }
 
@@ -75,9 +77,12 @@ export class Moves {
 export class Stage {
   things: Thing[] = []
   readonly lamps = new Set<Lamp>()
+  readonly jets = new Set<Jet>()
   readonly gusts = new Map<LevelObject, Gust>()
   // Pictures that will be shown soon, by key
   readonly awaited = new Map<string, Picture>()
+  // Pages of sheets that will be, each by a picture on it
+  readonly unread: Still[] = []
   // What is gone of the room's light and the hero's
   darkness = 0
   private dimming = { to: 0, seconds: LIGHTS_UP }
@@ -162,7 +167,9 @@ export class Stage {
   close(act: Act) {
     if (act !== this.special) return
     this.special = undefined
-    this.specialIn = this.fight.run.random.int(...NEXT_SPECIAL)
+    this.specialIn = this.fight.run.random.between(
+      ...(act.boss.monster.moves?.attacks.every ?? NEXT_SPECIAL)
+    )
   }
 
   // Nothing is left of any
@@ -170,6 +177,7 @@ export class Stage {
     this.acts = []
     this.things = []
     this.lamps.clear()
+    this.jets.clear()
     this.awaited.clear()
     this.special = undefined
     this.calm()

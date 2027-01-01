@@ -4,8 +4,10 @@ import { crypt } from '../../__tests__/map'
 import {
   brightnessAt,
   createTintFor,
+  easedPool,
   HERO_LIGHT,
   multiplyTints,
+  poolSize,
   seenFrom,
   shadeFor,
   staticLight,
@@ -32,6 +34,14 @@ describe('light', () => {
     )
     expect(corridor).toBeGreaterThan(-1)
     expect(at(torch.x, torch.y)).toBeGreaterThan(3 * (light[corridor] ?? 0))
+  })
+
+  it('lies on the floor no larger than there is room for below it, and shrinks by and by', () => {
+    const { level: hall } = crypt(Array.from({ length: 7 }, () => '.......'))
+    const corner = { x: 6.5, y: 6.5 }
+    expect(poolSize(hall, { x: 0.2, y: 0.2 }, 2)).toBeCloseTo(2)
+    expect(poolSize(hall, corner, 2)).toBeLessThan(0.7)
+    expect(easedPool(hall, corner, 2, 2, 0.05)).toBeCloseTo(1.6)
   })
 
   it('goes with what gave it', () => {

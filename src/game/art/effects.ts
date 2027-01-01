@@ -1,4 +1,4 @@
-import { AIDS, BLAZE, BLOOD, BONE, FIRE, FROST, INK, STEEL, WOOD } from './palette'
+import { AIDS, BANE, BLAZE, BLOOD, BONE, FIRE, FROST, INK, STEEL, WOOD } from './palette'
 import { penOn, Px } from './px'
 
 type Stop = [offset: number, colour: string]
@@ -75,6 +75,10 @@ export const SHAPES = {
   'tongue-1': () => tongue(1, BLAZE),
   'tongue-2': () => tongue(2, BLAZE),
   'tongue-3': () => tongue(3, BLAZE),
+  'bane-0': () => tongue(0, BANE),
+  'bane-1': () => tongue(1, BANE),
+  'bane-2': () => tongue(2, BANE),
+  'bane-3': () => tongue(3, BANE),
   dart: () =>
     new Px(7, 7)
       .dots(
@@ -152,6 +156,7 @@ export const SOFT = {
   glowBlue: halo('rgba(150,200,255,0.9)', 'rgba(90,150,255,0.3)', 'rgba(60,100,255,0)'),
   glowRed: halo('rgba(255,90,60,0.95)', 'rgba(220,40,30,0.35)', 'rgba(200,20,20,0)'),
   glowGold: halo('rgba(255,230,140,0.9)', 'rgba(240,190,70,0.3)', 'rgba(240,180,40,0)'),
+  glowGreen: halo('rgba(170,255,130,0.9)', 'rgba(70,210,80,0.32)', 'rgba(30,140,50,0)'),
   scorch: () =>
     soft(48, 24, [
       [0, 'rgba(8,4,4,0.85)'],

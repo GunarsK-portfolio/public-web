@@ -1,14 +1,17 @@
-import { grit, oneOf, sparks, within, type Recipe, type Span } from '../art/bursts'
+import { dueIn, grit, oneOf, sparks, within, type Recipe, type Span } from '../art/bursts'
 import { FIRE, INK, SOIL, STONE, WOOD } from '../art/palette'
 import { area, type Pen, type Picture } from '../art/pictures'
-import { cornerOf, type Corner } from '../art/px'
+import { cornerOf, fill, pixelsOf, type Corner } from '../art/px'
 import {
   along,
   angleOf,
   EIGHTH,
+  pixelAt,
   placeFrom,
   pointOf,
   stepAt,
+  stepIn,
+  toWorld,
   TURN,
   wrap,
   type Point,
@@ -16,6 +19,7 @@ import {
 } from '../iso'
 import type { Act, Prop } from '../rules/act'
 import type { Thing } from '../rules/things'
+import { canStand } from '../world/grid'
 import { cellIndexAt, type PropKind } from '../world/level'
 import { SETTINGS } from '../world/settings'
 
@@ -43,29 +47,73 @@ export const TEARS = 0.3
 // Pixels a second a shard of the ground comes up and sinks back in the end, and the seconds that takes
 const HEAVED = { up: 170, down: 40, seconds: 0.4 }
 
-// What the floor there is of, or that of most rooms if no spot is named; for the keys of pictures that have its colours
-export function groundKey({ level }: Act, at?: Point): Ground {
-  const floor = (at && level.floor[cellIndexAt(level, at)]) ?? SETTINGS[level.setting].floors.room
+// What the floor there is of, under rock that of most rooms; for the keys of pictures that have its colours
+export function groundKey({ level }: Act, at: Point): Ground {
+  const floor = level.floor[cellIndexAt(level, at)] ?? SETTINGS[level.setting].floors.room
   return MADE_OF[floor] ?? 'stone'
 }
-export const groundOf = (act: Act, at?: Point) => GROUNDS[groundKey(act, at)]
+export const groundOf = (act: Act, at: Point) => GROUNDS[groundKey(act, at)]
 // Soil and planks are torn up; stone splits and glows from the steel
-export const isSoil = (act: Act, at?: Point) => groundKey(act, at) !== 'stone'
+export const isSoil = (act: Act, at: Point) => groundKey(act, at) !== 'stone'
 
 // Crumbs of it
-export const groundGrit = (act: Act, count: number, speed: Span, up: number, at?: Point) =>
+export const groundGrit = (act: Act, count: number, speed: Span, up: number, at: Point) =>
   grit(groundOf(act, at), count, speed, up)
+
+// Dust off the floor from the beat of wings
+export const stirDust = (act: Act, at: Point, count: number, speed: Span) =>
+  strew(
+    act,
+    { ...groundGrit(act, count, speed, 10, at), life: [0.2, 0.5], size: [2, 1], gravity: 30 },
+    at,
+    2
+  )
 
 // Out of open floor that he sees: none from water or from beyond a wall
 export function strew(act: Act, burst: Recipe, at: Point, height: number) {
   if (act.isOpen(at) && act.isSeen(at)) act.show.burst(burst, at, height)
 }
 
-// What steel throws up as it goes over the ground
-export const spray = (act: Act, count: number, speed: Span, up: number, at?: Point) =>
+// A picture that lies there, but for what of it would lie on water or beyond a wall; reach: cells from its middle as far as it is painted
+export function onLand(act: Act, picture: Picture, at: Point, reach: number): Picture {
+  if (canStand((x, y) => act.isLand({ x, y }), at, reach)) return picture
+  const { key, width, height, paint } = picture
+  const { x, y } = pixelAt(at)
+  const isKept = (column: number, row: number) =>
+    act.isLand(toWorld({ x: x + column + 0.5 - width / 2, y: y + row + 0.5 - height / 2 }))
+  return {
+    ...picture,
+    key: `${key}-${x}-${y}`,
+    paint: (px, pen, copy) => {
+      paint(px, pen, copy)
+      const pixels = pixelsOf(pen, 0, 0, width, height)
+      fill(pen, width, height, (column, row, i) => (isKept(column, row) ? (pixels[i] ?? 0) : 0))
+    },
+  }
+}
+
+// Crumbs of the floor there, out of it
+export const throwGround = (
+  act: Act,
+  at: Point,
+  count: number,
+  speed: Span,
+  up: number,
+  height: number
+) => strew(act, groundGrit(act, count, speed, up, at), at, height)
+
+// What steel throws up as it goes over the ground; of soil half as many, the odd one by chance
+export const spray = (
+  act: Act,
+  at: Point,
+  count: number,
+  speed: Span,
+  up: number,
+  height: number
+) =>
   isSoil(act, at)
-    ? grit(groundOf(act, at), Math.ceil(count / 2), speed, up)
-    : sparks(count, speed, up)
+    ? throwGround(act, at, dueIn(count, 0.5), speed, up, height)
+    : strew(act, sparks(count, speed, up), at, height)
 
 // A cut in the floor in so many parts: where each is and so far aside, how wide it is there, and the sides that throw up a rim
 interface Wound {
@@ -120,7 +168,7 @@ export function layWound(
   life: number,
   cools: readonly number[],
   look: (heat: number, age: number) => Picture,
-  ground = groundKey(act)
+  ground: Ground
 ) {
   const lookAt = (age: number) => {
     const heat = heatAt(ground, age, cools)
@@ -170,8 +218,7 @@ const splitsFrom = (act: Act, from: Point, angle: number, { ways }: Splits) =>
     if (long < 2) return []
     // So that two nearly the same share their pictures
     const about = Math.round(wrap(angle + turn, TURN) * 20) / 20
-    const tornAt = (age: number) =>
-      Math.ceil((long * Math.min(4, Math.floor((age * 4) / TEARS) + 1)) / 4)
+    const tornAt = (age: number) => Math.ceil((long * (stepIn(age / TEARS, 4) + 1)) / 4)
     const look = (heat: number, age: number) =>
       splitPicture(act, groundKey(act, from), heat, about, long, tornAt(age))
     return [{ long, middle: along(from, way, long / 8), look }]
@@ -197,7 +244,7 @@ export function tear(act: Act, from: Point, angle: number, splits: Splits) {
 }
 
 // A piece of the ground so many pixels high, one side of its ridge in the light
-export function shardPicture(act: Act, high: number, ground = groundKey(act)): Picture {
+export function shardPicture(act: Act, high: number, ground: Ground): Picture {
   const [dark, , light, edge] = GROUNDS[ground]
   const h = Math.round(high * (ground === 'soil' ? 0.65 : 1))
   const w = Math.round(high * 0.7) + 2
@@ -305,7 +352,7 @@ export function strikeGround(act: Act, at: Point, z: number, seconds: number, fo
   if (act.isOpen(spot)) {
     act.glow('glowGold', { ...spot, z, height: 10, layer: 'body', life: seconds, fade: 0.15 })
     show.flare(spot, 4, 1, seconds + 0.1)
-    strew(act, groundGrit(act, 6, [40, 170], 70, spot), spot, 5)
+    throwGround(act, spot, 6, [40, 170], 70, 5)
   }
   show.shake(0.2 * force, 2 * force)
 }
@@ -324,6 +371,8 @@ export const SOFT: readonly PropKind[] = [
   'mushroom',
   'reeds',
 ]
+// Not reeds in the water: where they fell one could walk
+export const isSoft = (act: Act, prop: Prop) => SOFT.includes(prop.kind) && act.isLand(prop)
 
 const stavePicture = (act: Act, long: number) =>
   act.picture(`stave-${long}`, long + 4, 6, (px) =>

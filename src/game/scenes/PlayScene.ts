@@ -118,14 +118,16 @@ export class PlayScene extends Scene {
     const tintFor = createTintFor(SETTINGS[setting].tint)
     this.light = new Light(this, this.level, this.view, tintFor)
     this.particles = new Particles(this)
-    this.monstersView = new MonstersView(this, tintFor, reducedMotion)
+    this.monstersView = new MonstersView(this, tintFor, reducedMotion, this.level)
     this.lootView = new LootView(this, tintFor)
     this.projectilesView = new ProjectilesView(this, this.particles)
     this.thingsView = new ThingsView(this, tintFor)
     const { explored, inSight } = this.light
     this.fight = this.buildFight()
-    const isOpen = (at: Point) => canStand(this.fight.walk, at, 0)
-    this.flamesView = new FlamesView(this, isOpen, reducedMotion)
+    const { walk, overhead } = this.fight
+    const isOpen = (at: Point) => canStand(walk, at, 0)
+    const isFree = (at: Point) => canStand(overhead, at, 0)
+    this.flamesView = new FlamesView(this, isOpen, isFree, reducedMotion)
     this.heroView = new HeroView(this, this.fight.hero, this.runOf, tintFor, reducedMotion)
     this.heroSystem = new Orders(this.fight, (object) => this.use(object))
     const hover = new Hover(this.view, explored, this.fight)
@@ -195,8 +197,8 @@ export class PlayScene extends Scene {
     effects.update(seconds, dt)
     projectilesView.update(dt, fight.projectiles, fight.isSeen)
     particles.update(dt)
-    this.flamesView.update(dt, fight.fires, fight.isSeen)
     const { stage } = fight
+    this.flamesView.update(dt, fight.fires, stage.jets, fight.isSeen)
     const flying = projectilesView.lampsOf(fight.projectiles)
     const lamps = [...effects.lamps, ...flying, ...stage.lamps]
     light.update(hero, effects.flickerAt(seconds), lamps, stage.darkness)

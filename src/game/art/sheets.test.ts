@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { CUBE_INSIDE, frameOf, HERO_SHEETS, impactOf, MONSTER_SHEETS, PROPS, TILES } from './sheets'
+import {
+  CUBE_INSIDE,
+  firstLooks,
+  frameOf,
+  HERO_SHEETS,
+  impactOf,
+  MONSTER_SHEETS,
+  PROPS,
+  TILES,
+} from './sheets'
 import { MONSTERS } from '../rules/monsters'
 import type { FrameRange } from '../types'
 import { BOSS_KINDS, WATER } from '../world/level'
@@ -41,6 +50,10 @@ function pngSize(file: string) {
   return { width: view.getUint32(16), height: view.getUint32(20) }
 }
 
+it('looks at each page of a sheet once', () => {
+  expect(firstLooks('dragon').map(({ frame }) => frame)).toEqual([0, 130, 260, 390])
+})
+
 describe('frameOf', () => {
   // The frames of an animation facing south, by their place in it
   const stepsOf = (kind: 'angel' | 'conflict' | 'rat', animation: string, times: number[]) => {
@@ -69,10 +82,12 @@ describe('frameOf', () => {
 
   it.each(BOSS_KINDS)('finds in the sheet of %s all that its rules ask for', (kind) => {
     const { anims } = MONSTER_SHEETS[kind].meta
-    const asked = ['idle', 'walk', 'attack', 'hit', 'die']
+    const asked = ['idle', 'walk', 'die']
+    // Ashmaw's scripts name all else it does
+    if (kind !== 'dragon') asked.push('attack', 'hit')
     if (MONSTERS[kind].swoops) asked.push('swoop')
     expect(Object.keys(anims)).toEqual(expect.arrayContaining(asked))
-    expect(impactOf(MONSTER_SHEETS[kind], 'attack')).toBeGreaterThan(0)
+    if (anims.attack) expect(impactOf(MONSTER_SHEETS[kind], 'attack')).toBeGreaterThan(0)
   })
 })
 

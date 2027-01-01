@@ -1,4 +1,4 @@
-import { sparks, within, type Recipe } from '../../art/bursts'
+import { dueIn, sparks, within, type Recipe } from '../../art/bursts'
 import { hexOf } from '../../art/palette'
 import {
   along,
@@ -8,6 +8,7 @@ import {
   depthTo,
   directionOf,
   distance,
+  eighthsTo,
   isAway,
   nearest,
   offset,
@@ -24,7 +25,7 @@ import {
 import type { Act, Blow, Script } from '../../rules/act'
 import type { Actor } from '../../rules/actor'
 import type { Hero } from '../../rules/hero'
-import { groundGrit, groundKey, spray, strew } from '../debris'
+import { groundKey, onLand, spray, strew, throwGround } from '../debris'
 import { hang } from '../trails'
 import {
   FALLING,
@@ -44,7 +45,6 @@ import {
   type Kind,
 } from './forge'
 import { flicker, otherOf, PICTURES, SHEET, signOf, type Arm } from './golem'
-import { onLand } from './paving'
 
 // Seconds: from one beat to the next, how much later the first one comes, and what an arm needs from its height to the blow
 const BEAT = 0.55
@@ -171,9 +171,10 @@ class Trio {
     const { act, boss, hero, aside } = this
     this.way = towards(boss, hero)
     const wanted = directionOf(stepAt(angleOf(boss, hero) + aside))
-    const turn = ((wanted - boss.direction + 12) % 8) - 4
-    if (!turn || act.time <= this.turnsAt) return
-    boss.direction = wrap(boss.direction + Math.sign(turn), 8)
+    // Counted back from there, so that half a turn goes round to its right
+    const back = eighthsTo(wanted, boss.direction)
+    if (!back || act.time <= this.turnsAt) return
+    boss.direction = wrap(boss.direction - Math.sign(back), 8)
     this.turnsAt = act.time + TURNS
     this.prepare(kind)
   }
@@ -225,7 +226,7 @@ class Trio {
     const across = asideOf(way, -signOf(arm))
     for (const far of [0.5, 1, 1.5]) {
       const at = along(along(boss, way, 2.4 - far), across, far)
-      strew(act, spray(act, 3, [40, 130], 50, at), at, 4)
+      spray(act, at, 3, [40, 130], 50, 4)
     }
     const isThere = Math.abs(act.heroOff(way)) < SWEEP.arc && act.reaches(SWEEP.reach)
     const isHit = isThere && act.harm(SWEEP.harm, 'light')
@@ -294,7 +295,7 @@ class Trio {
     yield* this.settle(second + 0.06, 0.14, -0.03)
     show.freeze(0.1)
     yield* this.settle(second + CHOP.stuck, 0.14, -0.03)
-    strew(act, groundGrit(act, 14, [20, 70], 55, grip), grip, 4)
+    throwGround(act, grip, 14, [20, 70], 55, 4)
     boss.play(arm, CHOP.comesOut, { from: LANDED / PICTURES })
     yield* this.settle(second + CHOP.stuck + CHOP.comesOut, 0)
   }
@@ -344,10 +345,9 @@ class Trio {
       const looks = { z: isBehind ? -0.6 : 0.6, scale: flicker(act, [1.5, 1.7]), alpha: 0.6 * heat }
       Object.assign(halo, { x, y, aside, height, ...looks })
       Object.assign(lamp, { ...pointOf(tip), power: (buried ? 0.5 : 0.9) * heat })
-      if (Math.random() < 0.6 * heat) {
-        if (buried) strew(act, EMBER, buried, 4)
-        else show.burst(EMBER, tip, height)
-      }
+      const embers = { ...EMBER, count: dueIn(act.dt, 36 * heat) }
+      if (buried) strew(act, embers, buried, 4)
+      else show.burst(embers, tip, height)
       yield
     }
     over.remove()
@@ -369,7 +369,7 @@ class Trio {
       const jet = sparks(isHidden ? 16 : 34, [60, 280], up)
       strew(act, { ...jet, life: [0.2, 0.2 + up / 450] }, grip, up / 6 - 15)
     }
-    strew(act, groundGrit(act, 24, [60, 200], 150, grip), grip, 3)
+    throwGround(act, grip, 24, [60, 200], 150, 3)
     act.lay(this.pitAt(grip, 'cold'), { ...grip, life: 4.5, fade: 1.5 })
     const looks = { z: 1, isBright: true, isLit: false, life: 1.6, fade: 1 }
     act.lay(this.pitAt(grip, 'hot'), { ...grip, ...looks })

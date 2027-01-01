@@ -18,13 +18,14 @@ import {
   toScreen,
   towards,
   upTo,
+  waysRound,
   type Point,
 } from '../../iso'
 import { easeOf, type Act, type Blow, type Ease, type Script } from '../../rules/act'
 import type { Actor } from '../../rules/actor'
 import { HERO_RADIUS } from '../../rules/hero'
-import { canStand, fitNear, hasClearWay, wayFrom } from '../../world/grid'
-import { groundGrit, strew } from '../debris'
+import { canStand, fitNear, hasClearWay, wayTowards } from '../../world/grid'
+import { throwGround } from '../debris'
 import { bent, type Way } from '../trails'
 import { isOpenTo, markOn, NEXT, openTo, ROUND } from './body'
 import { bleed, markPictures, slash, tearFloor } from './marks'
@@ -105,11 +106,11 @@ function sweepWing(boss: Actor, way: Point, share: number) {
 }
 const leaveShade = (act: Act) => act.leaveGhost(act.boss, 0.55, 0.14, { z: -8, tint: '#b85a50' })
 const stirDust = (act: Act, at: Point, count: number) =>
-  strew(act, groundGrit(act, count, [15, 60], 30, at), at, 1)
+  throwGround(act, at, count, [15, 60], 30, 1)
 
 // Whether it gets there in a straight line: over furniture and water, but through no wall
-const canFly = ({ fight }: Act, from: Point, to: Point) =>
-  !wayFrom(fight.overhead, from, towards(from, to), distance(from, to), 0).isStopped
+const canFly = ({ overhead }: Act, from: Point, to: Point) =>
+  !wayTowards(overhead, from, to).isStopped
 
 // Its ways through the air, in cells
 const straight =
@@ -316,7 +317,7 @@ function* stoop(act: Act): Script {
   yield STOOP.wait - 0.15
   boss.pose('walk', 0.7)
   glide(boss, way)
-  for (const angle of [0, 1.57, 3.14, 4.71]) stirDust(act, along(boss, stepAt(angle), 0.5), 5)
+  for (const side of waysRound(4)) stirDust(act, along(boss, side, 0.5), 5)
   const end = behindOf(aim)
   const seconds = Math.max(STOOP.dive, distance(from, aim) / SPEED)
   let shades = 0

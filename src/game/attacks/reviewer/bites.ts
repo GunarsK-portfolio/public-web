@@ -2,16 +2,7 @@ import { within } from '../../art/bursts'
 import { FIRE, INK } from '../../art/palette'
 import { paintedWay, type Point } from '../../iso'
 import type { Act } from '../../rules/act'
-import {
-  groundKey,
-  groundOf,
-  GROUNDS,
-  isSoil,
-  layWound,
-  spray,
-  strew,
-  type Ground,
-} from '../debris'
+import { groundKey, groundOf, GROUNDS, isSoil, layWound, spray, type Ground } from '../debris'
 import { flatShape, type Shape } from './steel'
 
 // What his long axe does to the floor: the marks it leaves, the bits that fly and the sparks
@@ -117,7 +108,7 @@ export function throwChips(act: Act, at: Point, count: number) {
 }
 
 export const sparkle = (act: Act, at: Point, count: number) =>
-  strew(act, spray(act, count, [40, 150], 70, at), at, 2)
+  spray(act, at, count, [40, 150], 70, 2)
 
 // The axe goes into the floor
 export function bite(act: Act, at: Point) {

@@ -62,7 +62,7 @@ export class Obstacles {
   wayOut(angle: number, most: number) {
     const { act, from } = this
     const way = stepAt(angle)
-    const near = wayFrom(act.fight.overhead, from, way, LEAST + SPARE, 0)
+    const near = wayFrom(act.overhead, from, way, LEAST + SPARE, 0)
     let far = Math.min(near.far, LEAST)
     if (!near.isStopped)
       while (far < most && this.isFree(along(from, way, far + SPARE))) far += LOOK

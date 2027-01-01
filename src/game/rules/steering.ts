@@ -1,11 +1,13 @@
 import {
   along,
+  angleAlong,
+  angleAt,
   cellOf,
   cellsAround,
   centreOf,
   directionOf,
-  directionTo,
   distance,
+  EIGHTH,
   lengthOf,
   nearest,
   offset,
@@ -13,6 +15,7 @@ import {
   pointOf,
   towards,
   turned,
+  turnTo,
   type Point,
 } from '../iso'
 import { canStand, FAR, flowTo, hasClearWay, stepsFrom, type Walk } from '../world/grid'
@@ -37,6 +40,8 @@ const SQUEEZE = 2
 export const SQUEEZED = 0.45
 // Seconds it stands before it turns to the hero
 const STILL_AFTER = 0.15
+// Radians beside the way it faces from which it turns: past the border to the next, or it would flick there and back
+const TURNS_FROM = 0.7 * EIGHTH
 // The share of the way it faces that is left after a 60th of a second
 const KEPT = 0.82
 
@@ -75,19 +80,20 @@ export class Ways {
     this.from = undefined
   }
 
-  // The middle of the next cell on the way
+  // The middle of the next cell on the way: of those as many steps off the one nearest to him, or it would zigzag
   next(body: Point, radius: number): Point | undefined {
+    const hero = this.from
     const from = cellOf(body)
     const usesWide = isWide(radius) && this.hasWide
     const isLost = usesWide && this.stepsAt(this.wide, from) === FAR
-    const back = isLost ? this.nearestWide(from) : undefined
+    const back = isLost ? this.nearestWide(body) : undefined
     if (back) return back
     const field = usesWide && !isLost ? this.wide : this.common
     const here = this.stepsAt(field, from)
-    if (here === FAR) return undefined
+    if (!hero || here === FAR) return undefined
     const open: Walk = (x, y) => this.stepsAt(field, { x, y }) < FAR
     const nearer = stepsFrom(open, from).filter((cell) => this.stepsAt(field, cell) < here)
-    const best = nearest(nearer, (cell) => this.stepsAt(field, cell))
+    const best = nearest(nearer, (cell) => distance(cell, hero))
     return best && centreOf(best)
   }
 
@@ -106,9 +112,13 @@ export class Ways {
     }
   }
 
-  // Standing where the wide field does not reach, it heads for the nearest cell it does
-  private nearestWide(from: Point): Point | undefined {
-    const cells = cellsAround(from, 2).filter((cell) => this.stepsAt(this.wide, cell) < FAR)
+  // Standing where the wide field does not reach, it heads for the nearest cell it does, if nothing is in between
+  private nearestWide(body: Point): Point | undefined {
+    const from = cellOf(body)
+    const cells = cellsAround(from, 2).filter(
+      (cell) =>
+        this.stepsAt(this.wide, cell) < FAR && hasClearWay(this.walk, body, centreOf(cell), 0)
+    )
     const best = nearest(
       cells,
       (cell) => distance(cell, from) + this.stepsAt(this.wide, cell) / 100
@@ -150,8 +160,19 @@ export class Body {
     return isWide(this.radius)
   }
 
+  // Which of the eight it takes for a way
+  directionFor(way: Point) {
+    return directionOf(way)
+  }
+
   face(point: Point) {
-    this.direction = directionTo(this, point)
+    this.direction = this.directionFor(offset(this, point))
+    this.heading = ORIGIN
+  }
+
+  // Stands, and forgets which way it went
+  halt() {
+    this.isWalking = false
     this.heading = ORIGIN
   }
 
@@ -183,8 +204,9 @@ export class Body {
     this.heading = { x: eased(this.heading.x, step.x), y: eased(this.heading.y, step.y) }
     this.isWalking = lengthOf(step) > speed * dt * 0.2
     this.still = this.isWalking ? 0 : this.still + dt
-    if (this.isWalking && lengthOf(this.heading) > speed * dt * 0.3)
-      this.direction = directionOf(this.heading)
+    const off = turnTo(angleAt(this.direction), angleAlong(this.heading))
+    if (this.isWalking && lengthOf(this.heading) > speed * dt * 0.3 && Math.abs(off) > TURNS_FROM)
+      this.direction = this.directionFor(this.heading)
     if (this.still > STILL_AFTER) this.face(hero)
   }
 

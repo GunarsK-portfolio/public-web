@@ -20,8 +20,7 @@
 
         <div class="stack">
           <AppPanel class="stack">
-            <AppFields :fields="facts" />
-            <p>{{ BOSSES[boss].figure }}</p>
+            <BossFacts :boss="boss" />
             <p>{{ BOSSES[boss].trick }}</p>
             <div>
               <AppButton variant="main" :to="{ name: 'Play', query: { fight: boss } }">
@@ -45,9 +44,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import BossFacts from '../components/bosses/BossFacts.vue'
 import SpriteStage from '../components/bosses/SpriteStage.vue'
 import AppButton from '../components/shared/AppButton.vue'
-import AppFields from '../components/shared/AppFields.vue'
 import AppPanel from '../components/shared/AppPanel.vue'
 import PageHeader from '../components/shared/PageHeader.vue'
 import PhotoGallery from '../components/shared/PhotoGallery.vue'
@@ -55,7 +54,6 @@ import { useSeoMeta } from '../composables/useSeoMeta'
 import { BOSSES, photosOf } from '../game/rules/bosses'
 import { MONSTERS } from '../game/rules/monsters'
 import { BOSS_KINDS, type BossKind } from '../game/world/bosses'
-import { formatDate } from '../utils/date'
 
 // The first one where the address names none; the page stays from one to the next
 const route = useRoute()
@@ -76,11 +74,6 @@ const photos = computed(() => {
 const settlePhoto = ({ target }: Event) => {
   if ((target as Node).isConnected) photoOf.value = boss.value
 }
-
-const facts = computed(() => [
-  { label: 'Creature', value: MONSTERS[boss.value].base },
-  { label: 'Painted', value: formatDate(BOSSES[boss.value].painted) },
-])
 
 useSeoMeta({
   title: () => MONSTERS[boss.value].name,

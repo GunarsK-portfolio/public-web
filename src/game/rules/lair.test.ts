@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { found } from '../../__tests__/found'
-import { HALL, HERO, playFor, put, show, startFight } from '../../__tests__/fight'
+import { HALL, HERO, playFor, put, show, startFight, strike } from '../../__tests__/fight'
 import { centreOf, distance } from '../iso'
 import type { Run } from '../run'
 import { canStand } from '../world/grid'
@@ -35,15 +35,9 @@ function start(rows = HALL, kind: MonsterKind = 'monolith', late: MonsterKind[] 
 
 const play = (seconds: number) => playFor(seconds, { run, hero, fight })
 const kinds = () => fight.monsters.filter(({ isAlive }) => isAlive).map(({ kind }) => kind)
-// One blow of a hero it does not strike back, at so much health
-const strike = (health: number, id: AbilityId = 'strike') => {
-  keeper.daze(1000)
-  hero.moveTo({ x: keeper.x - 1.2, y: keeper.y })
+const strikeKeeper = (health: number, id: AbilityId = 'strike') => {
   Object.assign(run, { level: ABILITIES[id].level, health: 30 })
-  run.rests.clear()
-  keeper.health = health
-  fight.use(id, keeper)
-  play(0.5)
+  strike({ run, hero, fight }, keeper, health, id)
 }
 
 beforeEach(() => start())
@@ -97,7 +91,7 @@ describe('the keeper of the lair', () => {
 
   it.each(['monolith', 'angel'] as const)('as a %s is moved one cell by a shove', (kind) => {
     start(HALL, kind)
-    strike(1000, 'shove')
+    strikeKeeper(1000, 'shove')
     expect(keeper.x).toBeCloseTo(16.5)
   })
 
@@ -125,33 +119,33 @@ describe('the keeper of the lair', () => {
   })
 
   it('is dazed for less than a second', () => {
-    strike(1000, 'shove')
+    strikeKeeper(1000, 'shove')
     expect(keeper.state).toBe('stunned')
     play(0.8)
     expect(keeper.state).not.toBe('stunned')
   })
 
   it('calls for help past half its health, once', () => {
-    strike(400)
+    strikeKeeper(400)
     expect(kinds()).toEqual(['monolith'])
-    strike(307)
+    strikeKeeper(307)
     expect(kinds()).toEqual(['monolith', 'zombie', 'zombie', 'archer', 'spider'])
     expect(fight.monsters.every(({ isAwake }) => isAwake)).toBe(true)
-    strike(100)
+    strikeKeeper(100)
     expect(kinds()).toHaveLength(5)
   })
 
   it('calls them to its side while it is over the furniture, and not into that', () => {
     start(HALL.map((row, y) => (y === 6 ? `${row.slice(0, 15)}o${row.slice(16)}` : row)))
     expect(isOpen(fight.level, 15, 6)).toBe(false)
-    strike(keeper.maxHealth / 2 + 1)
+    strikeKeeper(keeper.maxHealth / 2 + 1)
     const helpers = fight.monsters.slice(1)
     expect(helpers.length).toBeGreaterThan(0)
     for (const helper of helpers) expect(canStand(fight.walk, helper, helper.radius)).toBe(true)
   })
 
   it('breaks into three once it lies, and leaves the hoard though he dies right then', () => {
-    strike(1)
+    strikeKeeper(1)
     expect(keeper.isAlive).toBe(false)
     expect(kinds()).toEqual([])
 
@@ -168,7 +162,7 @@ describe('the keeper of the lair', () => {
   })
 
   it('leaves the hoard once nobody stands in its place, which closes then', () => {
-    strike(1)
+    strikeKeeper(1)
     hero.moveTo({ x: 18.8, y: 1.5 })
     play(5)
     expect(hoard.hidden).toBe(true)
@@ -191,12 +185,13 @@ describe('the keeper of the lair', () => {
 
   it('has nothing fall where the hoard will stand', () => {
     const there = centreOf(hoard)
-    for (const x of [there.x, hoard.x - 0.1]) fight.loot.drop(['potion'], { x, y: there.y }, there)
+    for (const x of [there.x, hoard.x - 0.1])
+      fight.loot.drop(['monolith'], { x, y: there.y }, there)
     expect(fight.loot.drops.map((drop) => distance(drop, there))).toEqual([1, 1])
   })
 
   it('sleeps again after his death, with its wounds, until he is back', () => {
-    strike(200)
+    strikeKeeper(200)
     const { health } = keeper
     run.health = 0
     hero.fall()

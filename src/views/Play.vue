@@ -53,6 +53,7 @@
       @close="panel = undefined"
       @new-run="newRun"
     />
+    <FigurePanel v-if="figure" :boss="figure" @close="figure = undefined" />
     <p v-if="stats" class="play__stats small-text">{{ stats.loadMs }} ms, {{ stats.fps }} fps</p>
   </div>
 </template>
@@ -83,7 +84,7 @@ import { useToast } from '../composables/useToast'
 import { isHeroClass } from '../game/rules/classes'
 import { randomSeed, rollSetting, startSetting } from '../game/run'
 import type { GameHandle, GameStats, HudView } from '../game/types'
-import { isBossKind } from '../game/world/bosses'
+import { isBossKind, type BossKind } from '../game/world/bosses'
 import { MOST_CHESTS, type PanelId } from '../game/world/level'
 import type { SettingId } from '../game/world/settings'
 import { SITE } from '../site'
@@ -93,7 +94,7 @@ import { prefersReducedMotion } from '../utils/motion'
 
 useSeoMeta({ title: SITE.role })
 
-const { save, updateSave } = useGameSave()
+const { save, updateSave, winFigure } = useGameSave()
 const toast = useToast()
 // All of it, so a panel opens at once
 const { projects } = usePortfolioContent()
@@ -126,6 +127,8 @@ const isStarted = ref(false)
 const isMenuOpen = ref(false)
 const isDead = ref(false)
 const panel = shallowRef<{ content: PanelId; project?: number | undefined }>()
+// Of this boss, just picked up
+const figure = ref<BossKind>()
 const hasFailed = ref(false)
 const stats = ref<GameStats>()
 const hud = shallowReactive<HudView>({ refusals: 0 })
@@ -149,13 +152,15 @@ const fail = (error: unknown) => {
 // The card paints first; the engine is by far the page's largest file
 const painted = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
 
-// Its markdown parser and sanitizer would hold up the card, so it loads beside the engine
+// The markdown parser and the sanitizer would hold up the card, so the panels load beside the engine
 const loadPanel = () => import('../components/game/PortfolioPanel.vue')
+const loadFigure = () => import('../components/game/FigurePanel.vue')
 const PortfolioPanel = defineAsyncComponent(loadPanel)
+const FigurePanel = defineAsyncComponent(loadFigure)
 
 // Nothing while the page reloads for it, or once the visitor has left
 const loadEngine = () =>
-  Promise.all([import('../game'), loadPanel()]).then(
+  Promise.all([import('../game'), loadPanel(), loadFigure()]).then(
     ([engine]) => engine,
     (error: Error) => {
       if (!stage.value || reloadForMissingChunk(error)) return undefined
@@ -198,6 +203,10 @@ const load = async () => {
       banner: (now) => (hud.banner = now),
       toast: (kind, text) => toast[kind](text),
       panel: (content, project) => (panel.value = { content, project }),
+      figure: (won) => {
+        winFigure(won)
+        figure.value = won
+      },
       refused: () => hud.refusals++,
       died: () => (isDead.value = true),
       stats: (now) => (stats.value = now),
@@ -262,7 +271,9 @@ watch(cls, (chosen) => {
 })
 
 // An open dialog means paused
-const isPaused = computed(() => isMenuOpen.value || isDead.value || Boolean(panel.value))
+const isPaused = computed(() =>
+  Boolean(isMenuOpen.value || isDead.value || panel.value || figure.value)
+)
 watch(isPaused, (isNow) => (isNow ? game?.pause() : game?.resume()))
 
 onMounted(() => load().catch(fail))

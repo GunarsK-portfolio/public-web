@@ -3,6 +3,7 @@ import { GLEAMS } from '../art/palette'
 import { PROPS } from '../art/sheets'
 import type { TintFor } from '../rules/light'
 import type { Drop } from '../rules/loot'
+import { isBossKind } from '../world/bosses'
 import { addFrame, addGlow, dropGone, lightUp, propFrame, standAt } from './textures'
 
 interface Look {
@@ -43,9 +44,15 @@ export class LootView {
   }
 
   private dress(drop: Drop): Look {
+    const { kind } = drop
+    const isFigure = isBossKind(kind)
     const look = {
-      image: addFrame(this.scene, PROPS, propFrame(drop.kind)),
-      glow: addGlow(this.scene, { key: 'glow', scale: 0.3, alpha: 0.5 }),
+      image: addFrame(this.scene, PROPS, propFrame(isFigure ? 'figure' : kind)),
+      glow: addGlow(this.scene, {
+        key: isFigure ? 'glowGold' : 'glow',
+        scale: isFigure ? 0.8 : 0.3,
+        alpha: 0.5,
+      }),
     }
     this.looks.set(drop, look)
     return look

@@ -1,5 +1,6 @@
 import { cellsAround, centreOf, distance, nearest, type Point } from '../iso'
 import type { Run } from '../run'
+import { isBossKind, type BossKind } from '../world/bosses'
 import { canStand, hasClearWay, type Walk } from '../world/grid'
 import type { Random } from '../world/rng'
 import { ABILITIES } from './abilities'
@@ -8,6 +9,8 @@ import { HERO_RADIUS } from './hero'
 import type { Monster } from './monster'
 
 export type LootKind = 'potion' | 'scroll'
+// What lies on the floor; a boss stands for its painted figure
+export type DropKind = LootKind | BossKind
 
 const POTION: Dice = { count: 4, sides: 4, plus: 4 }
 // What a potion heals: doubled, as its text says
@@ -52,8 +55,8 @@ const NEAR = 2
 const either = ({ cls, random }: Run): LootKind =>
   cls === SPELL.cls && random.chance(0.5) ? 'scroll' : 'potion'
 
-// What a monster leaves; a champion always something, the lair's keeper opens the hoard instead
-export function dropsOf(run: Run, { rules, champion, isFinal }: Monster): LootKind[] {
+// A champion always leaves something, the lair's keeper opens the hoard instead
+function lootOf(run: Run, { rules, champion, isFinal }: Monster): LootKind[] {
   const { cls, random, potions } = run
   if (isFinal) return []
   const drops: LootKind[] = []
@@ -63,6 +66,14 @@ export function dropsOf(run: Run, { rules, champion, isFinal }: Monster): LootKi
   return drops
 }
 
+// What a monster leaves beside what lies there; a boss its figure, one a run: Second Opinions come in twos
+export function dropsOf(run: Run, monster: Monster, lying: readonly Drop[]): DropKind[] {
+  const { kind } = monster
+  const loot = lootOf(run, monster)
+  const isOut = lying.some((drop) => drop.kind === kind)
+  return isBossKind(kind) && !isOut && !run.figures.includes(kind) ? [...loot, kind] : loot
+}
+
 export const chestOf = (run: Run): LootKind[] => [either(run)]
 
 // While he has a potion and needs one
@@ -70,8 +81,9 @@ export const canDrink = ({ potions, health }: Pick<Run, 'potions' | 'health'>, m
   potions > 0 && health < most
 
 // Whether there was room for it
-function take(run: Run, kind: LootKind): boolean {
-  if (kind === 'scroll') run.scrolls++
+function take(run: Run, kind: DropKind): boolean {
+  if (isBossKind(kind)) run.figures.push(kind)
+  else if (kind === 'scroll') run.scrolls++
   else if (run.potions < MOST_POTIONS) run.potions++
   else return false
   return true
@@ -84,7 +96,7 @@ export class Drop {
   age = 0
 
   constructor(
-    readonly kind: LootKind,
+    readonly kind: DropKind,
     { x, y }: Point
   ) {
     this.x = x
@@ -108,22 +120,22 @@ export class Loot {
   ) {}
 
   // Side by side, where the hero can stand over each and get to it from `from`
-  drop(kinds: readonly LootKind[], at: Point, from: Point) {
+  drop(kinds: readonly DropKind[], at: Point, from: Point) {
     kinds.forEach((kind, i) => {
       const x = at.x + (i - (kinds.length - 1) / 2) * APART
       this.drops.push(new Drop(kind, this.landingFor({ x, y: at.y }, from)))
     })
   }
 
-  // Picked up by walking there; tells whether anything was
-  update(dt: number, hero: Point | undefined, run: Run): boolean {
-    const { drops } = this
-    for (const drop of drops) drop.age += dt
-    this.drops = drops.filter((drop) => {
+  // Picked up by walking there; answers what was
+  update(dt: number, hero: Point | undefined, run: Run): readonly Drop[] {
+    for (const drop of this.drops) drop.age += dt
+    const taken = this.drops.filter((drop) => {
       const isMet = hero && drop.age > LIES && distance(drop, hero) < PICKS_UP
-      return !isMet || !take(run, drop.kind)
+      return isMet && take(run, drop.kind)
     })
-    return this.drops.length < drops.length
+    if (taken.length) this.drops = this.drops.filter((drop) => !taken.includes(drop))
+    return taken
   }
 
   // Against a wall or furniture it goes to the middle of the nearest cell that will do

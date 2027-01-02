@@ -7,11 +7,11 @@ import { canStand, hasClearWay } from '../world/grid'
 import type { Spawn } from '../world/level'
 import { HERO_CLASSES } from './classes'
 import { HERO_RADIUS } from './hero'
-import { chestOf, dropsOf, Loot, type LootKind } from './loot'
+import { chestOf, dropsOf, Loot, type DropKind, type LootKind } from './loot'
 import { Monster } from './monster'
 
 // How often each kind comes in many tries, as a share of them
-function sharesOf(run: Run, draw: () => LootKind[]) {
+function sharesOf(run: Run, draw: () => DropKind[]) {
   const TRIES = 4000
   const all = Array.from({ length: TRIES }, draw)
   const share = (kind: LootKind) => all.filter((drops) => drops.includes(kind)).length / TRIES
@@ -24,7 +24,7 @@ function sharesOf(run: Run, draw: () => LootKind[]) {
 
 const from = (run: Run, spawn: Partial<Spawn>) => {
   const monster = new Monster({ kind: 'skel', x: 1, y: 1, ...spawn }, run.random)
-  return sharesOf(run, () => dropsOf(run, monster))
+  return sharesOf(run, () => dropsOf(run, monster, []))
 }
 
 describe('what a monster leaves', () => {
@@ -44,7 +44,7 @@ describe('what a monster leaves', () => {
     expect(from(startRun('wizard'), { kind: 'mimic' }).scroll).toBe(1)
   })
 
-  it('is no scroll for the fighter, and nothing from the one that keeps the lair', () => {
+  it('is no scroll for the fighter, and neither from the one that keeps the lair', () => {
     const run = startRun('fighter')
     expect(from(run, { champion: 'nda' }).scroll).toBe(0)
     expect(sharesOf(run, () => chestOf(run))).toEqual({ potion: 1, scroll: 0, least: 1 })
@@ -99,9 +99,9 @@ describe('Loot', () => {
     const loot = new Loot(walk)
     const at = { x: 0.5, y: 0.5 }
     loot.drop(['scroll'], at, at)
-    expect(loot.update(0.3, at, run)).toBe(false)
-    expect(loot.update(0.3, { x: 1.5, y: 0.5 }, run)).toBe(false)
-    expect(loot.update(0.3, at, run)).toBe(true)
+    expect(loot.update(0.3, at, run)).toHaveLength(0)
+    expect(loot.update(0.3, { x: 1.5, y: 0.5 }, run)).toHaveLength(0)
+    expect(loot.update(0.3, at, run)).toHaveLength(1)
     expect(run.scrolls).toBe(1)
     expect(loot.drops).toHaveLength(0)
   })
@@ -114,9 +114,9 @@ describe('Loot', () => {
     loot.drop(['potion', 'potion'], at, at)
     loot.update(1, undefined, run)
     expect(loot.drops).toHaveLength(2)
-    expect(loot.update(0.1, at, run)).toBe(true)
+    expect(loot.update(0.1, at, run)).toHaveLength(1)
     expect(run.potions).toBe(4)
-    expect(loot.update(0.1, at, run)).toBe(false)
+    expect(loot.update(0.1, at, run)).toHaveLength(0)
     expect(loot.drops).toHaveLength(1)
   })
 })

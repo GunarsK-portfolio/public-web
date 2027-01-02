@@ -79,7 +79,7 @@ const enterButton = (wrapper: Wrapper) => wrapper.get('button')
 const plainLink = (wrapper: Wrapper) => wrapper.get('a[href="/resume"]')
 
 beforeEach(() => {
-  updateSave({ cls: 'wizard', setting: undefined, sound: true, plain: false })
+  updateSave({ cls: 'wizard', setting: undefined, sound: true, plain: false, figures: [] })
 })
 
 describe('Play', () => {
@@ -281,6 +281,32 @@ describe('Play', () => {
     await press(wrapper.get('dialog[open]'), 'Close')
     expect(wrapper.find('dialog[open]').exists()).toBe(false)
     expect(handle.resume).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves the figure he wins, and shows it with the game paused until it is closed', async () => {
+    const { wrapper, on } = await play()
+    for (const [times, kind, name] of [
+      [1, 'creep', 'Scope Creep'],
+      [2, 'dragon', 'Ashmaw, the Deprecated'],
+    ] as const) {
+      on.figure(kind)
+      await appears(wrapper, 'dialog[open]')
+      const panel = wrapper.get('dialog[open]')
+      expect(panel.get('h2').text()).toBe(name)
+      expect(panel.findAll('.photo-gallery__thumb')).toHaveLength(3)
+      expect(save.value.figures).toContain(kind)
+      expect(handle.pause).toHaveBeenCalledTimes(times)
+
+      // The run goes on in this tab
+      await panel.get('a').trigger('click')
+      expect(panel.get('a').attributes()).toMatchObject({
+        href: `/bosses/${kind}`,
+        target: '_blank',
+      })
+      await press(panel, 'Close')
+      expect(wrapper.find('dialog[open]').exists()).toBe(false)
+      expect(handle.resume).toHaveBeenCalledTimes(times)
+    }
   })
 
   it('leaves the hoard for a new run', async () => {

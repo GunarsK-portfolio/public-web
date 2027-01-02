@@ -11,10 +11,12 @@ import {
   put,
   show,
   startFight,
+  strike,
 } from '../../__tests__/fight'
 import { along, distance, pointOf, towards, type Point } from '../iso'
 import { fill, limitsOf, REFILL, type Run } from '../run'
 import type { HeroClass } from '../types'
+import { BOSS_KINDS, isBossKind } from '../world/bosses'
 import {
   cellIndexAt,
   type ContentId,
@@ -1114,6 +1116,29 @@ describe('what he gains', () => {
     expect(fight.loot.drops).not.toHaveLength(0)
     expect(show.burst).toHaveBeenCalledWith('level', hero, expect.any(Number))
   })
+
+  it.each(BOSS_KINDS)(
+    'the painted figure of %s, one a run, and no other monster has one',
+    (kind) => {
+      const keeper = { ...put(kind, 6, 6), isFinal: true }
+      start('fighter', [keeper, put(kind, 11, 6), put('skel', 14, 8), put(kind, 17, 6)])
+      const fell = (monster: Monster) => {
+        strike({ run, hero, fight }, monster, 1)
+        expect(monster.isAlive).toBe(false)
+      }
+      const figures = () => fight.loot.drops.filter((drop) => isBossKind(drop.kind))
+      const last = found(fight.monsters.at(-1), 'last one')
+      for (const monster of fight.monsters) if (monster !== last) fell(monster)
+      expect([...run.figures, ...figures().map((drop) => drop.kind)]).toEqual([kind])
+
+      for (const figure of figures()) hero.moveTo(figure)
+      play(1)
+      expect(show.play).toHaveBeenCalledWith('win')
+      fell(last)
+      expect(figures()).toHaveLength(0)
+      expect(run.figures).toEqual([kind])
+    }
+  )
 
   it('experience for reading, once for each object, and none for loot or the hoard', () => {
     start('wizard', [], { level: 1 })

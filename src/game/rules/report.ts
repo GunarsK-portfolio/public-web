@@ -8,6 +8,7 @@ import {
   type Titled,
   type Vitals,
 } from '../types'
+import { isBossKind } from '../world/bosses'
 import {
   cellIndexAt,
   isUsable,
@@ -46,7 +47,9 @@ export const placeOf = (target: Pointable): Aim =>
 
 function describe(target: Pointable | undefined): Target | undefined {
   if (target instanceof Drop) {
-    const { name, base } = LOOT[target.kind]
+    const { kind } = target
+    if (isBossKind(kind)) return { title: 'Painted miniature', about: MONSTERS[kind].name }
+    const { name, base } = LOOT[kind]
     return { title: name, about: base }
   }
   if (target instanceof Monster) {
@@ -85,9 +88,13 @@ export class Report {
   private bannerWait = 0
   private roomsTold = 0
   private scrollsTold = 0
+  private figuresTold = 0
 
   constructor(
-    private readonly on: Pick<GameEvents, 'hud' | 'target' | 'map' | 'banner' | 'toast' | 'died'>,
+    private readonly on: Pick<
+      GameEvents,
+      'hud' | 'target' | 'map' | 'banner' | 'toast' | 'figure' | 'died'
+    >,
     private readonly level: Level,
     private readonly sight: Sight,
     // The living monsters he sees
@@ -109,6 +116,8 @@ export class Report {
     this.tellLair(run)
     this.tellNextBanner(dt)
     this.tellScroll(run)
+    // A resize redraws the paused game, under the panel of the last one
+    if (dt) this.tellFigure(run)
     this.tellSeal(run, hero)
     this.tellMap(dt, run, hero)
     this.tellDeath(hero.downFor)
@@ -181,6 +190,14 @@ export class Report {
     const { name, text } = LOOT.scroll
     if (scrolls > this.scrollsTold) this.on.toast('info', `${name}: ${text}`)
     this.scrollsTold = scrolls
+  }
+
+  // One at a time: its panel holds the game until it is closed
+  private tellFigure({ figures }: Run) {
+    const figure = figures[this.figuresTold]
+    if (!figure) return
+    this.figuresTold++
+    this.on.figure(figure)
   }
 
   private tellDeath(downFor = 0) {

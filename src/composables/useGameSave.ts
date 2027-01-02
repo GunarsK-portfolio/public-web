@@ -1,6 +1,7 @@
 import { readonly, ref } from 'vue'
 import { isHeroClass } from '../game/rules/classes'
 import type { HeroClass } from '../game/types'
+import { BOSS_KINDS, type BossKind } from '../game/world/bosses'
 import { isSettingId, type SettingId } from '../game/world/settings'
 import { readStored, store } from '../utils/storage'
 
@@ -11,6 +12,8 @@ interface GameSave {
   sound: boolean
   // The visitor left the game for the plain version, which then opens in its place
   plain: boolean
+  // The bosses whose painted figure he has won
+  figures: BossKind[]
 }
 
 const STORAGE_KEY = 'game'
@@ -28,6 +31,9 @@ const read = (): GameSave => {
     setting: isSettingId(data.setting) ? data.setting : undefined,
     sound: data.sound !== false,
     plain: data.plain === true,
+    figures: BOSS_KINDS.filter(
+      (kind) => Array.isArray(data.figures) && data.figures.includes(kind)
+    ),
   }
 }
 
@@ -43,8 +49,11 @@ const updateSave = (change: Partial<GameSave>) => {
   isStored = store(STORAGE_KEY, JSON.stringify(save.value))
 }
 
+const winFigure = (boss: BossKind) =>
+  updateSave({ figures: [...new Set([...newest().figures, boss])] })
+
 // What the game remembers of a visitor
 export const useGameSave = () => {
   save.value = newest()
-  return { save: readonly(save), updateSave }
+  return { save: readonly(save), updateSave, winFigure }
 }

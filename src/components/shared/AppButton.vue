@@ -94,6 +94,12 @@ const ignoreWhileBusy = (event: MouseEvent) => {
   }
 }
 
+.app-button[aria-pressed='true'],
+.app-button[aria-current='page'] {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-chosen);
+}
+
 .app-button--main {
   border-color: var(--accent);
   background: var(--main);

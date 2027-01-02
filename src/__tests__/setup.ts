@@ -20,6 +20,15 @@ Object.defineProperty(window, 'matchMedia', {
 // jsdom animates nothing
 Element.prototype.animate = vi.fn()
 
+// jsdom lays out and unpacks nothing: all is in sight and keeps its size, which an observer tells as it starts
+class Observer {
+  constructor(private readonly tell: (seen: object[]) => void) {}
+  observe = () => this.tell([{ isIntersecting: true }])
+  disconnect = vi.fn()
+}
+Object.assign(window, { ResizeObserver: Observer, IntersectionObserver: Observer })
+HTMLImageElement.prototype.decode = vi.fn(() => Promise.resolve())
+
 // jsdom's dialog has no showModal or close
 HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
   this.open = true

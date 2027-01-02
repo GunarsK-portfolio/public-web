@@ -4,7 +4,8 @@ import { CUBE_INSIDE, fallOf, frameOf, MONSTER_SHEETS } from '../art/sheets'
 import { FLATNESS } from '../iso'
 import { easedPool, multiplyTints, type TintFor } from '../rules/light'
 import type { Monster } from '../rules/monster'
-import { isBossKind, type Level } from '../world/level'
+import { isBossKind } from '../world/bosses'
+import type { Level } from '../world/level'
 import { addFrame, addGlow, addShape, frameAt, lightUp, shadeAt, standAt } from './textures'
 
 // How much of what floats in the cube its jelly hides

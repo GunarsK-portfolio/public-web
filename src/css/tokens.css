@@ -1,5 +1,7 @@
 /* Every colour, font, size, border and layer the styles use; a component writes no raw value these cover */
-:root {
+/* A built light-dark() is settled where it is declared, so a part of a page with its own data-theme declares them again */
+:root,
+[data-theme] {
   /* light-dark() picks each colour from the color-scheme: the system's, or the visitor's choice in data-theme */
   color-scheme: light dark;
 
@@ -92,10 +94,10 @@
   --layer-toasts: 100;
 }
 
-:root[data-theme='light'] {
+[data-theme='light'] {
   color-scheme: light;
 }
 
-:root[data-theme='dark'] {
+[data-theme='dark'] {
   color-scheme: dark;
 }

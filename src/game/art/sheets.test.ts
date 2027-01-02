@@ -11,7 +11,8 @@ import {
 } from './sheets'
 import { MONSTERS } from '../rules/monsters'
 import type { FrameRange } from '../types'
-import { BOSS_KINDS, WATER } from '../world/level'
+import { BOSS_KINDS } from '../world/bosses'
+import { WATER } from '../world/level'
 import { SETTING_IDS, SETTINGS } from '../world/settings'
 
 const FILES = import.meta.glob<string>('./sheets/*.png', {
@@ -56,7 +57,11 @@ it('looks at each page of a sheet once', () => {
 
 describe('frameOf', () => {
   // The frames of an animation facing south, by their place in it
-  const stepsOf = (kind: 'angel' | 'conflict' | 'rat', animation: string, times: number[]) => {
+  const stepsOf = (
+    kind: 'angel' | 'conflict' | 'dragon' | 'rat',
+    animation: string,
+    times: number[]
+  ) => {
     const [first = 0] = MONSTER_SHEETS[kind].meta.anims[animation] ?? []
     return times.map((seconds) => frameOf(kind, animation, 0, seconds) - first)
   }
@@ -72,6 +77,17 @@ describe('frameOf', () => {
     expect(stepsOf('conflict', 'walk', [0, 0.1, 0.7])).toEqual([0, 1, 0])
     expect(stepsOf('angel', 'idle', [0, 0.4, 2.7])).toEqual([0, 1, 0])
     expect(stepsOf('angel', 'swoop', [0, 0.13, 0.26])).toEqual([0, 1, 0])
+  })
+
+  it('spreads all Ashmaw does over the time it takes', () => {
+    // Ten pictures in 0.75 s, eight in one, and six round at seven a second
+    expect(stepsOf('dragon', 'bite', [0, 0.38, 5])).toEqual([0, 5, 9])
+    expect(stepsOf('dragon', 'tail', [0, 0.38, 5])).toEqual([0, 5, 9])
+    expect(stepsOf('dragon', 'roar', [0, 0.5, 5])).toEqual([0, 4, 7])
+    expect(stepsOf('dragon', 'fly', [0, 0.5, 0.9])).toEqual([0, 3, 0])
+    // It draws breath, breathes from one side to the other and back, and shuts its jaws
+    const breath = [0, 0.2, 0.31, 1, 1.69, 1.8]
+    expect(stepsOf('dragon', 'breath', breath)).toEqual([0, 1, 2, 5, 2, 0])
   })
 
   it('has one without pictures of a hit stand still', () => {

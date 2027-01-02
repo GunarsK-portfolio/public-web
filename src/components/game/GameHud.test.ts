@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { after, useFakeClock } from '../../__tests__/clock'
+import { reduceMotion } from '../../__tests__/dom'
 import { found } from '../../__tests__/found'
 import { VITALS } from '../../__tests__/vitals'
 import type { MapView } from '../../game/types'
@@ -146,8 +147,9 @@ describe('GameHud', () => {
   })
 
   it('draws the globes only as they change with reduced motion', async () => {
-    vi.mocked(window.matchMedia).mockReturnValueOnce({ matches: true } as MediaQueryList)
-    vi.mocked(window.matchMedia).mockReturnValueOnce({ matches: true } as MediaQueryList)
+    // Either globe asks
+    reduceMotion()
+    reduceMotion()
     const wrapper = render()
     const globes = pensOf(wrapper, '.resource-orb')
     expect(drawnIn(globes, 1000)).toBe(0)

@@ -1,4 +1,5 @@
 import type { RouteRecordSingleView } from 'vue-router'
+import { BOSS_KINDS } from '../game/world/bosses'
 import Resume from '../views/Resume.vue'
 
 declare module 'vue-router' {
@@ -39,6 +40,13 @@ export const routes: RouteRecordSingleView[] = [
     name: 'MiniatureProject',
     component: () => import('../views/MiniatureProject.vue'),
     meta: { title: 'Miniature' },
+  },
+  {
+    // Any other id is no page
+    path: `/bosses/:id(${BOSS_KINDS.join('|')})?`,
+    name: 'Bosses',
+    component: () => import('../views/Bosses.vue'),
+    meta: { title: 'Bosses' },
   },
   {
     path: '/contact',

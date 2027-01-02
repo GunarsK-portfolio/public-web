@@ -1,7 +1,7 @@
 <template>
   <article class="link-card frame">
     <!-- The title names the photo -->
-    <AppPhoto v-if="image" class="link-card__photo" :url="image" alt="" loading="lazy" />
+    <AppPhoto v-if="image" class="link-card__photo frame-top" :url="image" alt="" loading="lazy" />
     <div class="link-card__body frame-body">
       <h2>
         <RouterLink :to="to" class="link-card__link">{{ title }}</RouterLink>
@@ -31,10 +31,8 @@ defineProps<{ to: RouteLocationRaw; title: string; image?: string | undefined }>
   border-color: var(--accent);
 }
 
-/* Inside the frame's inner line, which the photo would otherwise cover */
 .link-card .link-card__photo {
   width: calc(100% - 2 * var(--border-width));
-  margin: var(--border-width) var(--border-width) 0;
 }
 
 .link-card__body {

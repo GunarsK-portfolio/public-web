@@ -1,7 +1,8 @@
-import { oneOf, scatterOf } from '../../art/bursts'
+import { oneOf, scatterOf, type Span } from '../../art/bursts'
 import { flyOn, SPAT, type Jet } from '../../art/flames'
 import { BANE } from '../../art/palette'
 import type { Picture } from '../../art/pictures'
+import { BREATHING, drawnAt, sweptAt } from '../../art/sheets'
 import {
   along,
   clamp,
@@ -24,17 +25,14 @@ import { onLand, strew } from '../debris'
 import { baneSparks, kindle, mouthAt, roar } from './head'
 import { flyTo, standBefore } from './wings'
 
-// Seconds: it springs back, roars, draws breath, breathes out while its head goes from one side to the other and back, and shuts its jaws
-const TIMES = { springs: 0.5, roars: 0.7, draws: 0.3, breathes: 1.4, shuts: 0.16 }
+// Seconds: it springs back and roars, and shuts its jaws once it has breathed
+const TIMES = { springs: 0.5, roars: 0.7, shuts: 0.16 }
 const SPRING = { rises: 0.2, lands: 0.25, high: 22 }
 // Cells from the middle of its body: how near and how far he may be, how far off it would rather have him, and how far the fire gets
 const NEAR = 4.2
 const MOST = 8
 const BEST = [5, 4.2] as const
 const FAR = 8.5
-// The pictures of its breath: drawing it, and from the one side to the other
-const DRAWS = [0, 1] as const
-const SIDES = [2, 5] as const
 // Next to a common blow, every so many seconds he is in it
 const HARM = { share: 0.36, every: 0.34 }
 // Cells a second the fire sets off at; it finds him this far beside its middle, and so much further with each cell of its way
@@ -103,22 +101,22 @@ class Fire {
     yield* this.drawBreath()
 
     // From the side he is not on, over him and back
-    const [one, other] = SIDES
-    const [from, to] = act.heroOff(wayOf(boss.direction)) > 0 ? [other, one] : [one, other]
-    boss.poseAt('breath', from)
-    const jet = act.jet(this.mouthIn(from))
+    const [one, other] = BREATHING.sides
+    const sides: Span = act.heroOff(wayOf(boss.direction)) > 0 ? [other, one] : [one, other]
+    boss.poseAt('breath', sides[0])
+    const jet = act.jet(this.mouthIn(sides[0]))
     show.play('boom')
     let gusts = 0
     act.go(this.burn())
-    yield* act.phase(TIMES.breathes, (share) => {
-      const picture = mix(from, to, 1 - Math.abs(1 - 2 * share))
+    yield* act.phase(BREATHING.breathes, (share) => {
+      const picture = sweptAt(share, sides)
       Object.assign(jet, this.mouthIn(picture))
       boss.poseAt('breath', Math.round(picture))
       boss.aside = act.tremor()
       const at = pointOf(jet)
       const way = along(ORIGIN, stepAt(jet.angle), PUFF.speed)
       this.puffs.push({ ...at, from: at, way, age: 0 })
-      if (share * TIMES.breathes < gusts * ROARS) return
+      if (share * BREATHING.breathes < gusts * ROARS) return
       gusts++
       show.play('fire')
       show.shake(ROARS, 1)
@@ -126,7 +124,7 @@ class Fire {
     this.isBreathing = false
     act.shut(jet)
     boss.aside = 0
-    yield* act.phase(TIMES.shuts, () => boss.poseAt('breath', DRAWS[0]))
+    yield* act.phase(TIMES.shuts, () => boss.poseAt('breath', drawnAt(0)))
   }
 
   // Its head goes up, and the light in its throat grows
@@ -134,16 +132,16 @@ class Fire {
     const { act } = this
     const { boss, show } = act
     show.play('ward')
-    act.dark(0.4, TIMES.draws)
-    let picture: number = DRAWS[0]
+    act.dark(0.4, BREATHING.draws)
+    let picture: number = drawnAt(0)
     boss.poseAt('breath', picture)
     const light = kindle(act, (age) => {
       const mouth = mouthAt(boss, picture)
       const { x, y } = pixelsFrom(boss, mouth)
       return { x, y: y - mouth.height, scale: 0.2 + 3 * age }
     })
-    yield* act.phase(TIMES.draws, (share) => {
-      picture = share < 0.4 ? DRAWS[0] : DRAWS[1]
+    yield* act.phase(BREATHING.draws, (share) => {
+      picture = drawnAt(share)
       boss.poseAt('breath', picture)
     })
     light.remove()

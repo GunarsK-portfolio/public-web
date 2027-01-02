@@ -12,7 +12,8 @@ import {
   type Point,
 } from '../iso'
 import { canStand, canStep, findPath, spotBefore, type Walk } from '../world/grid'
-import type { BossKind, Level } from '../world/level'
+import type { BossKind } from '../world/bosses'
+import type { Level } from '../world/level'
 import { girthOf } from './monsters'
 import { isWide } from './steering'
 

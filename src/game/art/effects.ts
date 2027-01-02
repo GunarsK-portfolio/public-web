@@ -108,6 +108,11 @@ export const SHAPES = {
       .canvas,
 }
 
+// The four pictures of a tongue of flame, and of a dragon's; origin: the point of one that is where it flies
+export const TONGUES = ['tongue-0', 'tongue-1', 'tongue-2', 'tongue-3'] as const
+export const BANES = ['bane-0', 'bane-1', 'bane-2', 'bane-3'] as const
+export const TONGUE_ORIGIN = [0.5, 0.75] as const
+
 // Three pixels wide, five high
 const DIGITS = [
   ['###', '#.#', '#.#', '#.#', '###'],

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ada } from '../__tests__/content'
-import { addMain, press } from '../__tests__/dom'
+import { addMain, press, reduceMotion } from '../__tests__/dom'
 import { found } from '../__tests__/found'
 import { routerAt } from '../__tests__/router'
 import { VITALS } from '../__tests__/vitals'
@@ -447,7 +447,7 @@ describe('Play', () => {
 
   it('starts the game with the saved sound and the wish for less motion, and as a test only with a seed', async () => {
     updateSave({ sound: false })
-    vi.mocked(window.matchMedia).mockReturnValueOnce({ matches: true } as MediaQueryList)
+    reduceMotion()
     await render('/?class=fighter')
     await loaded()
     const wanted = { cls: 'wizard', sound: false, reducedMotion: true, test: false }

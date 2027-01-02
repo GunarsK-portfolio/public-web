@@ -2,7 +2,7 @@ import { BlendModes, TintModes, type GameObjects, type Scene, type Textures } fr
 import { SHAPES, SOFT, type GlowArt, type TextureKey } from '../art/effects'
 import type { Still } from '../art/pictures'
 import { penOn, pixelsOf } from '../art/px'
-import { originOf, PROPS, rangeOf, type Sheet } from '../art/sheets'
+import { originOf, pageAt, PROPS, rangeOf, type Sheet } from '../art/sheets'
 import { clamp, depthAt, DEPTHS, pixelAt, type Layer, type Point } from '../iso'
 import type { PropKind } from '../world/level'
 
@@ -38,10 +38,10 @@ export const addPicture = (
 ) => textures.create(key, canvas)?.add('__BASE', 0, 0, 0, canvas.width, canvas.height)
 
 // Where frame i of a sheet is: its page's texture and its number there
-export const frameAt = ({ name, meta }: Sheet, i: number): [key: string, frame: number] => [
-  pageKey(name, Math.floor(i / meta.perPage)),
-  i % meta.perPage,
-]
+export function frameAt(sheet: Sheet, i: number): [key: string, frame: number] {
+  const [page, frame] = pageAt(sheet, i)
+  return [pageKey(sheet.name, page), frame]
+}
 
 export const propFrame = (kind: PropKind) => rangeOf(PROPS.meta.index, kind)[0]
 

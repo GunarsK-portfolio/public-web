@@ -12,6 +12,7 @@ Public-facing portfolio website built with Vue.js.
 - Resume at `/resume`, with a print layout for the PDF
 - Projects with detail pages, markdown and Mermaid diagrams
 - Miniatures gallery organized by themes
+- The game's bosses at `/bosses`, moving, beside photos of their miniatures
 - Contact page with form
 - Light/Dark theme toggle
 - Responsive design on its own small component set
@@ -41,6 +42,7 @@ Public-facing portfolio website built with Vue.js.
 public-web/
 ├── src/
 │   ├── components/
+│   │   ├── bosses/       # The stage a boss moves on
 │   │   ├── game/         # The game's title card, HUD and panels
 │   │   ├── portfolio/    # Resume and project parts, on pages and in panels
 │   │   └── shared/       # Reusable components
@@ -222,7 +224,7 @@ not answer. `&class=fighter` picks the class, and `&setting=` the place: `crypt`
 frame rate at the window's left edge and puts the scene on `window.__game`.
 
 `/?fight=creep` skips the title card and starts at level 5 in front of that boss,
-one of `BOSS_KINDS` in `world/level.ts`, in a place that has it:
+one of `BOSS_KINDS` in `world/bosses.ts`, in a place that has it:
 `&setting=` picks one of those, else it is rolled, or with `&seed=` the first.
 
 The sprite sheets in `src/game/art/sheets/` are baked in the `sprite-tools` repo.

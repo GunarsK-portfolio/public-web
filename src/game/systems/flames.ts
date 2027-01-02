@@ -1,11 +1,10 @@
 import type { GameObjects, Scene } from 'phaser'
+import { BANES, TONGUE_ORIGIN, TONGUES } from '../art/effects'
 import { Flames, lookOf, type Jet } from '../art/flames'
 import type { Point } from '../iso'
 import { FIRE_RADIUS, FIRE_SECONDS, type Fire } from '../rules/fight'
 import { addShape, pictureAt, standAt } from './textures'
 
-const TONGUES = ['tongue-0', 'tongue-1', 'tongue-2', 'tongue-3'] as const
-const BANES = ['bane-0', 'bane-1', 'bane-2', 'bane-3'] as const
 // A patch puts out no more of them in its last moment
 const DIES_DOWN = 0.3
 
@@ -35,7 +34,7 @@ export class FlamesView {
     flames.update(dt)
     flames.tongues.forEach((tongue, i) => {
       const { picture, height, scale, opacity, turn } = lookOf(tongue, this.isStill)
-      const image = (images[i] ??= addShape(this.scene, TONGUES[0]).setOrigin(0.5, 0.75))
+      const image = (images[i] ??= addShape(this.scene, TONGUES[0]).setOrigin(...TONGUE_ORIGIN))
       image
         .setVisible(isSeen(tongue))
         .setTexture(pictureAt(tongue.isBane ? BANES : TONGUES, picture))

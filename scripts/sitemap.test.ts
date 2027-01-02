@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { BOSS_KINDS } from '../src/game/world/bosses.ts'
 import { SITE } from '../src/site.ts'
 import { FIXED_PAGES, buildSitemap } from './sitemap.ts'
 
@@ -17,6 +18,11 @@ describe('buildSitemap', () => {
     expect(urlsOf(buildSitemap())).toEqual(
       FIXED_PAGES.map((path) => ({ loc: `${SITE.url}${path}`, lastmod: undefined }))
     )
+  })
+
+  it('lists the page of each boss', () => {
+    const locs = urlsOf(buildSitemap()).map((url) => url.loc)
+    for (const kind of BOSS_KINDS) expect(locs).toContain(`${SITE.url}/bosses/${kind}`)
   })
 
   it('adds the API pages after the fixed ones, each with its last change', () => {

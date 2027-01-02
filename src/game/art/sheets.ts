@@ -11,6 +11,7 @@ import type {
 import { angleAlong, CELL_HIGH, HALF_H, HALF_W, lengthOf, mix, type Point } from '../iso'
 import type { Hero } from '../rules/hero'
 import { MONSTERS } from '../rules/monsters'
+import type { Span } from './bursts'
 import type { Jet } from './flames'
 import { originIn, type Around, type Still } from './pictures'
 import { indexAt, type Level, type MonsterKind } from '../world/level'
@@ -73,6 +74,12 @@ export const aroundOf = ({ meta: { fw, fh, ax, ay } }: Sheet): Around => ({
 
 export const originOf = (sheet: Sheet) => originIn(aroundOf(sheet))
 
+// Where frame i of a sheet is: its page, and its number there
+export const pageAt = ({ meta }: Sheet, i: number): [page: number, frame: number] => [
+  Math.floor(i / meta.perPage),
+  i % meta.perPage,
+]
+
 export function rangeOf(ranges: Record<string, FrameRange> | undefined, kind: string): FrameRange {
   const range = ranges?.[kind]
   if (!range) throw new Error(`The art has no ${kind}`)
@@ -102,25 +109,54 @@ const frameIn = (
   step: number
 ) => first + (direction % dirs) * count + Math.min(count - 1, Math.floor(step))
 
-// How many pictures in it is after so many seconds
-function stepAfter(kind: MonsterKind, animation: string, count: number, seconds: number) {
+// A breath of fire: the seconds it takes to draw it and to breathe out, and its pictures: drawing it, and from the one side to the other
+export const BREATHING = { draws: 0.3, breathes: 1.4, drawn: [0, 1], sides: [2, 5] } as const
+// Which picture it is so far through drawing it, and between which two as its head goes from one side to the other and back
+export const drawnAt = (share: number) => BREATHING.drawn[share < 0.4 ? 0 : 1]
+export const sweptAt = (share: number, [from, to]: Span) =>
+  mix(from, to, 1 - Math.abs(1 - 2 * share))
+
+// Which picture of a whole breath, or between which two, after so many seconds; then its jaws are shut
+export function breathAt(seconds: number) {
+  const share = (seconds - BREATHING.draws) / BREATHING.breathes
+  if (share < 0) return drawnAt(seconds / BREATHING.draws)
+  return share < 1 ? sweptAt(share, BREATHING.sides) : BREATHING.drawn[0]
+}
+
+// How many pictures an animation has, how many a second, and whether it goes round until something else comes
+export function paceOf(kind: MonsterKind, animation: string) {
   const { attackTime, treads } = MONSTERS[kind]
-  const round = (fps: number) => (seconds * fps) % count
+  const count = rangeOf(MONSTER_SHEETS[kind].meta.anims, animation)[1]
+  const round = (fps: number) => ({ count, fps, isRound: true })
+  const once = (fps: number) => ({ count, fps, isRound: false })
   switch (animation) {
-    case 'attack':
-    case 'attack2':
-      return (seconds / attackTime) * count
-    case 'die':
-      return seconds * FALL_FPS
-    case 'walk':
-      return round(treads)
-    case 'swoop':
-      return round(8)
     case 'idle':
       return round(IDLE_FPS)
+    case 'walk':
+      return round(treads)
+    case 'fly':
+      return round(7)
+    case 'swoop':
+      return round(8)
+    case 'attack':
+    case 'attack2':
+    case 'bite':
+    case 'tail':
+      return once(count / attackTime)
+    case 'breath':
+      return once(count / (BREATHING.draws + BREATHING.breathes))
+    case 'roar':
+      return once(count)
     default:
-      return 0
+      return once(FALL_FPS)
   }
+}
+
+// How many pictures in it is after so many seconds
+function stepAfter(kind: MonsterKind, animation: string, seconds: number) {
+  if (animation === 'breath') return Math.round(breathAt(seconds))
+  const { count, fps, isRound } = paceOf(kind, animation)
+  return isRound ? (seconds * fps) % count : seconds * fps
 }
 
 // The frame of an animation so far through it, from 0 to 1; without such pictures it breathes
@@ -155,7 +191,7 @@ export function frameOf(kind: MonsterKind, animation: string, direction: number,
   // One without such pictures goes on breathing, and without those too stands as it starts to walk
   const name = anims[animation] ? animation : 'idle'
   const range = anims[name]
-  if (range) return frameIn(meta, range, direction, stepAfter(kind, name, range[1], seconds))
+  if (range) return frameIn(meta, range, direction, stepAfter(kind, name, seconds))
   return frameIn(meta, anims.walk ?? [0, 1], direction, 0)
 }
 

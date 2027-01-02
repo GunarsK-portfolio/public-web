@@ -185,6 +185,11 @@ a {
   padding: var(--space-5) var(--frame-pad);
 }
 
+/* A picture at its top, inside the inner line it would otherwise cover */
+.frame-top {
+  margin: var(--border-width) var(--border-width) 0;
+}
+
 /* What is smaller than a frame: a field, a toast, a tooltip */
 .box {
   border: var(--border);
@@ -217,13 +222,13 @@ a {
 }
 
 /* Shown only below or only from the width the header's links fit in; !important beats a component's own display */
-@media (width < 53rem) {
+@media (width < 59rem) {
   .wide-only {
     display: none !important;
   }
 }
 
-@media (width >= 53rem) {
+@media (width >= 59rem) {
   .narrow-only {
     display: none !important;
   }
@@ -231,7 +236,8 @@ a {
 
 @media (width < 40rem) {
   /* A phone keeps its width for the content, enlarged text included */
-  :root {
+  :root,
+  [data-theme] {
     --gutter: var(--space-3);
     --frame-pad: var(--space-4);
     --title-gap: 17dvh;

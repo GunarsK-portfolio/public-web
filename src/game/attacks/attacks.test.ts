@@ -18,7 +18,7 @@ import type { Attack, Blow } from '../rules/act'
 import { isPicture } from '../rules/things'
 import { createRandom } from '../world/rng'
 import { canStand } from '../world/grid'
-import { BOSS_KINDS, type BossKind } from '../world/level'
+import { BOSS_KINDS, type BossKind } from '../world/bosses'
 import { attacksOf, loadAttacks } from '.'
 
 // The floors of the hall, by places whose ground is another

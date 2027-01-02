@@ -20,15 +20,19 @@ describe('AppHeader', () => {
       'Resume',
       'Projects',
       'Miniatures',
+      'Bosses',
       'Contact',
       'Play the dungeon',
     ])
   })
 
-  it("marks the current page's link", async () => {
-    const wrapper = await render('/projects')
+  it.each([
+    ['/projects', 'Projects'],
+    ['/bosses/angel', 'Bosses'],
+  ])("marks the current page's link at %s", async (path, title) => {
+    const wrapper = await render(path)
     const current = wrapper.findAll('a[aria-current="page"]').map((link) => link.text())
-    expect(current).toEqual(['Projects', 'Projects'])
+    expect(current).toEqual([title, title])
   })
 
   it.each<[string, (wrapper: Wrapper) => Promise<unknown>]>([

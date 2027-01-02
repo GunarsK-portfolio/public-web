@@ -1,6 +1,7 @@
 import { carve } from './carve'
 import { furnish } from './furnish'
-import { keeperOf, type BossKind, type Level } from './level'
+import type { BossKind } from './bosses'
+import { keeperOf, type Level } from './level'
 import { LAIRS } from './names'
 import { populate } from './populate'
 import { createRandom } from './rng'

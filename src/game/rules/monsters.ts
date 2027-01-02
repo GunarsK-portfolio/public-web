@@ -1,6 +1,7 @@
 import type { GlowArt } from '../art/effects'
 import { TINTS } from '../art/palette'
-import { BOSS_KINDS, type BossKind, type ChampionId, type MonsterKind } from '../world/level'
+import { BOSS_KINDS, type BossKind } from '../world/bosses'
+import type { ChampionId, MonsterKind } from '../world/level'
 import type { Harm } from './combat'
 import type { ProjectileKind } from './projectiles'
 
@@ -220,7 +221,7 @@ export const MONSTERS: Record<MonsterKind, MonsterRules> = {
   },
   check: {
     name: 'The Required Check',
-    base: 'High Lord',
+    base: 'High lord',
     health: 375,
     damage: [5, 9],
     speed: 1.3,

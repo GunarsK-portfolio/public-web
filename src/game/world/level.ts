@@ -1,5 +1,6 @@
 import type props from '../art/sheets/props.json'
 import { cellsAround, nearest, type Point } from '../iso'
+import type { BossKind } from './bosses'
 import type { RoomRole, SettingId } from './settings'
 
 // As the sheet names them, what lies on the floor as loot among them
@@ -8,20 +9,6 @@ export type PropKind = keyof typeof props.index
 // Lies on the floor: walked over, and drawn under all else
 export const FLAT: readonly PropKind[] = ['gold', 'bones']
 
-// The painted miniatures, in the order they are shown in
-export const BOSS_KINDS = [
-  'reviewer',
-  'opinion',
-  'check',
-  'conflict',
-  'creep',
-  'monolith',
-  'angel',
-  'dragon',
-] as const
-export type BossKind = (typeof BOSS_KINDS)[number]
-export const isBossKind = (value: unknown): value is BossKind =>
-  BOSS_KINDS.some((kind) => kind === value)
 export type MonsterKind =
   'rat' | 'skel' | 'archer' | 'zombie' | 'spider' | 'mimic' | 'cube' | 'micro' | BossKind
 

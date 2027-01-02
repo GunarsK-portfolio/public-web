@@ -7,7 +7,7 @@
       @click="enlarged = true"
       @keydown.enter="ignoreHeldKey"
     >
-      <AppPhoto :url="current.url" :alt="altOf(current)" />
+      <AppPhoto :url="current.url" :alt="alt" />
     </button>
     <!-- Every caption in one cell, so the tallest sets the height and the thumbnails never move -->
     <div v-if="photos.some((photo) => photo.caption)" class="photo-gallery__captions">
@@ -29,10 +29,10 @@
         :aria-pressed="index === selected"
         @click="selected = index"
       >
-        <AppPhoto :url="photo.url" :alt="altOf(photo)" />
+        <AppPhoto :url="photo.url" :alt="photo.caption || `${name} ${index + 1}`" />
       </button>
     </div>
-    <AppDialog v-model:open="enlarged" :title="altOf(current)">
+    <AppDialog v-model:open="enlarged" :title="alt">
       <img class="photo-gallery__large" :src="addSourceToFileUrl(current.url)" alt="" />
     </AppDialog>
   </div>
@@ -56,6 +56,7 @@ const selected = ref(0)
 const enlarged = ref(false)
 
 const current = computed(() => props.photos[selected.value])
+const alt = computed(() => current.value?.caption || props.name)
 
 watch(
   () => props.photos,
@@ -63,8 +64,6 @@ watch(
     selected.value = 0
   }
 )
-
-const altOf = (photo: MiniatureImage) => photo.caption || props.name
 </script>
 
 <style scoped>

@@ -6,6 +6,7 @@ import { isAxiosError } from 'axios'
 const RETRY_DELAYS_MS = [0, 2000, 5000]
 const RETRY_STATUSES = new Set([408, 502, 503, 504])
 const UNEXPECTED = 'An unexpected error occurred.'
+export const UNREACHABLE = 'Unable to connect to the server.'
 
 const statusOf = (error: unknown) => (isAxiosError(error) ? error.response?.status : undefined)
 
@@ -31,7 +32,7 @@ const fetchWithRetry = async <T>(fetcher: () => Promise<T>) => {
 // The API's own `error` text, else what kind of failure it was
 const messageOf = (error: unknown) => {
   if (!isAxiosError(error)) return UNEXPECTED
-  if (!error.response) return 'Unable to connect to the server.'
+  if (!error.response) return UNREACHABLE
   const body: unknown = error.response.data
   const text = typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined
   return typeof text === 'string' && text ? text : UNEXPECTED

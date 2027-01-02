@@ -1,12 +1,12 @@
 import { distance, nearest, type Point } from '../iso'
 import { brings, partyOf } from '../rules/monsters'
+import type { BossKind } from './bosses'
 import {
   CHAMPION_IDS,
   EMPTY_ROLES,
   isMiddle,
   miniBossRoomOf,
   openCellsOf,
-  type BossKind,
   type Carved,
   type MonsterKind,
   type Room,

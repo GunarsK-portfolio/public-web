@@ -37,7 +37,8 @@ import {
 import type { GameOptions, HeroClass } from '../types'
 import { generate } from '../world/generate'
 import { canStand, walkOn } from '../world/grid'
-import { BOSS_KINDS, type Level, type LevelObject, type MonsterKind } from '../world/level'
+import { BOSS_KINDS } from '../world/bosses'
+import type { Level, LevelObject, MonsterKind } from '../world/level'
 import { SETTINGS, type SettingId } from '../world/settings'
 
 // Pixels from the hero's feet up to where the camera looks

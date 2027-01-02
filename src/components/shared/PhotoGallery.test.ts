@@ -17,6 +17,11 @@ describe('PhotoGallery', () => {
     expect(wrapper.get('.photo-gallery__main img').attributes('alt')).toBe('Front')
     const thumbs = wrapper.findAll('.photo-gallery__thumb')
     expect(thumbs.map((thumb) => thumb.attributes('aria-pressed'))).toEqual(['true', 'false'])
+    // One without a caption by its number, so no two have the same name
+    expect(thumbs.map((thumb) => thumb.get('img').attributes('alt'))).toEqual([
+      'Front',
+      'Kaladin 2',
+    ])
   })
 
   it('switches to the thumbnail clicked, naming an uncaptioned photo after the miniature', async () => {

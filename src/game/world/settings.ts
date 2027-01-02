@@ -1,4 +1,5 @@
-import type { BossKind, MonsterKind, PropKind } from './level'
+import type { BossKind } from './bosses'
+import type { MonsterKind, PropKind } from './level'
 
 // The rooms that hold the portfolio
 export const CONTENT_ROLES = [

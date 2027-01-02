@@ -2,7 +2,13 @@
   <nav aria-label="Main">
     <ul class="inline-list site-links" :class="{ 'site-links--stacked': stacked }">
       <li v-for="link in links" :key="link.name">
-        <RouterLink :to="{ name: link.name }" class="site-links__link" @click="emit('choose')">
+        <!-- Marked on any address of its page, such as one boss's -->
+        <RouterLink
+          :to="{ name: link.name }"
+          class="site-links__link"
+          :aria-current="link.name === route.name ? 'page' : undefined"
+          @click="emit('choose')"
+        >
           {{ link.title }}
         </RouterLink>
       </li>
@@ -11,7 +17,7 @@
 </template>
 
 <script setup lang="ts">
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 const props = defineProps<{
   // With the resume and the game too, which the title card has buttons for
@@ -22,9 +28,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{ choose: [] }>()
 
-const PAGES = ['Projects', 'Miniatures', 'Contact']
+const PAGES = ['Projects', 'Miniatures', 'Bosses', 'Contact']
 
 // Each titled as its page is
+const route = useRoute()
 const router = useRouter()
 const links = (props.full ? ['Resume', ...PAGES, 'Play'] : PAGES).map((name) => ({
   name,

@@ -11,8 +11,8 @@ import { depthOf } from './carve'
 import { reachable } from './furnish'
 import { generate } from './generate'
 import { canStand, walkOn } from './grid'
+import { BOSS_KINDS, isBossKind } from './bosses'
 import {
-  BOSS_KINDS,
   cellIndexAt,
   cellsOf,
   CHAMPION_IDS,
@@ -20,7 +20,6 @@ import {
   fenceAt,
   FLAT,
   indexAt,
-  isBossKind,
   isFloor,
   isInside,
   isLand,

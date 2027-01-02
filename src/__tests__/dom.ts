@@ -1,5 +1,5 @@
 import { flushPromises, type DOMWrapper } from '@vue/test-utils'
-import { onTestFinished } from 'vitest'
+import { onTestFinished, vi } from 'vitest'
 import { found } from './found'
 
 // The page's <main id="main">, where focus goes when it has nowhere else, until the test ends
@@ -10,6 +10,10 @@ export const addMain = () => {
   onTestFinished(() => main.remove())
   return main
 }
+
+// The next to ask hears that the visitor wants less motion
+export const reduceMotion = () =>
+  vi.mocked(window.matchMedia).mockReturnValueOnce({ matches: true } as MediaQueryList)
 
 // Whether an Enter does its work there, pressed or still held down
 export const takesEnter = (element: Element, repeat = false) =>

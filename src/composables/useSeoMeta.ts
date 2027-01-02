@@ -19,10 +19,10 @@ export const useSeoMeta = ({ title, description, image, noindex = false }: SeoOp
   const router = useRouter()
 
   // The route's own path, so /resume/ names /resume
-  const path = route.name
-    ? router.resolve({ name: route.name, params: route.params }).path
-    : route.path
-  const url = noindex ? undefined : `${SITE.url}${path}`
+  const url = computed(() => {
+    const { name, params, path } = route
+    return noindex ? undefined : `${SITE.url}${name ? router.resolve({ name, params }).path : path}`
+  })
   const pageTitle = computed(() => toValue(title) || route.meta.title)
 
   useHead({
@@ -41,7 +41,7 @@ export const useSeoMeta = ({ title, description, image, noindex = false }: SeoOp
         { property: 'og:title', content: t },
         { property: 'og:description', content: d },
         { property: 'og:image', content: absoluteImg },
-        { property: 'og:url', content: url ?? SITE.url },
+        { property: 'og:url', content: url.value ?? SITE.url },
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: SITE.name },
         { property: 'og:locale', content: 'en_US' },
@@ -52,6 +52,6 @@ export const useSeoMeta = ({ title, description, image, noindex = false }: SeoOp
         { name: 'twitter:image', content: absoluteImg },
       ]
     }),
-    link: url ? [{ rel: 'canonical', href: url }] : [],
+    link: computed(() => (url.value ? [{ rel: 'canonical', href: url.value }] : [])),
   })
 }

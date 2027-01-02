@@ -60,7 +60,7 @@ export default withVueTs(
   },
   {
     // Tests hand mocked methods to expect() and vi.mocked()
-    files: ['**/*.test.ts'],
+    files: ['**/*.test.ts', 'src/__tests__/**'],
     rules: {
       '@typescript-eslint/unbound-method': 'off',
     },

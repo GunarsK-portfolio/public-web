@@ -3,7 +3,7 @@ import { startRun } from '../__tests__/run'
 import { MOST_POTIONS } from './rules/loot'
 import { metWith } from './rules/monsters'
 import { createRun, lasts, limitsOf, placesOf, rollSetting, startSetting } from './run'
-import { BOSS_KINDS } from './world/level'
+import { BOSS_KINDS } from './world/bosses'
 import { SETTING_IDS, type SettingId } from './world/settings'
 
 describe('createRun', () => {

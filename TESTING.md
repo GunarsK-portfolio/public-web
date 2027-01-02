@@ -16,7 +16,7 @@ task test:coverage
 
 ## Test Files
 
-67 test files, 1452 tests. Every path is under `src/` except the last.
+69 test files, 1484 tests. Every path is under `src/` except the last.
 
 | File                                        | Tests | Covers                                                         |
 | ------------------------------------------- | ----- | -------------------------------------------------------------- |
@@ -29,7 +29,7 @@ task test:coverage
 | `components/shared/AppDialog.test.ts`       | 7     | modal open and close, name, click outside, focus return        |
 | `components/shared/AppField.test.ts`        | 5     | label, error wiring, textarea, input                           |
 | `components/shared/AppFields.test.ts`       | 2     | fields without a value left out                                |
-| `components/shared/AppHeader.test.ts`       | 6     | link order, current link, menu, theme button                   |
+| `components/shared/AppHeader.test.ts`       | 7     | link order, current link, menu, theme button                   |
 | `components/shared/AppToasts.test.ts`       | 2     | focus return when a toast goes                                 |
 | `components/shared/AppTooltip.test.ts`      | 11    | description, focus and Esc, window edges, pointer, tap         |
 | `components/shared/BackToTop.test.ts`       | 6     | visibility, scrolling, focus, reduced motion, cleanup          |
@@ -45,7 +45,8 @@ task test:coverage
 | `composables/useToast.test.ts`              | 5     | repeated texts, timeout, one passing text, errors kept         |
 | `game/art/flames.test.ts`                   | 11    | how flames fly, slow down, stop at walls and go out            |
 | `game/art/orb.test.ts`                      | 4     | a globe's shape, level and colours                             |
-| `game/art/sheets.test.ts`                   | 40    | every sheet with its pages, each place's art, the frame shown  |
+| `game/art/sheets.test.ts`                   | 41    | every sheet with its pages, each place's art, the frame shown  |
+| `game/art/turntable.test.ts`                | 13    | a boss on its stage: its pace, its rests, its fire, its size   |
 | `game/attacks/attacks.test.ts`              | 369   | each boss attack: hurts, can be dodged, ends, cut off, paints  |
 | `game/attacks/angel/angel.test.ts`          | 16    | its fires, the light and shade of its wings, the cleft         |
 | `game/attacks/check/check.test.ts`          | 22    | hammer, white iron and chain at walls and in passages          |
@@ -83,6 +84,7 @@ task test:coverage
 | `utils/date.test.ts`                        | 12    | formatDate, formatDateRange, yearsOfExperience                 |
 | `utils/missingChunk.test.ts`                | 3     | one reload per missing file, none without a connection         |
 | `utils/validation.test.ts`                  | 5     | required, email, minLength, maxLength, emoji length            |
+| `views/Bosses.test.ts`                      | 17    | each boss, its links, what loads when, moving and paused       |
 | `views/Contact.test.ts`                     | 2     | field errors, sending with the honeypot empty                  |
 | `views/Play.test.ts`                        | 31    | title card, start, menu, panels, death, new run, boss fights   |
 | `views/Resume.test.ts`                      | 3     | shown once loaded, PDF button, links and fields, order         |
@@ -92,11 +94,12 @@ task test:coverage
 
 ### Global Setup
 
-`src/__tests__/setup.ts` mocks `localStorage`, `matchMedia`, an element's
-`animate`, the dialog's `showModal` and `close`, the canvas's `getContext` and
-`toDataURL`, `@unhead/vue`, and `../services` with no calls. It sets no default
-stubs, so `<Transition>` runs for real; a test stubs what it needs. After each
-test it unmounts whatever the test mounted.
+`src/__tests__/setup.ts` mocks `localStorage`, `matchMedia`, `ResizeObserver`,
+`IntersectionObserver`, an element's `animate`, an image's `decode`, the dialog's
+`showModal` and `close`, the canvas's `getContext` and `toDataURL`, `@unhead/vue`,
+and `../services` with no calls. It sets no default stubs, so `<Transition>` runs
+for real; a test stubs what it needs. After each test it unmounts whatever the
+test mounted.
 
 ### Components That Use the Router
 
@@ -120,7 +123,8 @@ reads. `httpError` in `src/__tests__/http.ts` builds a failed call with a status
 
 `addMain` in `src/__tests__/dom.ts` adds the page's `<main id="main">`, where
 focus goes when it has nowhere else, until the test ends; `press` focuses and
-clicks a button by its name.
+clicks a button by its name. `reduceMotion` has the next to ask hear that the
+visitor wants less motion.
 
 ### Time
 

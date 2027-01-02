@@ -7,7 +7,7 @@ import { canStand } from '../world/grid'
 import { isOpen, type LevelObject, type MonsterKind } from '../world/level'
 import { ABILITIES, type AbilityId } from './abilities'
 import type { Fight } from './fight'
-import type { Hero } from './hero'
+import { HERO_RADIUS, type Hero } from './hero'
 import type { Monster } from './monster'
 
 let run: Run
@@ -181,6 +181,14 @@ describe('the keeper of the lair', () => {
     expect(isOpen(fight.level, hoard.x, hoard.y)).toBe(false)
     expect(show.change).toHaveBeenCalledTimes(1)
     expect(remake).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves its figure where he can walk over it, though it dies over the furniture', () => {
+    start(HALL.map((row, y) => (y > 4 && y < 9 ? `${row.slice(0, 14)}oooo${row.slice(18)}` : row)))
+    strikeKeeper(1)
+    expect(keeper.isAlive).toBe(false)
+    const figure = found(fight.loot.drops[0], 'figure')
+    expect(canStand(fight.walk, figure, HERO_RADIUS)).toBe(true)
   })
 
   it('has nothing fall where the hoard will stand', () => {

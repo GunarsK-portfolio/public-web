@@ -16,7 +16,7 @@ task test:coverage
 
 ## Test Files
 
-69 test files, 1499 tests. Every path is under `src/` except the last.
+69 test files, 1500 tests. Every path is under `src/` except the last.
 
 | File                                        | Tests | Covers                                                         |
 | ------------------------------------------- | ----- | -------------------------------------------------------------- |
@@ -64,7 +64,7 @@ task test:coverage
 | `game/rules/eye.test.ts`                    | 16    | the camera trails, turns, settles and looks up at a boss       |
 | `game/rules/fight.test.ts`                  | 121   | abilities, projectiles, monsters, bosses, death, experience    |
 | `game/rules/hero.test.ts`                   | 13    | walking by click and by key, walls, where a boss fight begins  |
-| `game/rules/lair.test.ts`                   | 16    | the seal, the final boss and its art, the hoard                |
+| `game/rules/lair.test.ts`                   | 17    | the seal, the final boss and its art, the hoard                |
 | `game/rules/levels.test.ts`                 | 1     | experience and levels                                          |
 | `game/rules/light.test.ts`                  | 16    | which lights leave a room, falloff, tint                       |
 | `game/rules/loot.test.ts`                   | 8     | what drops, where it lands, picking it up                      |
@@ -124,7 +124,8 @@ reads. `httpError` in `src/__tests__/http.ts` builds a failed call with a status
 `addMain` in `src/__tests__/dom.ts` adds the page's `<main id="main">`, where
 focus goes when it has nowhere else, until the test ends; `press` focuses and
 clicks a button by its name. `reduceMotion` has the next to ask hear that the
-visitor wants less motion.
+visitor wants less motion, and `keepStorage` has `localStorage` keep what is
+written.
 
 ### Time
 

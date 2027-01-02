@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { keepStorage } from '../__tests__/dom'
 
 // The save is module state, so each test loads it fresh
 const loadSave = async (stored: string | null) => {
@@ -46,15 +47,12 @@ describe('useGameSave', () => {
   })
 
   it('keeps each figure once, and the one another tab has won since', async () => {
-    const { save, winFigure } = await loadSave(null)
-    winFigure('dragon')
-    vi.mocked(localStorage.getItem).mockReturnValue('{"figures":["creep"]}')
-    winFigure('dragon')
-    winFigure('creep')
-    expect(save.value.figures).toEqual(['creep'])
-    vi.mocked(localStorage.getItem).mockReturnValue('{"figures":["creep","dragon"]}')
-    winFigure('dragon')
-    expect(save.value.figures).toEqual(['creep', 'dragon'])
+    const { save, winFigure } = await loadSave('{"figures":["creep"]}')
+    keepStorage('{"figures":["creep","angel"]}')
+    for (let times = 0; times < 2; times++) {
+      winFigure('dragon')
+      expect(save.value.figures).toEqual(['creep', 'angel', 'dragon'])
+    }
   })
 
   it("reads another tab's change at the next visit", async () => {

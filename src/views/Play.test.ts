@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ada } from '../__tests__/content'
-import { addMain, press, reduceMotion } from '../__tests__/dom'
+import { addMain, keepStorage, press, reduceMotion } from '../__tests__/dom'
 import { found } from '../__tests__/found'
 import { routerAt } from '../__tests__/router'
 import { VITALS } from '../__tests__/vitals'
@@ -43,12 +43,8 @@ vi.mock('../services', () => ({
   },
 }))
 
-// Kept as a browser keeps it, since each visit reads the save again
-let stored: string | null = null
-vi.mocked(localStorage.getItem).mockImplementation(() => stored)
-vi.mocked(localStorage.setItem).mockImplementation((_key, value) => {
-  stored = value
-})
+// Each visit reads the save again
+keepStorage()
 
 const { save, updateSave } = useGameSave()
 

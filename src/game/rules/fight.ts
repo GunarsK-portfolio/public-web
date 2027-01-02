@@ -813,8 +813,13 @@ export class Fight {
     this.show.play('kill')
     if (monster.rules.isJelly) this.show.burst('jelly', monster, CHEST_HIGH)
     this.earn(monster.experience)
-    const { x, y } = monster
-    this.loot.drop(dropsOf(this.run, monster, this.loot.drops), { x, y: y + 0.3 }, monster)
+    // It may die over furniture, where he could not reach what it leaves
+    const from = fitNear(this.walk, monster, 0)
+    this.loot.drop(
+      dropsOf(this.run, monster, this.loot.drops),
+      { x: from.x, y: from.y + 0.3 },
+      from
+    )
   }
 
   // A blow at the hero; tells whether it got through

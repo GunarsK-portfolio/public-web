@@ -1,3 +1,4 @@
+import { BOSS_KINDS } from '../src/game/world/bosses.ts'
 import { SITE } from '../src/site.ts'
 
 export interface SitemapPage {
@@ -7,7 +8,15 @@ export interface SitemapPage {
 }
 
 // The pages that exist whatever the API holds
-export const FIXED_PAGES = ['/', '/resume', '/projects', '/miniatures', '/bosses', '/contact']
+export const FIXED_PAGES = [
+  '/',
+  '/resume',
+  '/projects',
+  '/miniatures',
+  '/bosses',
+  ...BOSS_KINDS.map((kind) => `/bosses/${kind}`),
+  '/contact',
+]
 
 const urlElement = ({ path, lastmod }: SitemapPage): string =>
   [

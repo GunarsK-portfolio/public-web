@@ -84,11 +84,11 @@ task test:coverage
 | `utils/date.test.ts`                        | 12    | formatDate, formatDateRange, yearsOfExperience                 |
 | `utils/missingChunk.test.ts`                | 3     | one reload per missing file, none without a connection         |
 | `utils/validation.test.ts`                  | 5     | required, email, minLength, maxLength, emoji length            |
-| `views/Bosses.test.ts`                      | 17    | each boss, its links, what loads when, moving and paused       |
+| `views/Bosses.test.ts`                      | 18    | each boss, its links, what loads when, moving and paused       |
 | `views/Contact.test.ts`                     | 2     | field errors, sending with the honeypot empty                  |
 | `views/Play.test.ts`                        | 31    | title card, start, menu, panels, death, new run, boss fights   |
 | `views/Resume.test.ts`                      | 3     | shown once loaded, PDF button, links and fields, order         |
-| `scripts/sitemap.test.ts`                   | 2     | valid XML, fixed pages always, API pages with their dates      |
+| `scripts/sitemap.test.ts`                   | 3     | valid XML, fixed pages always, bosses, API pages with dates    |
 
 ## Key Testing Patterns
 

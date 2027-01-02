@@ -136,6 +136,7 @@ describe('Bosses', () => {
     const turn = vi.spyOn(Turntable.prototype, 'turn')
     const update = vi.spyOn(Turntable.prototype, 'update')
     const draw = vi.spyOn(Turntable.prototype, 'draw')
+    const sight = vi.spyOn(window, 'IntersectionObserver')
 
     it('turns by itself until turned by hand, and stands still while paused', async () => {
       const wrapper = await render('/bosses')
@@ -168,6 +169,20 @@ describe('Bosses', () => {
       expect(update).not.toHaveBeenCalled()
       // The same button, so it still has the focus
       expect(document.activeElement).toBe(buttonOf(wrapper, 'Play').element)
+    })
+
+    it('stays still out of sight, whatever is pressed, and moves once back in it', async () => {
+      const wrapper = await render('/bosses')
+      await settlePhoto(wrapper)
+      const see = sight.mock.lastCall?.[0] as (seen: object[]) => void
+      see([{ isIntersecting: false }])
+      update.mockClear()
+      await press(wrapper, 'Flail')
+      await after(5000)
+      expect(update).not.toHaveBeenCalled()
+
+      see([{ isIntersecting: true }])
+      expect(update).toHaveBeenCalled()
     })
 
     it('plays only what is asked for, and once, where the visitor wants no motion', async () => {

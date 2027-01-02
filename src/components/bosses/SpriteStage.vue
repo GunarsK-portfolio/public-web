@@ -94,6 +94,8 @@ let last = 0
 let timer: number | undefined
 let request = 0
 let hasLeft = false
+// Whether the canvas is in sight
+let isSeen = false
 // Where a drag has turned it last
 let held: number | undefined
 
@@ -156,7 +158,7 @@ const tick = () => {
 
 const run = () => {
   stop()
-  if (isPaused.value || !canvas.value) return
+  if (isPaused.value || !isSeen) return
   last = performance.now()
   tick()
 }
@@ -207,8 +209,12 @@ watch(
 
 // The canvas is there only while the animation's files are; both call as they start: one draws it, the other has it move while in sight
 const size = new ResizeObserver(draw)
-const sight = new IntersectionObserver((seen) => (seen.at(-1)?.isIntersecting ? run() : stop()))
+const sight = new IntersectionObserver((seen) => {
+  isSeen = Boolean(seen.at(-1)?.isIntersecting)
+  run()
+})
 const leave = () => {
+  isSeen = false
   stop()
   size.disconnect()
   sight.disconnect()

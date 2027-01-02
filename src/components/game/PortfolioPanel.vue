@@ -1,9 +1,14 @@
 <template>
   <AppDialog open :title="title" @update:open="emit('close')">
     <div ref="body" @click.capture="openInNewTab">
-      <AppButton v-if="content === 'miniatures'" :to="{ name: 'Miniatures' }">
-        Open the miniatures
-      </AppButton>
+      <div v-if="content === 'miniatures'" class="stack">
+        <div><AppButton :to="{ name: 'Miniatures' }">Open the miniatures</AppButton></div>
+        <ul class="card-grid portfolio-panel__shelf">
+          <li v-for="boss in BOSS_KINDS" :key="boss">
+            <BossCard :boss="boss" :is-won="save.figures.includes(boss)" />
+          </li>
+        </ul>
+      </div>
       <LoadState
         v-else
         :loading="part.loading"
@@ -52,6 +57,7 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
+import BossCard from '../bosses/BossCard.vue'
 import CertificationList from '../portfolio/CertificationList.vue'
 import ExperienceList from '../portfolio/ExperienceList.vue'
 import ProjectContent from '../portfolio/ProjectContent.vue'
@@ -62,11 +68,13 @@ import AppButton from '../shared/AppButton.vue'
 import AppDialog from '../shared/AppDialog.vue'
 import LoadState from '../shared/LoadState.vue'
 import ProfileLinks from '../shared/ProfileLinks.vue'
+import { useGameSave } from '../../composables/useGameSave'
 import { featuredOf, usePortfolioContent } from '../../composables/usePortfolioContent'
+import { BOSS_KINDS } from '../../game/world/bosses'
 import type { PanelId } from '../../game/world/level'
 import { SUBJECTS } from '../../game/world/names'
 import { focusRegion } from '../../utils/focus'
-import { NEW_TAB } from '../../utils/newTab'
+import { openInNewTab } from '../../utils/newTab'
 
 // What an object of the level holds of the portfolio
 const props = defineProps<{
@@ -92,6 +100,7 @@ const PARTS = {
   miniatures: 'projects',
 } as const
 
+const { save } = useGameSave()
 const portfolio = reactive(usePortfolioContent())
 const part = computed(() => portfolio[PARTS[props.content]])
 const profile = computed(() => portfolio.profile.data)
@@ -119,12 +128,11 @@ const readCaseStudy = async () => {
   // Focus leaves the scroll where the button stood
   dialog.scrollTop = 0
 }
-
-// Leaving this page would end the run, so its links and the texts' own all stay clear of it
-const openInNewTab = ({ target }: Event) => {
-  if (!(target instanceof Element)) return
-  const link = target.closest('a:not([href^="mailto:"])')
-  // Attributes, since a link in a diagram is SVG and has no such properties to set
-  for (const [name, value] of Object.entries(NEW_TAB)) link?.setAttribute(name, value)
-}
 </script>
+
+<style scoped>
+/* Three to a row in the dialog, one on a phone */
+.portfolio-panel__shelf {
+  --card-width: 12rem;
+}
+</style>

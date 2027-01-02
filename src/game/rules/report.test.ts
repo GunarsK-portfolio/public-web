@@ -19,6 +19,7 @@ const on = {
   map: vi.fn(),
   banner: vi.fn(),
   toast: vi.fn(),
+  figure: vi.fn(),
   died: vi.fn(),
 }
 
@@ -172,6 +173,22 @@ describe('Report', () => {
       title: 'Hotfix Potion',
       about: 'Potion of Greater Healing',
     })
+    update(HOME, new Drop('creep', HOME))
+    expect(on.target).toHaveBeenLastCalledWith({
+      title: 'Painted miniature',
+      about: 'Scope Creep',
+    })
+  })
+
+  it('tells of each figure picked up, one at a time', () => {
+    run.figures.push('creep', 'dragon')
+    update()
+    // Redrawn while the game is paused
+    update(HOME, undefined, 0)
+    expect(on.figure.mock.calls).toEqual([['creep']])
+    update()
+    update()
+    expect(on.figure.mock.calls).toEqual([['creep'], ['dragon']])
   })
 
   it('shows the monsters he sees on the map, and sends it again as they move', () => {

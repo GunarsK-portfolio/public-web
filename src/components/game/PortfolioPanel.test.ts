@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ada, stamp } from '../../__tests__/content'
 import { press } from '../../__tests__/dom'
 import { routerAt } from '../../__tests__/router'
+import { BOSS_KINDS } from '../../game/world/bosses'
 import type { PanelId } from '../../game/world/level'
 import type { Project } from '../../types/api'
 
@@ -95,14 +96,20 @@ describe('PortfolioPanel', () => {
     expect(dialog.contains(document.activeElement)).toBe(true)
   })
 
-  it('leads to the projects from a chest without one, and from the shelf to the miniatures', async () => {
+  it('leads to the projects from a chest without one', async () => {
     const chest = await render('project', 2)
     expect(titleOf(chest)).toBe('Projects')
     expect(linksOf(chest)).toEqual(['/projects'])
+  })
 
+  it('shows every boss on the shelf, and which are won', async () => {
+    vi.mocked(localStorage.getItem).mockReturnValue('{"figures":["creep","angel"]}')
     const shelf = await render('miniatures')
     expect(titleOf(shelf)).toBe('Miniatures')
-    expect(linksOf(shelf)).toEqual(['/miniatures'])
+    const pages = BOSS_KINDS.map((kind) => `/bosses/${kind}`)
+    expect(linksOf(shelf)).toEqual(['/miniatures', ...pages])
+    const won = shelf.findAll('article').filter((card) => card.find('.app-tag').exists())
+    expect(won.map((card) => card.get('h2').text())).toEqual(['Scope Creep', 'The Deadline'])
   })
 
   it('opens every link in a new tab, those in a text too', async () => {

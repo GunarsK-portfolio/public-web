@@ -1,7 +1,14 @@
 <template>
   <article class="link-card frame">
     <!-- The title names the photo -->
-    <AppPhoto v-if="image" class="link-card__photo frame-top" :url="image" alt="" loading="lazy" />
+    <AppPhoto
+      v-if="image"
+      class="link-card__photo frame-top"
+      :url="image"
+      alt=""
+      :ratio="ratio"
+      loading="lazy"
+    />
     <div class="link-card__body frame-body">
       <h2>
         <RouterLink :to="to" class="link-card__link">{{ title }}</RouterLink>
@@ -15,7 +22,13 @@
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import AppPhoto from './AppPhoto.vue'
 
-defineProps<{ to: RouteLocationRaw; title: string; image?: string | undefined }>()
+defineProps<{
+  to: RouteLocationRaw
+  title: string
+  image?: string | undefined
+  // The photo's frame, where AppPhoto's own would crop too much
+  ratio?: string
+}>()
 </script>
 
 <style scoped>

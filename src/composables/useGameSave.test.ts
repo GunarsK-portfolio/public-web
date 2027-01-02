@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { keepStorage } from '../__tests__/dom'
 
 // The save is module state, so each test loads it fresh
 const loadSave = async (stored: string | null) => {
@@ -8,8 +9,14 @@ const loadSave = async (stored: string | null) => {
   return useGameSave()
 }
 
-const EMPTY = { cls: 'wizard', sound: true, plain: false }
-const CHANGED = { cls: 'fighter', setting: 'swamp', sound: false, plain: true }
+const EMPTY = { cls: 'wizard', sound: true, plain: false, figures: [] }
+const CHANGED = {
+  cls: 'fighter',
+  setting: 'swamp',
+  sound: false,
+  plain: true,
+  figures: ['creep'],
+}
 
 describe('useGameSave', () => {
   it('reads what was stored', async () => {
@@ -24,7 +31,8 @@ describe('useGameSave', () => {
     'null',
     '[]',
     '"fighter"',
-    '{"cls":"toString","setting":"moon","sound":0,"plain":"yes"}',
+    '{"cls":"toString","setting":"moon","sound":0,"plain":"yes","figures":["rat",1]}',
+    '{"figures":"creep"}',
   ])('reads %s as empty', async (stored) => {
     const { save } = await loadSave(stored)
     expect(save.value).toEqual(EMPTY)
@@ -36,6 +44,15 @@ describe('useGameSave', () => {
     updateSave({ plain: true })
     expect(save.value).toEqual(CHANGED)
     expect(localStorage.setItem).toHaveBeenCalledWith('game', JSON.stringify(CHANGED))
+  })
+
+  it('keeps each figure once, and the one another tab has won since', async () => {
+    const { save, winFigure } = await loadSave('{"figures":["creep"]}')
+    keepStorage('{"figures":["creep","angel"]}')
+    for (let times = 0; times < 2; times++) {
+      winFigure('dragon')
+      expect(save.value.figures).toEqual(['creep', 'angel', 'dragon'])
+    }
   })
 
   it("reads another tab's change at the next visit", async () => {
@@ -50,7 +67,7 @@ describe('useGameSave', () => {
     vi.mocked(localStorage.setItem).mockImplementationOnce(() => {
       throw new Error('full')
     })
-    updateSave({ cls: 'fighter', setting: 'swamp', sound: false })
+    updateSave({ cls: 'fighter', setting: 'swamp', sound: false, figures: ['creep'] })
     updateSave({ plain: true })
     expect(save.value).toEqual(CHANGED)
     expect(localStorage.setItem).toHaveBeenLastCalledWith('game', JSON.stringify(CHANGED))

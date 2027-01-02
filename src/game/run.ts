@@ -38,6 +38,8 @@ export interface Run {
   resource: number
   potions: number
   scrolls: number
+  // The bosses whose painted figure he has picked up, in that order
+  figures: BossKind[]
   // The ability a right click uses: the last one but his first
   second: AbilityId
   // By each ability used, its last one
@@ -114,6 +116,7 @@ export function createRun({ cls, seed, setting, boss }: Choice): Run {
     ...limitsOf({ cls, level }),
     potions: boss ? MOST_POTIONS : 2,
     scrolls: 0,
+    figures: [],
     second: abilitiesOf(cls)[1] as AbilityId,
     rests: new Map(),
     until: noEffects(),

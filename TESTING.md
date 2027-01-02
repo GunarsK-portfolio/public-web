@@ -16,14 +16,14 @@ task test:coverage
 
 ## Test Files
 
-69 test files, 1484 tests. Every path is under `src/` except the last.
+69 test files, 1500 tests. Every path is under `src/` except the last.
 
 | File                                        | Tests | Covers                                                         |
 | ------------------------------------------- | ----- | -------------------------------------------------------------- |
 | `App.test.ts`                               | 1     | the game without a header and dark, both back after it         |
 | `components/game/AbilityBar.test.ts`        | 5     | names, locks, costs, rests, cards, one use a press             |
 | `components/game/GameHud.test.ts`           | 10    | globes, experience, small map, readout, taps, reduced motion   |
-| `components/game/PortfolioPanel.test.ts`    | 11    | each object's part, links in a new tab, a failed load          |
+| `components/game/PortfolioPanel.test.ts`    | 12    | each object's part, the shelf, links in a new tab, failed load |
 | `components/game/TitleBanner.test.ts`       | 3     | how long a room's name shows, under a dialog too               |
 | `components/shared/AppButton.test.ts`       | 5     | router link, external link, loading, one press, icon-only name |
 | `components/shared/AppDialog.test.ts`       | 7     | modal open and close, name, click outside, focus return        |
@@ -39,7 +39,7 @@ task test:coverage
 | `components/shared/PhotoGallery.test.ts`    | 3     | thumbnails, captions, dialog                                   |
 | `composables/useApiData.test.ts`            | 13    | retries, joined loads, 404 and 403 pages, failures in place    |
 | `composables/useForm.test.ts`               | 5     | errors on submit, focus, sending, clearing                     |
-| `composables/useGameSave.test.ts`           | 11    | what is stored, other tabs, broken data, nothing stored        |
+| `composables/useGameSave.test.ts`           | 13    | what is stored, other tabs, broken data, nothing stored        |
 | `composables/usePortfolioContent.test.ts`   | 3     | one fetch per part, refetch after a failure, 403               |
 | `composables/useTheme.test.ts`              | 16    | stored choice, system theme, toggle, `public/theme.js`         |
 | `composables/useToast.test.ts`              | 5     | repeated texts, timeout, one passing text, errors kept         |
@@ -62,15 +62,15 @@ task test:coverage
 | `game/rules/combat.test.ts`                 | 9     | hits, damage, healing, the zombie that gets up                 |
 | `game/rules/dice.test.ts`                   | 4     | range, average, the same for a seed                            |
 | `game/rules/eye.test.ts`                    | 16    | the camera trails, turns, settles and looks up at a boss       |
-| `game/rules/fight.test.ts`                  | 113   | abilities, projectiles, monsters, bosses, death, experience    |
+| `game/rules/fight.test.ts`                  | 121   | abilities, projectiles, monsters, bosses, death, experience    |
 | `game/rules/hero.test.ts`                   | 13    | walking by click and by key, walls, where a boss fight begins  |
-| `game/rules/lair.test.ts`                   | 16    | the seal, the final boss and its art, the hoard                |
+| `game/rules/lair.test.ts`                   | 17    | the seal, the final boss and its art, the hoard                |
 | `game/rules/levels.test.ts`                 | 1     | experience and levels                                          |
 | `game/rules/light.test.ts`                  | 16    | which lights leave a room, falloff, tint                       |
 | `game/rules/loot.test.ts`                   | 8     | what drops, where it lands, picking it up                      |
 | `game/rules/orders.test.ts`                 | 38    | walking up, waiting orders, targets                            |
 | `game/rules/pace.test.ts`                   | 13    | pictures a second, moving and still                            |
-| `game/rules/report.test.ts`                 | 21    | what the HUD is told, and when                                 |
+| `game/rules/report.test.ts`                 | 22    | what the HUD is told, and when                                 |
 | `game/rules/stage.test.ts`                  | 30    | whose attack is next, scripts, what they put into the room     |
 | `game/rules/steering.test.ts`               | 19    | monsters find the way and never walk on the spot               |
 | `game/rules/things.test.ts`                 | 6     | how a thing flies, bounces, fades and goes                     |
@@ -86,7 +86,7 @@ task test:coverage
 | `utils/validation.test.ts`                  | 5     | required, email, minLength, maxLength, emoji length            |
 | `views/Bosses.test.ts`                      | 18    | each boss, its links, what loads when, moving and paused       |
 | `views/Contact.test.ts`                     | 2     | field errors, sending with the honeypot empty                  |
-| `views/Play.test.ts`                        | 31    | title card, start, menu, panels, death, new run, boss fights   |
+| `views/Play.test.ts`                        | 32    | title card, start, menu, panels, death, new run, boss fights   |
 | `views/Resume.test.ts`                      | 3     | shown once loaded, PDF button, links and fields, order         |
 | `scripts/sitemap.test.ts`                   | 3     | valid XML, fixed pages always, bosses, API pages with dates    |
 
@@ -124,7 +124,8 @@ reads. `httpError` in `src/__tests__/http.ts` builds a failed call with a status
 `addMain` in `src/__tests__/dom.ts` adds the page's `<main id="main">`, where
 focus goes when it has nowhere else, until the test ends; `press` focuses and
 clicks a button by its name. `reduceMotion` has the next to ask hear that the
-visitor wants less motion.
+visitor wants less motion, and `keepStorage` has `localStorage` keep what is
+written.
 
 ### Time
 

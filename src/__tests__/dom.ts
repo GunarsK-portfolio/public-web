@@ -40,3 +40,11 @@ export const press = async (wrapper: Buttons, name: string) => {
   await button.trigger('click')
   await flushPromises()
 }
+
+// From here on the storage holds this and keeps what is written, as a browser's does
+export function keepStorage(stored: string | null = null) {
+  vi.mocked(localStorage.getItem).mockImplementation(() => stored)
+  vi.mocked(localStorage.setItem).mockImplementation((_key, value) => {
+    stored = value
+  })
+}

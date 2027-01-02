@@ -5,6 +5,7 @@ import { penFor } from './pen'
 import { startRun } from './run'
 import type { Pen, Picture } from '../game/art/pictures'
 import { Px } from '../game/art/px'
+import type { AbilityId } from '../game/rules/abilities'
 import type { Blow } from '../game/rules/act'
 import { Fight, RULE_STEP, type NumberKind, type Show } from '../game/rules/fight'
 import { Hero } from '../game/rules/hero'
@@ -176,3 +177,19 @@ export function dummyOf(monster: Monster | undefined) {
   return dummy
 }
 export const lostBy = (dummy: Monster | undefined) => ENDLESS - found(dummy, 'dummy').health
+
+// One blow of a hero it does not strike back, at so much health
+export function strike(
+  game: Pick<ReturnType<typeof startFight>, 'run' | 'hero' | 'fight'>,
+  monster: Monster,
+  health: number,
+  id: AbilityId = 'strike'
+) {
+  const { run, hero, fight } = game
+  monster.daze(1000)
+  hero.moveTo({ x: monster.x - 1.2, y: monster.y })
+  run.rests.clear()
+  monster.health = health
+  fight.use(id, monster)
+  playFor(0.5, game)
+}

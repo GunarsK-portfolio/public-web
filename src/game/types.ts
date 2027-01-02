@@ -1,6 +1,7 @@
 import type { Point } from './iso'
 import type { AbilityId } from './rules/abilities'
 import type { Aid, Choice, Rest, Run } from './run'
+import type { BossKind } from './world/bosses'
 import type { PanelId } from './world/level'
 import type { SettingId } from './world/settings'
 
@@ -125,6 +126,8 @@ export interface GameEvents {
   toast: (kind: 'success' | 'info', text: string) => void
   // The hero reads an object; project is the chest's
   panel: (content: PanelId, project?: number) => void
+  // He picks up the painted figure of a boss; one after another
+  figure: (boss: BossKind) => void
   // Only its cost keeps an ability from him
   refused: () => void
   // The hero lies dead

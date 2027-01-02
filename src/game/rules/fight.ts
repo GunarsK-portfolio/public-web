@@ -19,6 +19,7 @@ import {
 } from '../iso'
 import { fill, lasts, limitsOf, noEffects, REFILL, type Run } from '../run'
 import type { SoundId } from '../sfx'
+import { isBossKind } from '../world/bosses'
 import { canStand, FAR, fitNear, flowTo, hasClearWay, walkOn, type Walk } from '../world/grid'
 import {
   cellIndexAt,
@@ -284,7 +285,8 @@ export class Fight {
     this.stage.update(dt)
     this.fly(dt)
     this.smoulder(dt)
-    if (this.loot.update(dt, this.isHeroUp ? hero : undefined, run)) this.show.play('tink')
+    const taken = this.loot.update(dt, this.isHeroUp ? hero : undefined, run)
+    if (taken.length) this.show.play(taken.some(({ kind }) => isBossKind(kind)) ? 'win' : 'tink')
   }
 
   // Whether an object does something for him now; a chest gives its loot once
@@ -811,8 +813,13 @@ export class Fight {
     this.show.play('kill')
     if (monster.rules.isJelly) this.show.burst('jelly', monster, CHEST_HIGH)
     this.earn(monster.experience)
-    const { x, y } = monster
-    this.loot.drop(dropsOf(this.run, monster), { x, y: y + 0.3 }, monster)
+    // It may die over furniture, where he could not reach what it leaves
+    const from = fitNear(this.walk, monster, 0)
+    this.loot.drop(
+      dropsOf(this.run, monster, this.loot.drops),
+      { x: from.x, y: from.y + 0.3 },
+      from
+    )
   }
 
   // A blow at the hero; tells whether it got through
